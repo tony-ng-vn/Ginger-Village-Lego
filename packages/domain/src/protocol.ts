@@ -1,0 +1,275 @@
+import type { PlotCommand } from './state.js';
+import type {
+  BrickKind,
+  BuilderPlotView,
+  BuilderProfile,
+  BuilderSlot,
+  DomainErrorCode,
+  EmoteKind,
+  GridCoord,
+  PlotEvent,
+  PlotMode,
+  PublicHouse,
+  ReactionCounts,
+  ReactionKind,
+  RotationDeg,
+  StageNumber,
+} from './types.js';
+
+// ============================================================================
+// Shared Protocol Constants & Validation Helpers
+// ============================================================================
+
+export const MAX_SURPRISE_PHOTO_BYTES = 1_572_864; // 1.5 MiB hard ceiling
+export const ALLOWED_PHOTO_MIME_TYPES = [
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+] as const;
+
+export type AllowedPhotoMimeType = (typeof ALLOWED_PHOTO_MIME_TYPES)[number];
+
+export const REACTION_KINDS: readonly ReactionKind[] = ['doorbell', 'snow_sparkles'] as const;
+
+export const EMOTE_KINDS: readonly EmoteKind[] = [
+  'wave',
+  'sparkle',
+  'cheer',
+  'heart',
+  'cocoa',
+] as const;
+
+export function isValidReactionKind(value: unknown): value is ReactionKind {
+  return value === 'doorbell' || value === 'snow_sparkles';
+}
+
+export function isValidEmoteKind(value: unknown): value is EmoteKind {
+  return (
+    value === 'wave' ||
+    value === 'sparkle' ||
+    value === 'cheer' ||
+    value === 'heart' ||
+    value === 'cocoa'
+  );
+}
+
+export function isAllowedPhotoMimeType(value: string): value is AllowedPhotoMimeType {
+  return (ALLOWED_PHOTO_MIME_TYPES as readonly string[]).includes(value);
+}
+
+// ============================================================================
+// Public Village REST API Contracts (Unauthenticated Visitor Surface)
+// ============================================================================
+
+/** GET /api/village/houses */
+export interface ListVillageHousesResponse {
+  readonly houses: readonly PublicHouse[];
+  readonly nextCursor?: string | null;
+}
+
+/** GET /api/village/houses/:publicId */
+export interface GetVillageHouseResponse {
+  readonly house: PublicHouse;
+}
+
+/** POST /api/village/houses/:publicId/reactions */
+export interface PostHouseReactionRequest {
+  readonly kind: ReactionKind;
+}
+
+export interface PostHouseReactionResponse {
+  readonly publicId: string;
+  readonly kind: ReactionKind;
+  readonly reactionCounts: ReactionCounts;
+}
+
+// ============================================================================
+// Private Pair REST API Contracts (Pair Link Capability Surface)
+// ============================================================================
+
+/** POST /api/plots */
+export interface CreatePlotRequest {
+  readonly nickname: string;
+  readonly title?: string;
+}
+
+export interface CreatePlotResponse {
+  readonly pairKey: string;
+  readonly pairLinkPath: string;
+  readonly slot: 'A';
+  readonly plot: BuilderPlotView;
+}
+
+/**
+ * GET /api/plots/:pairKey
+ * When a viewerSlot is specified and claimed, `plot` contains the projected BuilderPlotView.
+ * When opening a fresh Pair Link on a new device or before Slot B claims, `plot` may be null
+ * while `builders` lets the client render the warm join / "Which Builder are you?" prompt.
+ */
+export interface GetPlotResponse {
+  readonly plotId: string;
+  readonly publicId: string;
+  readonly title: string;
+  readonly stage: StageNumber;
+  readonly mode: PlotMode;
+  readonly builders: {
+    readonly A: BuilderProfile | null;
+    readonly B: BuilderProfile | null;
+  };
+  readonly plot: BuilderPlotView | null;
+}
+
+/** POST /api/plots/:pairKey/claim */
+export interface ClaimPlotSlotRequest {
+  readonly slot?: BuilderSlot;
+  readonly nickname?: string;
+}
+
+export interface ClaimPlotSlotResponse {
+  readonly slot: BuilderSlot;
+  readonly plot: BuilderPlotView;
+}
+
+/** POST /api/plots/:pairKey/commands */
+export interface ExecutePlotCommandRequest {
+  readonly slot: BuilderSlot;
+  readonly command: PlotCommand;
+}
+
+export interface ExecutePlotCommandResponse {
+  readonly plot: BuilderPlotView;
+  readonly emittedEvents: readonly PlotEvent[];
+}
+
+/** POST /api/plots/:pairKey/publish */
+export interface PublishPlotRequest {
+  readonly slot: BuilderSlot;
+  readonly isPublished: boolean;
+  readonly title?: string;
+}
+
+export interface PublishPlotResponse {
+  readonly plot: BuilderPlotView;
+  readonly publicHouse: PublicHouse | null;
+}
+
+/** POST /api/plots/:pairKey/ack-replay */
+export interface AckReplayRequest {
+  readonly slot: BuilderSlot;
+  readonly lastSeenSeq: number;
+}
+
+export interface AckReplayResponse {
+  readonly slot: BuilderSlot;
+  readonly lastSeenSeq: number;
+}
+
+/** POST /api/plots/:pairKey/surprises/photo */
+export interface UploadSurprisePhotoResponse {
+  readonly photoObjectKey: string;
+  readonly contentType: AllowedPhotoMimeType;
+  readonly bytes: number;
+}
+
+/** Standardized API Error Payload */
+export type ApiErrorCode =
+  | DomainErrorCode
+  | 'UNAUTHORIZED'
+  | 'NOT_FOUND'
+  | 'BAD_REQUEST'
+  | 'PAYLOAD_TOO_LARGE'
+  | 'UNSUPPORTED_MEDIA_TYPE'
+  | 'RATE_LIMITED'
+  | 'INTERNAL_ERROR';
+
+export interface ApiErrorResponse {
+  readonly error: {
+    readonly code: ApiErrorCode;
+    readonly message: string;
+  };
+}
+
+// ============================================================================
+// Realtime WebSocket Protocol (Cloudflare Durable Object per Plot)
+// ============================================================================
+
+export interface BuilderCursorState {
+  readonly slot: BuilderSlot;
+  readonly brickKind: BrickKind | null;
+  readonly grid: GridCoord | null;
+  readonly rotation: RotationDeg;
+  readonly targetId: string | null;
+  readonly updatedAt: string;
+}
+
+export type WsClientMessage =
+  | {
+      readonly type: 'hello';
+      readonly slot: BuilderSlot;
+      readonly lastSeenSeq?: number;
+    }
+  | {
+      readonly type: 'cursor_move';
+      readonly slot: BuilderSlot;
+      readonly brickKind: BrickKind | null;
+      readonly grid: GridCoord | null;
+      readonly rotation: RotationDeg;
+      readonly targetId: string | null;
+    }
+  | {
+      readonly type: 'spot_ping';
+      readonly slot: BuilderSlot;
+      readonly grid: GridCoord;
+      readonly targetId?: string | null;
+      readonly label?: string;
+    }
+  | {
+      readonly type: 'emote';
+      readonly slot: BuilderSlot;
+      readonly emote: EmoteKind;
+    }
+  | {
+      readonly type: 'command';
+      readonly requestId: string;
+      readonly command: PlotCommand;
+    };
+
+export type WsServerMessage =
+  | {
+      readonly type: 'snapshot';
+      readonly plot: BuilderPlotView;
+      readonly onlineSlots: readonly BuilderSlot[];
+    }
+  | {
+      readonly type: 'event_applied';
+      readonly requestId?: string;
+      readonly events: readonly PlotEvent[];
+      readonly plot: BuilderPlotView;
+    }
+  | {
+      readonly type: 'presence_update';
+      readonly onlineSlots: readonly BuilderSlot[];
+      readonly cursors: Readonly<Partial<Record<BuilderSlot, BuilderCursorState>>>;
+    }
+  | {
+      readonly type: 'spot_ping';
+      readonly pingId: string;
+      readonly actorSlot: BuilderSlot;
+      readonly grid: GridCoord;
+      readonly targetId: string | null;
+      readonly label?: string;
+      readonly createdAt: string;
+    }
+  | {
+      readonly type: 'emote';
+      readonly emoteId: string;
+      readonly actorSlot: BuilderSlot;
+      readonly emote: EmoteKind;
+      readonly createdAt: string;
+    }
+  | {
+      readonly type: 'error';
+      readonly requestId?: string;
+      readonly code: ApiErrorCode;
+      readonly message: string;
+    };
