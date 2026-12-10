@@ -1,0 +1,207 @@
+import { useMemo } from 'react';
+import { Canvas } from '@react-three/fiber';
+import { Html } from '@react-three/drei';
+import type { PublicHouse } from '@gingerbread/domain';
+import { getPixelTexture } from '../lib/pixelTextures';
+import { BrickMesh } from './BrickMesh';
+import { DioramaCamera } from './DioramaCamera';
+import { LightingRig } from './LightingRig';
+import { Snowfall } from './Snowfall';
+import { BakingJuiceLayer, type JuiceBurst } from './BakingJuice';
+import { getVillageHousePlacement } from './coords';
+
+interface VillageSceneProps {
+  houses: readonly PublicHouse[];
+  focusedIndex: number;
+  onSelectHouse: (index: number) => void;
+  isNight: boolean;
+  bursts: readonly JuiceBurst[];
+}
+
+function SnowyBaseplate({ isFocused, onClick }: { isFocused: boolean; onClick: () => void }) {
+  const snowTex = useMemo(() => getPixelTexture('snow_ground', '#F2F8FF', '#DCEBFF', '#FFFFFF', 4, 4), []);
+  return (
+    <group onClick={onClick}>
+      <mesh position={[0, -0.35, 0]} receiveShadow>
+        <boxGeometry args={[17.2, 0.7, 17.2]} />
+        <meshStandardMaterial map={snowTex} roughness={0.85} />
+      </mesh>
+      {/* Subtle golden selection rim under focused House */}
+      {isFocused && (
+        <mesh position={[0, -0.02, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+          <ringGeometry args={[9.4, 10.0, 32]} />
+          <meshBasicMaterial color="#ffbe55" transparent opacity={0.65} />
+        </mesh>
+      )}
+    </group>
+  );
+}
+
+function VillageLaneDecor({
+  count,
+  isNight,
+}: {
+  count: number;
+  isNight: boolean;
+}) {
+  const snowTex = useMemo(() => getPixelTexture('snow_ground', '#ECF5FF', '#D5E6FA', '#FFFFFF', 24, 16), []);
+  const pineTex = useMemo(() => getPixelTexture('pine_foliage', '#266141', '#D93644', '#F4FAFF', 1, 1), []);
+
+  const laneProps = useMemo(() => {
+    const lanterns: [number, number, number][] = [];
+    const trees: [number, number, number, number][] = [];
+    for (let i = 0; i < count; i += 1) {
+      const { position } = getVillageHousePlacement(i, count);
+      lanterns.push([position[0] + 10.5, 0, position[2] + 9.2]);
+      trees.push([position[0] - 11.2, 0, position[2] - 8.5, 1.15]);
+      trees.push([position[0] + 10.8, 0, position[2] - 9.4, 0.92]);
+      trees.push([position[0] - 9.8, 0, position[2] + 10.5, 0.78]);
+    }
+    return { lanterns, trees };
+  }, [count]);
+
+  const groundWidth = Math.max(120, count * 28 + 80);
+
+  return (
+    <group raycast={() => null}>
+      {/* Wide snowy winter ground plane */}
+      <mesh position={[0, -0.75, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+        <planeGeometry args={[groundWidth, 120]} />
+        <meshStandardMaterial map={snowTex} roughness={0.92} />
+      </mesh>
+
+      {/* Cozy glowing Village lane lanterns */}
+      {laneProps.lanterns.map(([lx, ly, lz], idx) => (
+        <group key={`lantern-${idx}`} position={[lx, ly, lz]}>
+          <mesh position={[0, 1.3, 0]} castShadow>
+            <boxGeometry args={[0.22, 2.6, 0.22]} />
+            <meshStandardMaterial color="#2a3142" roughness={0.7} />
+          </mesh>
+          <mesh position={[0, 2.75, 0]}>
+            <boxGeometry args={[0.56, 0.65, 0.56]} />
+            <meshStandardMaterial
+              color="#ffe6a8"
+              emissive="#ffbe4f"
+              emissiveIntensity={isNight ? 2.1 : 0.25}
+            />
+          </mesh>
+          <mesh position={[0, 3.18, 0]}>
+            <boxGeometry args={[0.76, 0.22, 0.76]} />
+            <meshStandardMaterial color="#fffaf0" roughness={0.5} />
+          </mesh>
+        </group>
+      ))}
+
+      {/* Background snowy evergreen pines */}
+      {laneProps.trees.map(([tx, ty, tz, scale], idx) => (
+        <group key={`tree-${idx}`} position={[tx, ty, tz]} scale={scale}>
+          <mesh position={[0, 0.7, 0]} castShadow>
+            <boxGeometry args={[0.6, 1.4, 0.6]} />
+            <meshStandardMaterial color="#6e3f24" roughness={0.85} />
+          </mesh>
+          <mesh position={[0, 1.9, 0]} castShadow>
+            <boxGeometry args={[2.5, 1.25, 2.5]} />
+            <meshStandardMaterial map={pineTex} roughness={0.8} />
+          </mesh>
+          <mesh position={[0, 3.05, 0]} castShadow>
+            <boxGeometry args={[1.85, 1.15, 1.85]} />
+            <meshStandardMaterial map={pineTex} roughness={0.8} />
+          </mesh>
+          <mesh position={[0, 4.0, 0]} castShadow>
+            <boxGeometry args={[1.15, 0.95, 1.15]} />
+            <meshStandardMaterial map={pineTex} roughness={0.8} />
+          </mesh>
+        </group>
+      ))}
+    </group>
+  );
+}
+
+export function VillageScene({
+  houses,
+  focusedIndex,
+  onSelectHouse,
+  isNight,
+  bursts,
+}: VillageSceneProps) {
+  const safeIndex = Math.max(0, Math.min(focusedIndex, Math.max(0, houses.length - 1)));
+  const focusedPlacement = useMemo(
+    () => getVillageHousePlacement(safeIndex, Math.max(1, houses.length)),
+    [safeIndex, houses.length],
+  );
+
+  const cameraTarget: [number, number, number] = [
+    focusedPlacement.position[0],
+    2.6,
+    focusedPlacement.position[2],
+  ];
+
+  return (
+    <Canvas
+      shadows
+      dpr={[1, 2]}
+      camera={{
+        position: [focusedPlacement.position[0] + 13, 12.5, focusedPlacement.position[2] + 18],
+        fov: 40,
+        near: 0.5,
+        far: 200,
+      }}
+      gl={{ antialias: true, powerPreference: 'high-performance' }}
+      style={{ width: '100%', height: '100%' }}
+    >
+      <LightingRig
+        isNight={isNight}
+        hearthPosition={[focusedPlacement.position[0], 2.2, focusedPlacement.position[2] + 1]}
+        centerX={focusedPlacement.position[0]}
+      />
+      <Snowfall
+        count={280}
+        spreadX={48}
+        spreadZ={42}
+        height={24}
+        centerX={focusedPlacement.position[0]}
+        isNight={isNight}
+      />
+      <DioramaCamera target={cameraTarget} minDistance={12} maxDistance={38} />
+      <VillageLaneDecor count={houses.length} isNight={isNight} />
+
+      {houses.map((house, idx) => {
+        const { position, yaw } = getVillageHousePlacement(idx, houses.length);
+        const isFocused = idx === safeIndex;
+        return (
+          <group key={house.publicId} position={position} rotation={[0, yaw, 0]}>
+            <SnowyBaseplate isFocused={isFocused} onClick={() => onSelectHouse(idx)} />
+            {house.placedBricks.map((brick) => (
+              <BrickMesh
+                key={brick.brickId}
+                brickKind={brick.brickKind}
+                grid={brick.grid}
+                rotation={brick.rotation}
+                colorVariant={brick.colorVariant}
+                layer={brick.layer}
+                isNight={isNight}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (!isFocused) onSelectHouse(idx);
+                }}
+              />
+            ))}
+            {!isFocused && (
+              <Html center position={[0, 9.2, 0]} distanceFactor={28}>
+                <button
+                  type="button"
+                  className="village-house-pin"
+                  onClick={() => onSelectHouse(idx)}
+                >
+                  {house.title}
+                </button>
+              </Html>
+            )}
+          </group>
+        );
+      })}
+
+      <BakingJuiceLayer bursts={bursts} />
+    </Canvas>
+  );
+}

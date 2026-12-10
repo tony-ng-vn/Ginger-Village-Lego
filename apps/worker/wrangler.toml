@@ -1,0 +1,26 @@
+name = "gingerbread-village-worker"
+main = "src/index.ts"
+compatibility_date = "2025-04-01"
+compatibility_flags = ["nodejs_compat"]
+
+[dev]
+port = 8787
+local_protocol = "http"
+
+[[durable_objects.bindings]]
+name = "PLOT_ROOMS"
+class_name = "PlotRoom"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["PlotRoom"]
+
+[[d1_databases]]
+binding = "VILLAGE_DB"
+database_name = "ginger-village-db"
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"
+
+[[r2_buckets]]
+binding = "SURPRISE_PHOTOS"
+bucket_name = "ginger-surprise-photos"
