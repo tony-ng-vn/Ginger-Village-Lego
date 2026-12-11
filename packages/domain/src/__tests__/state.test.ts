@@ -27,9 +27,9 @@ function makeClaimedPlot(): PlotState {
   return claimed.value.state;
 }
 
-function completeStage(state: PlotState, stage: StageNumber): PlotState {
+function completeStage(state: PlotState, stage: StageNumber, start = 0, end?: number): PlotState {
   let current = state;
-  const targets = getStageTargets(stage);
+  const targets = getStageTargets(stage).slice(start, end);
   for (let i = 0; i < targets.length; i += 1) {
     const target = targets[i]!;
     const res = placeBrick(current, {
@@ -112,41 +112,30 @@ describe('Domain State Machine, Two-Builder Stage Gate & Invariants', () => {
     expect(wrongStage.ok).toBe(false);
     if (!wrongStage.ok) expect(wrongStage.error.code).toBe('TARGET_WRONG_STAGE');
 
-    // Place 100% of Kit A targets in Stage 1
-    for (const target of stage1KitA) {
-      const res = placeBrick(state, {
+    const play = (target: typeof stage1KitA[number]) =>
+      placeBrick(state, {
         brickId: `b_${target.targetId}`,
-        actorSlot: 'A',
+        actorSlot: target.kit,
         brickKind: target.brickKind,
         targetId: target.targetId,
         grid: target.grid,
         rotation: target.requiredRotation,
         now: NOW,
       });
-      expect(res.ok).toBe(true);
-      if (res.ok) state = res.value.state;
-    }
 
-    // Kit A alone NEVER advances Stage 1
-    expect(state.stage).toBe(1);
-    expect(state.mode).toBe('guided');
-
-    // Place all Kit B targets except the last one — still Stage 1
-    for (let i = 0; i < stage1KitB.length - 1; i += 1) {
-      const target = stage1KitB[i]!;
-      const res = placeBrick(state, {
-        brickId: `b_${target.targetId}`,
-        actorSlot: 'B',
-        brickKind: target.brickKind,
-        targetId: target.targetId,
-        grid: target.grid,
-        rotation: target.requiredRotation,
-        now: NOW,
+    for (let i = 0; i < stage1KitA.length; i++) {
+      const first = play(stage1KitA[i]!);
+      if (!first.ok) throw new Error(first.error.message);
+      state = first.value.state;
+      expect(state.stage).toBe(1);
+      if (i + 1 === stage1KitA.length) break;
+      expect(play(stage1KitA[i + 1]!)).toMatchObject({
+        ok: false, error: { code: 'TARGET_WRONG_STEP' },
       });
-      expect(res.ok).toBe(true);
-      if (res.ok) state = res.value.state;
+      const second = play(stage1KitB[i]!);
+      if (!second.ok) throw new Error(second.error.message);
+      state = second.value.state;
     }
-    expect(state.stage).toBe(1);
 
     // Placing the final Kit B target atomically advances to Stage 2 with a stage_advanced event
     const finalB = stage1KitB[stage1KitB.length - 1]!;
@@ -187,31 +176,17 @@ describe('Domain State Machine, Two-Builder Stage Gate & Invariants', () => {
     expect(state.mode).toBe('guided');
     expect(state.lightsOnFinaleTriggered).toBe(false);
 
-    // Completing only Kit A in Stage 4 must NOT trigger finale
-    const stage4KitA = getStageKitTargets(4, 'A');
-    for (const target of stage4KitA) {
-      const res = placeBrick(state, {
-        brickId: `b_${target.targetId}`,
-        actorSlot: 'A',
-        brickKind: target.brickKind,
-        targetId: target.targetId,
-        grid: target.grid,
-        rotation: target.requiredRotation,
-        now: NOW,
-      });
-      expect(res.ok).toBe(true);
-      if (res.ok) state = res.value.state;
-    }
-    expect(state.mode).toBe('guided');
-    expect(state.lightsOnFinaleTriggered).toBe(false);
-
-    // Completing Kit B triggers Free Remix + Lights On atomically
-    const stage4KitB = getStageKitTargets(4, 'B');
+    const yard = getStageTargets(4);
+    expect(yard.slice(-2).map((t) => t.brickKind)).toEqual([
+      'eaves_fairy_lights', 'eaves_fairy_lights',
+    ]);
     let lastEvents: readonly { kind: string; toStage?: unknown }[] = [];
-    for (const target of stage4KitB) {
+    for (const target of yard) {
+      expect(state.mode).toBe('guided');
+      expect(state.lightsOnFinaleTriggered).toBe(false);
       const res = placeBrick(state, {
         brickId: `b_${target.targetId}`,
-        actorSlot: 'B',
+        actorSlot: target.kit,
         brickKind: target.brickKind,
         targetId: target.targetId,
         grid: target.grid,
@@ -247,7 +222,7 @@ describe('Domain State Machine, Two-Builder Stage Gate & Invariants', () => {
 
     let state = makeClaimedPlot();
 
-    // Symmetry 1: hearth_fireplace requires 0° strictly
+    // Symmetry 1: hearth_fireplace requires 0 degrees strictly
     const fireplace = getStageTargets(1).find((t) => t.targetId === 's1_fireplace')!;
     const badRot = placeBrick(state, {
       brickId: 'fp-bad',
@@ -261,7 +236,7 @@ describe('Domain State Machine, Two-Builder Stage Gate & Invariants', () => {
     expect(badRot.ok).toBe(false);
     if (!badRot.ok) expect(badRot.error.code).toBe('INVALID_ROTATION');
 
-    // Symmetry 2: gingerbread_base_slab accepts 180° when required is 0°, rejects 90°
+    // Symmetry 2: gingerbread_base_slab accepts 180 degrees when required is 0 degrees, rejects 90 degrees
     const baseBack = getStageTargets(1).find((t) => t.targetId === 's1_base_back')!;
     const badBase = placeBrick(state, {
       brickId: 'base-90',
@@ -286,8 +261,9 @@ describe('Domain State Machine, Two-Builder Stage Gate & Invariants', () => {
     expect(okBase180.ok).toBe(true);
     if (okBase180.ok) state = okBase180.value.state;
 
-    // Symmetry 4: mini_christmas_tree accepts 270° when required is 0°
+    // Symmetry 4: mini_christmas_tree accepts 270 degrees when required is 0 degrees
     const miniTree = getStageTargets(1).find((t) => t.targetId === 's1_mini_tree')!;
+    state = completeStage(state, 1, 1, 4);
     const okTree270 = placeBrick(state, {
       brickId: 'tree-270',
       actorSlot: 'A',
@@ -318,6 +294,7 @@ describe('Domain State Machine, Two-Builder Stage Gate & Invariants', () => {
     expect(p1.ok).toBe(true);
     if (p1.ok) state = p1.value.state;
 
+    state = completeStage(state, 1, 1, 4);
     const p2 = placeBrick(state, {
       brickId: 'b_tree',
       actorSlot: 'A',
@@ -347,7 +324,8 @@ describe('Domain State Machine, Two-Builder Stage Gate & Invariants', () => {
     expect(removeBase.ok).toBe(true);
     if (!removeBase.ok) return;
     state = removeBase.value.state;
-    expect(state.placedBricks.map((b) => b.brickId)).toEqual(['b_tree']);
+    expect(state.placedBricks).toHaveLength(4);
+    expect(state.placedBricks.some((b) => b.brickId === 'b_tree')).toBe(true);
 
     // Recolor is forbidden during guided mode
     const earlyRecolor = recolorBrick(state, {

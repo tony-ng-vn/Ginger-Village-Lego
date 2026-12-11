@@ -97,17 +97,39 @@ describe('Dual-Client Live WebSocket Co-Play & Async Replay Convergence', () => 
     const kitATargets = stage1.filter((t) => t.kit === 'A');
     const kitBTargets = stage1.filter((t) => t.kit === 'B');
 
-    const sendAllA = (async () => {
-      for (let i = 0; i < kitATargets.length; i++) {
-        const t = kitATargets[i]!;
-        const reqId = `req-a-${i}`;
-        wsA.send({
+    const sendA = async (i: number) => {
+      const t = kitATargets[i]!;
+      const reqId = `req-a-${i}`;
+      wsA.send({
+        type: 'command',
+        requestId: reqId,
+        command: {
+          type: 'place_brick',
+          brickId: `live_${t.targetId}`,
+          actorSlot: 'A',
+          brickKind: t.brickKind,
+          targetId: t.targetId,
+          grid: t.grid,
+          rotation: t.requiredRotation,
+          now: new Date().toISOString(),
+        },
+      });
+      await wsA.waitForMessage(
+        (m) => m.type === 'event_applied' && m.requestId === reqId,
+      );
+    };
+
+    const sendB = async (i: number) => {
+      const t = kitBTargets[i]!;
+      if (i % 2 === 0) {
+        const reqId = `req-b-${i}`;
+        wsB.send({
           type: 'command',
           requestId: reqId,
           command: {
             type: 'place_brick',
             brickId: `live_${t.targetId}`,
-            actorSlot: 'A',
+            actorSlot: 'B',
             brickKind: t.brickKind,
             targetId: t.targetId,
             grid: t.grid,
@@ -115,59 +137,35 @@ describe('Dual-Client Live WebSocket Co-Play & Async Replay Convergence', () => 
             now: new Date().toISOString(),
           },
         });
-        await wsA.waitForMessage(
+        await wsB.waitForMessage(
           (m) => m.type === 'event_applied' && m.requestId === reqId,
         );
-      }
-    })();
-
-    const sendAllB = (async () => {
-      for (let i = 0; i < kitBTargets.length; i++) {
-        const t = kitBTargets[i]!;
-        if (i % 2 === 0) {
-          const reqId = `req-b-${i}`;
-          wsB.send({
-            type: 'command',
-            requestId: reqId,
-            command: {
-              type: 'place_brick',
-              brickId: `live_${t.targetId}`,
-              actorSlot: 'B',
-              brickKind: t.brickKind,
-              targetId: t.targetId,
-              grid: t.grid,
-              rotation: t.requiredRotation,
-              now: new Date().toISOString(),
-            },
-          });
-          await wsB.waitForMessage(
-            (m) => m.type === 'event_applied' && m.requestId === reqId,
-          );
-        } else {
-          const res = await httpJson<ExecutePlotCommandResponse>(
-            srv.baseUrl,
-            `/api/plots/${pairKey}/commands`,
-            {
-              body: {
-                slot: 'B',
-                command: {
-                  type: 'place_brick',
-                  brickId: `live_${t.targetId}`,
-                  actorSlot: 'B',
-                  brickKind: t.brickKind,
-                  targetId: t.targetId,
-                  grid: t.grid,
-                  rotation: t.requiredRotation,
-                },
+      } else {
+        const res = await httpJson<ExecutePlotCommandResponse>(
+          srv.baseUrl,
+          `/api/plots/${pairKey}/commands`,
+          {
+            body: {
+              slot: 'B',
+              command: {
+                type: 'place_brick',
+                brickId: `live_${t.targetId}`,
+                actorSlot: 'B',
+                brickKind: t.brickKind,
+                targetId: t.targetId,
+                grid: t.grid,
+                rotation: t.requiredRotation,
               },
             },
-          );
-          expect(res.status).toBe(200);
-        }
+          },
+        );
+        expect(res.status).toBe(200);
       }
-    })();
+    };
 
-    await Promise.all([sendAllA, sendAllB]);
+    for (let i = 0; i < kitATargets.length; i++) {
+      await Promise.all([sendA(i), sendB(i)]);
+    }
 
     // Both clients must converge to Stage 2 with all 8 Stage 1 bricks placed
     const [viewA, viewB] = await Promise.all([
@@ -218,8 +216,8 @@ describe('Dual-Client Live WebSocket Co-Play & Async Replay Convergence', () => 
     expect(afterLeave.onlineSlots).toEqual(['A']);
 
     // Async handoff while Client B is offline:
-    // Client A places all Kit A Stage 2 bricks and hides a second Surprise
-    const stage2KitA = getStageTargets(2).filter((t) => t.kit === 'A');
+    // Client A starts the first wall and hides a second Surprise
+    const stage2KitA = getStageTargets(2).filter((t) => t.kit === 'A').slice(0, 2);
     for (const t of stage2KitA) {
       const res = await httpJson<ExecutePlotCommandResponse>(
         srv.baseUrl,
@@ -239,7 +237,7 @@ describe('Dual-Client Live WebSocket Co-Play & Async Replay Convergence', () => 
           },
         },
       );
-      expect(res.status).toBe(200);
+      expect(res.status).toBe(t === stage2KitA[0] ? 200 : 409);
     }
 
     const asyncSurp = await httpJson<ExecutePlotCommandResponse>(
@@ -269,14 +267,14 @@ describe('Dual-Client Live WebSocket Co-Play & Async Replay Convergence', () => 
     );
     expect(asyncReturn.status).toBe(200);
     const replayEvents = asyncReturn.data.plot!.unseenReplayEvents;
-    expect(replayEvents.length).toBe(stage2KitA.length + 1);
+    expect(replayEvents.length).toBe(2);
 
     // Strictly ascending seq order, all authored by Slot A
     for (let i = 1; i < replayEvents.length; i++) {
       expect(replayEvents[i]!.seq).toBeGreaterThan(replayEvents[i - 1]!.seq);
     }
     expect(replayEvents.every((e) => e.actorSlot === 'A')).toBe(true);
-    expect(replayEvents.filter((e) => e.kind === 'brick_placed').length).toBe(stage2KitA.length);
+    expect(replayEvents.filter((e) => e.kind === 'brick_placed').length).toBe(1);
     expect(
       replayEvents.some(
         (e) => e.kind === 'surprise_placed' && e.surpriseId === 'async-hidden-surp',
