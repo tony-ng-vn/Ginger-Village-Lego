@@ -1,4 +1,4 @@
-import { BLUEPRINT_BY_TARGET_ID, getStageProgress } from './blueprint.js';
+import { BLUEPRINT_BY_TARGET_ID, getBuildStep, getStageProgress } from './blueprint.js';
 import {
   BRICK_CATALOG_BY_KIND,
   getBrickDefinition,
@@ -358,8 +358,16 @@ export function placeBrick(
         ok: false,
         error: {
           code: 'INVALID_ROTATION',
-          message: `Brick rotation ${command.rotation}° does not match target orientation ${target.requiredRotation}°.`,
+          message: `Brick rotation ${command.rotation} degrees does not match target orientation ${target.requiredRotation} degrees.`,
         },
+      };
+    }
+
+    const step = getBuildStep(state.placedBricks, state.stage);
+    if (step?.[command.actorSlot]?.targetId !== target.targetId) {
+      return {
+        ok: false,
+        error: { code: 'TARGET_WRONG_STEP', message: 'Finish the current page together first.' },
       };
     }
 
