@@ -60,69 +60,36 @@ export async function assertWebGLCanvasRendered(page: Page): Promise<void> {
   expect(pngBuffer.byteLength).toBeGreaterThan(5_000);
 }
 
-/**
- * Completes all remaining guided Bricks for the currently active Kit in the current Stage.
- * Properly waits for each server command / progress update when clicking Snap Brick.
- */
-export async function completeActiveKitInStage(
-  page: Page,
-  slot: 'A' | 'B',
-  isSoloDemo: boolean,
-): Promise<void> {
-  const progressTestId = slot === 'A' ? 'kit-a-progress' : 'kit-b-progress';
-  const snapBtn = page.getByTestId('snap-next-target-btn');
+export async function placePiece(page: Page) {
+  const pick = page.getByTestId('pick-brick');
+  const spot = page.getByTestId('place-brick');
+  await expect(pick).toBeEnabled();
+  await expect(spot).toHaveCount(0);
+  await pick.click();
+  await expect(spot).toBeVisible();
+  const response = page.waitForResponse(
+    (res) => res.url().endsWith('/commands') && res.request().method() === 'POST',
+  );
+  await spot.click();
+  expect((await response).status()).toBe(200);
+  await expect(spot).toHaveCount(0);
+}
 
-  const initialStageText = (await page.getByTestId('stage-badge').textContent()) ?? '';
-
-  for (let step = 0; step < 80; step += 1) {
-    const stageText = (await page.getByTestId('stage-badge').textContent()) ?? '';
-    if (stageText.includes('Free Remix') || stageText !== initialStageText) {
-      return;
+export async function buildTogether(a: Page, b: Page, start: number, end: number) {
+  for (let step = start; step <= end; step++) {
+    for (const page of [a, b]) {
+      await expect(page.getByTestId('book-step')).toHaveText(`Step ${step} of 21`);
     }
-
-    const progText = (await page.getByTestId(progressTestId).textContent().catch(() => '')) ?? '';
-    const match = /(\d+)\s*\/\s*(\d+)/.exec(progText);
-    if (match && Number(match[1]) >= Number(match[2])) {
-      return;
-    }
-
-    await expect(snapBtn).toBeVisible({ timeout: 5_000 });
-
-    const label = (await snapBtn.textContent()) ?? '';
-    if (label.includes('Rotate')) {
-      await snapBtn.click();
-      continue;
-    }
-
-    const prevStage = stageText;
-    const prevProgress = (await page.getByTestId(progressTestId).textContent().catch(() => '')) ?? '';
-
-    if (isSoloDemo) {
-      await snapBtn.click();
-    } else {
-      const cmdResponsePromise = page.waitForResponse(
-        (res) => res.url().includes('/commands') && res.request().method() === 'POST',
-        { timeout: 15_000 },
-      );
-      await snapBtn.click();
-      const cmdRes = await cmdResponsePromise;
-      expect(cmdRes.status()).toBe(200);
-    }
-
-    // Wait for UI state to reflect the placed brick or stage transition
-    await expect
-      .poll(
-        async () => {
-          const curStage = (await page.getByTestId('stage-badge').textContent()) ?? '';
-          if (curStage !== prevStage) return true;
-          const curProgress =
-            (await page.getByTestId(progressTestId).textContent().catch(() => '')) ?? '';
-          return curProgress !== prevProgress;
-        },
-        { timeout: 10_000 },
-      )
-      .toBe(true);
+    await Promise.all([placePiece(a), placePiece(b)]);
+    // The wreath and the second pine balance the two odd-sized stages.
+    if (step === 10) await placePiece(a);
+    if (step === 19) await placePiece(b);
   }
+}
+
+export async function openMenu(page: Page) {
+  const menu = page.getByTestId('build-menu');
+  if ((await menu.getAttribute('aria-expanded')) !== 'true') await menu.click();
 }
 
 function crc32(buf: Buffer): number {
