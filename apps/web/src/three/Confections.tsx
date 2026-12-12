@@ -1,11 +1,11 @@
 import { useMemo } from 'react';
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { biscuit, clay, paint, type Bead } from './miniatures';
 
 // Carry the stripe around the bend with the tube rather than stacking colored rings.
-function twist(curve: THREE.Curve<THREE.Vector3>, radius: number, wraps: number, color: string) {
-  const steps = Math.ceil(wraps * 16);
+function twist(curve: THREE.Curve<THREE.Vector3>, radius: number, wraps: number, color: string, steps = Math.ceil(wraps * 16)) {
   const tube = new THREE.TubeGeometry(curve, steps, radius, 16);
   const uv = tube.getAttribute('uv');
   const tint = new THREE.BufferAttribute(new Float32Array(uv.count * 3), 3);
@@ -19,15 +19,43 @@ function twist(curve: THREE.Curve<THREE.Vector3>, radius: number, wraps: number,
   return tube.setAttribute('color', tint);
 }
 
-const post = new THREE.LineCurve3(new THREE.Vector3(0, -.5, 0), new THREE.Vector3(0, .5, 0));
+const post = new THREE.LineCurve3(new THREE.Vector3(0, -.474, 0), new THREE.Vector3(0, .474, 0));
+const postCap = paint(new THREE.LatheGeometry([
+  new THREE.Vector2(.153, .474), new THREE.Vector2(.148, .486),
+  new THREE.Vector2(.129, .497), new THREE.Vector2(0, .497),
+], 16), '#fff3da');
+const doorSeat = mergeVertices(new RoundedBoxGeometry(1.25, .79, .09, 1, .043).translate(0, 0, .498));
+const doorTile = mergeVertices(new RoundedBoxGeometry(1.09, .64, .062, 1, .03).translate(0, 0, .524));
+const escutcheon = paint(new THREE.LatheGeometry([
+  new THREE.Vector2(.128, -.009), new THREE.Vector2(.146, .006),
+  new THREE.Vector2(.143, .032), new THREE.Vector2(.116, .05), new THREE.Vector2(0, .05),
+], 16).rotateX(Math.PI / 2).translate(.39, 0, .548), '#ad6425');
+const handle = paint(new THREE.LatheGeometry([
+  new THREE.Vector2(.063, .039), new THREE.Vector2(.07, .065), new THREE.Vector2(.112, .082),
+  new THREE.Vector2(.128, .108), new THREE.Vector2(.121, .137), new THREE.Vector2(.094, .159),
+  new THREE.Vector2(0, .166),
+], 16).rotateX(Math.PI / 2).translate(.39, 0, .548), '#ffc24d');
 
-export function DoorPosts({ color }: { color: string }) {
-  const geometry = useMemo(() => twist(post, .153, 2, color), [color]);
-  return [-.802, .802].map(x => (
-    <mesh key={x} geometry={geometry} position={[x, 0, .501]} castShadow>
-      <meshStandardMaterial vertexColors roughness={.25} />
+export function DoorTrim({ color, latch }: { color: string; latch: boolean }) {
+  const geometry = useMemo(() => {
+    const tube = twist(post, .153, 2, color, 24);
+    const parts = [-.802, .802].flatMap(x => [
+      tube.clone().translate(x, 0, .501),
+      postCap.clone().translate(x, 0, .501),
+      postCap.clone().rotateZ(Math.PI).translate(x, 0, .501),
+    ]);
+    const tone = new THREE.Color(color);
+    const seat = '#' + tone.clone().multiplyScalar(.57).getHexString();
+    const tile = '#' + tone.lerp(new THREE.Color('#fff3da'), .025).getHexString();
+    parts.push(paint(doorSeat.clone(), seat), paint(doorTile.clone(), tile));
+    if (latch) parts.push(escutcheon, handle);
+    return mergeGeometries(parts);
+  }, [color, latch]);
+  return (
+    <mesh geometry={geometry} castShadow>
+      <meshStandardMaterial vertexColors roughness={.3} />
     </mesh>
-  ));
+  );
 }
 
 const curve = new THREE.CurvePath<THREE.Vector3>();

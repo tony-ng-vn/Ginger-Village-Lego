@@ -10,7 +10,7 @@ import {
 import { glowMap } from './Lanterns';
 import { brickMold, studKnob, studMaterials } from './brickMold';
 import { candlelight, daylight, sashBrick, sugarGlass } from './cottageGlazing';
-import { DoorPosts } from './Confections';
+import { DoorTrim } from './Confections';
 import { useReducedMotion } from '../lib/useReducedMotion';
 import { biscuit, paint } from './miniatures';
 import { studFinish, type StudGroup } from './studGroups';
@@ -148,13 +148,7 @@ export function StudBrick({ kind, width, variant, night }: {
         </mesh>
       )}
       {glass && night && <CandleGlow size={3.15} power={.19} />}
-      {door && <DoorPosts color={variant.primaryHex} />}
-      {kind === 'door_latch' && (
-        <mesh position={[0.39, 0, 0.55]} castShadow>
-          <sphereGeometry args={[0.17, 16, 10]} />
-          <meshStandardMaterial color="#ffbd2b" roughness={0.22} />
-        </mesh>
-      )}
+      {door && <DoorTrim color={variant.primaryHex} latch={kind === 'door_latch'} />}
     </>
   );
 }
