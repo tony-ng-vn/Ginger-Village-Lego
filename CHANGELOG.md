@@ -1,5 +1,22 @@
 # Changelog
 
+## v0.34.0
+
+2026-12-12
+
+**Sound and motion**
+
+- Ruby and Mint walk around the bricks you have placed, step onto low courses and climb ladders for high ones.
+- Each builder makes room for the other and shifts the brick around corners before pressing it onto the studs.
+- You can see both faces as you lift the heart window.
+- When both builders are already up the ladders, the halves snap together without another climb.
+
+**Building together**
+
+- A translucent shape follows your finger while the actual brick stays in the builder's hands.
+
+---
+
 ## v0.33.1
 
 2026-12-12

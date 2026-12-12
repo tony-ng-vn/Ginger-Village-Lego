@@ -11,7 +11,9 @@ import { glowMap } from './Lanterns';
 import { pickupX, soundPickup, type Hand } from './CarriedBrick';
 import { useHandMotion, type ShareCarry } from './useHandMotion';
 import type { BuilderTrack } from './builderTrack';
-import { builderAt, liftHalf, turnTo, watchWindow, type Stance } from './builderWalk';
+import { ground } from './workPath';
+import { PlaceGuide } from './PlaceGuide';
+import { heartTrip, turnTo } from './builderWalk';
 import { BuilderName } from './BuilderName';
 import { StudBrick } from './StudParts';
 
@@ -36,20 +38,14 @@ function Half({ slot, track, grip, name, clock, hand, onCarry, remote, joining, 
   const side = slot === 'A' ? -1 : 1;
   const kind = slot === 'A' ? 'heart_left' : 'heart_right';
   const body = useRef<THREE.Group>(null);
-  const start = useRef(track.feet);
+  const guide = useRef<THREE.Group>(null!);
+  const [trip] = useState(() => heartTrip(track.base, track.feet, ground(track.bricks)));
   const point = useMemo(() => new THREE.Vector3(), []);
   const motion = useHandMotion(onCarry);
-  // A partner can release their cursor one frame before the saved half arrives.
-  // Resume at their last hand position instead of replaying the lift from the snow.
-  const [origin] = useState(() => {
-    if (grip !== 'ready') return liftHalf(track.base, 0, point).position;
-    return track.targetId === kind ? track.position.clone() : null;
-  });
-  const rest = useRef(origin ? 0 : 1);
-  const lift = useRef(grip === 'ready' ? Infinity : 0);
-  const restored = useRef(!origin);
-  const returning = useRef<Stance | null>();
-  const dragged = useRef(false);
+  const restored = useRef(grip === 'ready' && track.targetId !== kind);
+  const rest = useRef(restored.current ? 1 : 0);
+  const lift = useRef(restored.current || still ? Infinity : 0);
+  const target = useMemo(() => new THREE.Vector3(), []);
 
   const picked = useRef(false);
   useFrame(({ camera, size }, dt) => {
@@ -72,77 +68,57 @@ function Half({ slot, track, grip, name, clock, hand, onCarry, remote, joining, 
     const drawn = smoothstep(elapsed, 90, approachMs - 40);
     const fall = smoothstep(elapsed, 215, approachMs);
     const press = lock ? Math.min(1, (elapsed - approachMs) / lock) ** 2 : 0;
-    const spread = (1 - drawn) * (1.56 - rest.current * 1.21) + drawn * (1 - press) * 0.095;
-    const hover = (1 - fall) * (1.49 - rest.current * 0.68);
+    const spread = (1 - drawn) * (.74 - rest.current * .39) + drawn * (1 - press) * 0.095;
+    const hover = (1 - fall) * (1.21 - rest.current * .4);
     // Bring the halves level with the gap while they are still clear of the eaves.
     const dock = smoothstep(elapsed, approachMs - 60, approachMs);
-    const depth = (1 - dock) * lerp(1.81 - rest.current * 0.94, 1.12, drawn);
+    const depth = (1 - dock) * lerp(1.64 - rest.current * .77, 1.12, drawn);
     point.set(side * (1 + spread), 6.5 + hover + 0.18 * (fall - press), 3.5 + depth);
-    if (!joining) returning.current = undefined;
-    else if (returning.current === undefined) {
-      returning.current = track.targetId === kind && track.handsFree ? track.feet : null;
-    }
-    const approach = Math.min(1, elapsed / (approachMs - 40));
-    // Keep the drag depth while the pointer moves. After release, the half is already up.
-    const age = still || (dragged.current && !moving) ? Infinity : lift.current;
-    dragged.current ||= moving;
-    const load = liftHalf(track.base, age, point, start.current, approach);
-    point.copy(load.position);
-    // Local drags stay under the finger, in front of the house, until they catch the socket.
+    const now = performance.now();
+    const travel = Math.min(1, elapsed / (approachMs * .75));
+    const age = Math.max(lift.current, 1800 * travel);
+    const load = trip.at(age, point);
+    piece.position.copy(load.position);
+    piece.scale.setScalar(load.scale);
+    piece.rotation.z = still ? 0 : side * spread * .065 * load.unfold;
+    piece.rotation.y = still ? 0 : turnTo(load.yaw, -side * spread * .072, load.unfold);
+    const cursor = guide.current;
+    cursor.visible = moving;
     if (dragging) {
-      const depth = point.project(camera).z;
-      point.set(
-        2 * (pointer.x - size.left) / size.width - 1,
+      const depth = target.copy(point).project(camera).z;
+      target.set(2 * (pointer.x - size.left) / size.width - 1,
         1 - 2 * (Math.min(pointer.y - 42, pointer.bookTop - 51) - size.top) / size.height,
-        depth,
-      ).unproject(camera);
-      point.z = Math.max(5.4, point.z);
+        depth).unproject(camera);
+      target.z = Math.max(5.4, target.z);
+      cursor.position.copy(target);
+    } else if (following) {
+      motion.follow(cursor.position, following.points.current, now, still);
     }
-    if (following) {
-      motion.follow(piece.position, following.points.current, performance.now(), still);
-    } else {
-      const follow = 1 - Math.exp(-dt * (dragging ? 42 : 23));
-      piece.position.lerp(point, still || restored.current ? 1 : lerp(follow, 1, drawn));
-    }
-    restored.current = false;
-    if (grip === 'held') motion.publish(piece.position, pointer ?? null, performance.now());
-    const unfold = moving ? 1 : load.unfold;
-    piece.scale.setScalar(moving ? 1 : load.scale);
-    piece.rotation.z = still ? 0 : side * spread * 0.065 * unfold;
-    piece.rotation.y = still ? 0 : turnTo(load.yaw, -side * spread * 0.072, unfold);
+    if (grip === 'held') motion.publish(moving ? cursor.position : piece.position, pointer ?? null, now);
     if (still && lock) return;
-    const facing = -side * (1.29 + drawn * .69);
-    const yaw = moving ? facing : turnTo(load.yaw, facing, load.rise);
-    const position = piece.position;
-    let handsFree = moving ? undefined : load.handsFree;
-    const reach = smoothstep(approach, .35, .86);
-    const from = returning.current;
-    if (seated >= 100) {
-      handsFree = watchWindow(track.base, { position, yaw }, seated);
-    } else if (from && reach < 1 && !still) {
-      // Clear the eaves before lowering to meet the rising half.
-      const grip = builderAt({ position, yaw }, track.base);
-      const elevated = from.y > 2;
-      const front = lerp(from.z, Math.max(from.z, 4.8), elevated ? smoothstep(approach, 0, .35) : 0);
-      const lower = elevated ? smoothstep(reach, .6, 1) : reach;
-      handsFree = {
-        x: lerp(from.x, grip.x, reach),
-        y: lerp(from.y, grip.y, lower),
-        z: lerp(front, grip.z, reach),
-        yaw: turnTo(from.yaw, grip.yaw, reach),
-        bend: lerp(from.bend, grip.bend, reach),
-      };
+    const feet = load.feet ?? trip.route.end;
+    const released = seated >= 100;
+    let handsFree = load.handsFree;
+    track.ladders = handsFree ? trip.home.ladders : trip.route.ladders;
+    if (released) {
+      const t = smoothstep(seated, 980, 1930);
+      const home = trip.back.at(t * trip.back.duration);
+      const glance = smoothstep(seated, 150, 540) - smoothstep(seated, 780, 1020);
+      const yaw = turnTo(turnTo(feet.yaw, home.yaw, smoothstep(t, 0, .1)), -side * .51, glance);
+      handsFree = { ...home, yaw, bend: .125 * Math.sin(Math.PI * glance) };
+      track.ladders = trip.back.ladders;
     }
-    track.carry(kind, { position, yaw, handsFree }, performance.now());
+    track.carry(kind, { position: piece.position, yaw: load.yaw, feet, handsFree }, now);
   }, -3);
 
   return (
     <>
-      <group ref={body} position={origin ?? undefined}>
+      <group ref={body} name="heart-half">
         <StudBrick kind={kind} width={2} variant={BRICK_CATALOG_BY_KIND[kind].colorVariants[0]!}
           night={lit} />
       </group>
-      {!joining && <BuilderName track={track} slot={slot} name={name} grip={grip} heart />}
+      <group ref={guide} visible={false}><PlaceGuide w={2} h={1} d={1} /></group>
+      {!joining && <BuilderName guide={guide} track={track} slot={slot} name={name} grip={grip} heart />}
     </>
   );
 }
@@ -258,11 +234,14 @@ export function HeartWindow({ frame, tracks, viewer, hand, names, onCarry, remot
   const clock = useRef({ elapsed: 0, lock: 0, seated: 0, rang: false });
   const still = useReducedMotion();
   const approach = useRef<{ start: number; duration: number } | null>(null);
+  const togetherAt = useRef<number>();
 
   // Advance both halves on one clock. Start the press on the frame that plays the recording.
   useFrame((_, delta) => {
     const time = clock.current;
     if (!frame.joining) {
+      if (frame.A === 'empty' || frame.B === 'empty') togetherAt.current = undefined;
+      else togetherAt.current ??= performance.now();
       if (approach.current) {
         approach.current = null;
         clock.current = { elapsed: 0, lock: 0, seated: 0, rang: false };
@@ -272,7 +251,11 @@ export function HeartWindow({ frame, tracks, viewer, hand, names, onCarry, remot
     const before = time.seated;
     if (!time.lock) {
       const now = performance.now();
-      approach.current ??= { start: now, duration: pressDelay(frame.savedAt, Date.now()) };
+      if (!approach.current) {
+        const held = still ? Infinity : now - (togetherAt.current ?? now);
+        approach.current = { start: now, duration: pressDelay(frame.savedAt, Date.now(), held) };
+        togetherAt.current = undefined;
+      }
       const progress = (now - approach.current.start) / approach.current.duration;
       if (progress < 1) {
         time.elapsed = still ? 0 : approachMs * progress;

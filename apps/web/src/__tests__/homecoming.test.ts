@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
-import { BLUEPRINT_BY_TARGET_ID } from '@gingerbread/domain';
+import { ground } from '../three/workPath';
+import { BLUEPRINT_BY_TARGET_ID, SEEDED_SAMPLE_HOUSES } from '@gingerbread/domain';
 import { station, walkHome } from '../three/builderWalk';
 import { homecomingPose, studToWorldCenter } from '../three/coords';
 
@@ -18,10 +19,11 @@ it('brings both builders through the gap between the canes and stops them at the
   }
 });
 
-it('continues from the last light, rides down outside the wall and meets the other builder on foot', () => {
+it('continues from the last light, climbs down outside the wall and meets the other builder on foot', () => {
+  const house = ground(SEEDED_SAMPLE_HOUSES[0]!.placedBricks.filter(p => p.targetId !== null));
   for (const side of [-1, 1]) {
     const from = { x: side * .7, y: 4.2, z: side * -5.2, yaw: side * -.62, bend: 0 };
-    const route = walkHome(station(side, false, true, false), from);
+    const route = walkHome(station(side, false, true, false), from, house);
     let last = homecomingPose(0, side, route);
     expect(last).toEqual(from);
     for (let tick = 1; tick <= 390; tick++) {

@@ -5,7 +5,6 @@ import { BRICK_CATALOG_BY_KIND } from '@gingerbread/domain';
 import { CanvasErrorBoundary } from '../components/CanvasErrorBoundary';
 import { useReducedMotion } from '../lib/useReducedMotion';
 import { BuilderTrack } from './builderTrack';
-import { builderAt } from './builderWalk';
 import { CookieBuilder } from './CookieBuilder';
 import { glowMap } from './Lanterns';
 import { opening, openingFrame } from './opening';
@@ -50,7 +49,7 @@ function Stage({ still }: { still: boolean }) {
       half.rotation.set(0, load.turn, load.roll);
       half.scale.setScalar(cue.scale);
       track.carry('window', load, now);
-      const feet = builderAt(load, track.base);
+      const { feet } = load;
       shadows.current.children[index]!.position.set(feet.x, -.01, feet.z);
     });
     lamp.current.intensity = .55 + cue.glow * 4.8 + cue.pulse * 4.3;

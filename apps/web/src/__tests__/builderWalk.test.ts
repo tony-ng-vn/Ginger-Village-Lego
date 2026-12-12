@@ -1,6 +1,7 @@
+import { ground } from '../three/workPath';
 import { describe, expect, it } from 'vitest';
 import { Vector3 } from 'three';
-import { builderAt, delivery, liftHalf, liftPiece, station, walkHome, watchWindow } from '../three/builderWalk';
+import { builderAt, delivery, heartTrip, liftPiece, station, walkHome } from '../three/builderWalk';
 
 describe('working together', () => {
   it('leaves the next piece where it was tapped while its builder finishes walking back', () => {
@@ -31,39 +32,39 @@ describe('working together', () => {
         const base = station(side, wide, false, false);
         const hover = new Vector3(side * 2.56, 7.99, 5.31);
         const start = { x: base.x, yaw: base.yaw, y: 0, bend: 0, z: base.z + 1 };
-        const waiting = liftHalf(base, 0, hover, start);
+        const trip = heartTrip(base, start, ground([]));
+        const waiting = trip.at(0, hover);
         expect(waiting.position.x).toBeCloseTo(liftPiece(base, 0).position.x);
         expect(builderAt(waiting, base)).toEqual(start);
-        for (let ms = 0; ms < 1300; ms += 16) {
-          const half = liftHalf(base, ms, hover, start);
+        for (let ms = 0; ms < 1850; ms += 16) {
+          const half = trip.at(ms, hover);
           expect(half.position.y).toBeGreaterThanOrEqual(1.39 * half.scale);
           if (half.position.z < 4.7) expect(half.position.x * side).toBeGreaterThan(5);
         }
-        const raised = liftHalf(base, Infinity, hover, start);
+        const raised = trip.at(Infinity, hover);
         expect(raised.position.toArray()).toEqual(hover.toArray());
         expect(raised.scale).toBe(1);
       }
     }
   });
 
-  it('lets go together, faces the other builder and lands outside the front wall', () => {
+  it('descends from the window along a supported route on either side of the table', () => {
     for (const wide of [false, true]) {
       for (const side of [-1, 1]) {
         const base = station(side, wide, false, false);
-        const joined = { position: new Vector3(side, 6.5, 3.5), yaw: -side * 1.98 };
-        expect(watchWindow(base, joined, 100)).toEqual(builderAt(joined, base));
-        const smiling = watchWindow(base, joined, 670);
-        expect(smiling.y).toBeGreaterThan(5);
-        expect(smiling.yaw * side).toBeLessThan(0);
-        expect(Math.abs(smiling.yaw)).toBeLessThan(.95);
-        for (let ms = 420; ms <= 1980; ms += 20) {
-          const feet = watchWindow(base, joined, ms);
-          expect(feet.x * side).toBeGreaterThan(2);
-          expect(feet.z).toBeGreaterThan(4.6);
+        const stance = builderAt(liftPiece(base, 0), base);
+        const { route, back } = heartTrip(base, stance, ground([]));
+        const working = route.at(1);
+        expect(working.y).toBe(6);
+        expect(back.at(0)).toEqual(working);
+        for (let frame = 0; frame <= 100; frame++) {
+          const feet = back.at(back.duration * frame / 100);
+          if (feet.y > 0) {
+            expect(feet.ladder).toBeDefined();
+            expect(feet.z).toBeGreaterThan(4.4);
+          }
         }
-        const landed = watchWindow(base, joined, 1980);
-        expect(landed.x).toBeCloseTo(base.x);
-        expect(landed.y).toBe(0);
+        expect(back.at(back.duration)).toMatchObject({ x: base.x, z: base.z, y: 0 });
       }
     }
   });

@@ -343,3 +343,27 @@ Each new run reached the finale with all 230 pieces and saw every pickup.
 
 The result includes the earlier reductions in room messages, images, audio and acknowledgements.
 Only the last change to the book accounts for the difference against 94c5f98.
+
+## Where the builders walk
+
+Run `node bench/paths.mjs` to check the planner in isolation.
+The script bundles the game code and tries each pair of pieces on all 115 pages of all 21 plans.
+Each pair runs with both builders taking the first turn, each camera side, and both table layouts.
+The sweep uses the normal route for every piece, including the two window bricks.
+The joint window uses a separate choreography covered by `heartWindowMotion.test.tsx`.
+
+Every 16 ms the script compares the boots and the center of the load with an independent height map of the bricks already on the table.
+It allows .56 studs of height tolerance for a foot rising over a single step.
+It flags builders less than .62 studs apart after allowing .8 studs of vertical overlap.
+It also checks for two ladders on the same stud and a final working height that misses the target course.
+For each pair it records the largest difference between how far a brick moved and how far its carrier moved in that interval.
+
+The first planner at `09d9fb8` put a foot inside a wall on 3,906 pairs and a load center inside one on 12,819 pairs.
+Copy the current benchmark to that checkout to include the grip measurement.
+The 95th percentile of excess travel fell from 1.3972 to .3052 studs after the builders started making room for the load as they turned.
+The updated run found zero wall crossings, shared ladder positions, height misses or collisions at that threshold across 19,320 pairs.
+There were still 104 close passes within one stud.
+The script samples centers and can miss contact between outside edges.
+The sweep starts each trip with the loose piece already lifted and both builders departing together.
+It does not measure human timing, network delay or graphics performance.
+On the same Mac as the browser benchmarks the planner took .0784 ms at the median, .1118 ms at the 95th percentile and 1.83 ms at the slowest sample.

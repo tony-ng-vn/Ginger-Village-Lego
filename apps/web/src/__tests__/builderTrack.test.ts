@@ -85,12 +85,12 @@ it('bends over the roof instead of sinking into the last row while pressing', ()
     const point = hover.clone().setY(height);
     trip.hold({ position: point, yaw: raised.yaw }, 1000);
     const press = track.sample(1000, false);
-    expect(press.feet.y).toBeGreaterThanOrEqual(6.47);
+    expect(press.feet.y).toBe(6);
     expect(press.feet.bend).toBeGreaterThan(above.feet.bend);
     expect(press.holding).toBe(true);
   }
   const returning = track.sample(1020, false);
-  expect(returning.feet.y).toBeGreaterThanOrEqual(6.47);
+  expect(returning.feet.y).toBe(6);
   expect(returning.holding).toBe(false);
 });
 
@@ -132,7 +132,8 @@ it('never takes the next piece away to finish a previous snap', () => {
 
 it('does not skate across the house on a camera change or leave a cancelled pickup suspended', () => {
   const track = new BuilderTrack(-1);
-  track.carry('first', { position: new Vector3(-2, 8, 4), yaw: 0 }, 80);
+  const outbound = track.send('first', new Vector3(-2, 8.22, 4), 0);
+  outbound.hold(outbound.at(outbound.duration), 80);
   expect(track.sample(80, false).feet.y).toBeGreaterThan(6);
   track.moveTo(station(-1, false, false, true));
   const next = track.sample(110, false);

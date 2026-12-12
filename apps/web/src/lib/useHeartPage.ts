@@ -60,8 +60,10 @@ export function useHeartPage(
 }
 
 // Leave enough time for one hosted room poll. Late updates still get a short press.
-export function pressDelay(savedAt: string, now: number) {
+export function pressDelay(savedAt: string, now: number, holdingMs = Infinity) {
   const age = now - Date.parse(savedAt);
-  if (!Number.isFinite(age) || Math.abs(age) > 1500) return 440;
-  return Math.min(660, Math.max(170, 650 - age));
+  // A quick tap can commit both halves before the builders have left the snow.
+  const walk = Math.max(0, 1250 - holdingMs);
+  if (!Number.isFinite(age) || Math.abs(age) > 1500) return walk + 440;
+  return walk + Math.min(660, Math.max(170, 650 - age));
 }

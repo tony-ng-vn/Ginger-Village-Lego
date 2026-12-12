@@ -1,7 +1,8 @@
 import { expect, it } from 'vitest';
-import { BRICK_CATALOG_BY_KIND, CANONICAL_BLUEPRINT, getRotatedFootprint } from '@gingerbread/domain';
+import { type PlacedBrick, BRICK_CATALOG_BY_KIND, CANONICAL_BLUEPRINT, getRotatedFootprint } from '@gingerbread/domain';
 import { bookView, frameBook, gridToWorldCenter } from '../three/coords';
 import { Box3, PerspectiveCamera, Ray, Vector3 } from 'three';
+import { ground } from '../three/workPath';
 import { BuilderTrack } from '../three/builderTrack';
 import { builderAt, delivery, liftPiece, station, walkHome, wideTable } from '../three/builderWalk';
 
@@ -54,27 +55,40 @@ it.each([2, 3])('keeps both faces and bricks visible past the walls and eaves in
   }
 });
 
-it('holds the lift above the roof until it clears the eaves', () => {
+function builtHouse() {
+  const bricks: PlacedBrick[] = CANONICAL_BLUEPRINT.filter(t => t.stage <= 3).map((t, i) => ({
+    brickId: 'brick' + i, targetId: t.targetId, placedAtSeq: i + 1, placedBy: t.kit, grid: t.grid,
+    layer: t.layer, brickKind: t.brickKind, rotation: t.requiredRotation, colorVariant: t.defaultColorVariant,
+  }));
+  return ground(bricks);
+}
+
+it('uses a ladder to step off the roof before walking home across the snow', () => {
   const base = station(-1, false, false, false);
-  const roof = { x: -1, y: 6.1, z: 0, yaw: 2.1, bend: .7 };
-  const home = walkHome(base, roof);
-  for (let frame = 0; frame < 90; frame++) {
-    const feet = home.at(frame * 16.67);
-    if (feet.z < 4) expect(feet.y).toBeGreaterThanOrEqual(6);
+  const roof = { x: -.5, y: 9, z: .5, yaw: 2.1, bend: .7 };
+  const home = walkHome(base, roof, builtHouse());
+  expect(home.ladders.length).toBeGreaterThan(0);
+  for (let frame = 0; frame <= 100; frame++) {
+    const feet = home.at(home.duration * frame / 100);
+    if (Math.abs(feet.x) < 4 && Math.abs(feet.z) < 4) expect(feet.y).toBeGreaterThanOrEqual(4);
+    if (feet.climb) expect(feet.ladder).toBeDefined();
   }
+  expect(home.at(home.duration)).toMatchObject({ x: base.x, y: 0, z: base.z });
 });
 
-it('takes the back lights around the house, then returns by the same side', () => {
+it('carries the back lights around the built house and returns outside its walls', () => {
+  const site = builtHouse();
   for (const side of [-1, 1]) {
     const base = station(side, false, true, false);
     const spot = new Vector3(0, 5.22, -4.5);
-    const trip = delivery(base, liftPiece(base, 1000), spot);
-    const home = walkHome(base, builderAt(trip.at(trip.duration), base));
-    for (let frame = 0; frame <= 60; frame++) {
-      const load = trip.at(frame / 60 * trip.duration);
-      const feet = home.at(frame / 60 * home.duration);
-      if (Math.abs(load.position.z) < 4.2) expect(load.position.x * side).toBeGreaterThan(5);
-      if (Math.abs(feet.z) < 4.2) expect(feet.x * side).toBeGreaterThan(5);
+    const trip = delivery(base, liftPiece(base, 1000), spot, false, site, { w: 2, h: 1, d: 1 });
+    const home = walkHome(base, builderAt(trip.at(trip.duration), base), site);
+    for (let frame = 0; frame <= 120; frame++) {
+      const load = trip.at(frame / 120 * trip.duration);
+      const feet = home.at(frame / 120 * home.duration);
+      for (const point of [builderAt(load, base), feet]) {
+        if (Math.abs(point.z) < 4) expect(point.x * side).toBeGreaterThan(4);
+      }
     }
   }
 });

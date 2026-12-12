@@ -125,7 +125,7 @@ export function PlotPage({
         delete next[brickId];
         return next;
       });
-    }, replay || !brick.targetId ? 500 : 1400);
+    }, replay || !brick.targetId ? 500 : 2630);
   }, []);
 
   // A returning phone can receive an entire floor in one update. Start with
