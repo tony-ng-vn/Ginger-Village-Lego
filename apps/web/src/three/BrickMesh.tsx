@@ -19,7 +19,7 @@ import { Steam } from './Steam';
 import { Lantern } from './Lanterns';
 import { CandyCane, Holly, SnowFriend } from './Confections';
 import { HandGrip } from './Mitten';
-import { CONTACT_MS, HOVER_HEIGHT, seatPose } from '../lib/brickFeedback';
+import { CONTACT_MS, HOVER_HEIGHT, seatPose, type DeliveryTiming } from '../lib/brickFeedback';
 import { StudBrick, LightStrip, useRoofLift } from './StudParts';
 import { hasStuds } from './studGroups';
 import { getPixelTexture } from '../lib/pixelTextures';
@@ -36,7 +36,7 @@ export interface BrickMeshProps {
   isNight: boolean;
   roofLifted?: boolean;
   ghostMode?: GhostVisualMode;
-  justPlacedAt?: number;
+  arrival?: DeliveryTiming;
   grip?: { pose: BuilderTrack; guided: boolean; slot: BuilderSlot; targetId: string; partner: boolean };
   onContact?: (screenX: number) => number;
   onSeat?: (reducedMotion: boolean) => void;
@@ -105,7 +105,7 @@ export function BrickMesh({
   isNight,
   roofLifted = false,
   ghostMode,
-  justPlacedAt,
+  arrival,
   grip,
   onContact,
   onSeat,
@@ -168,7 +168,8 @@ export function BrickMesh({
     group.rotation.y = rotY;
     group.scale.setScalar(1);
 
-    if (justPlacedAt !== undefined && !isGhost) {
+    if (arrival && !isGhost) {
+      const justPlacedAt = arrival.at;
       const now = performance.now();
       let elapsed = now - justPlacedAt;
       if (grip && !still) {
@@ -176,7 +177,7 @@ export function BrickMesh({
           const { pose, slot, partner, targetId } = grip;
           const seen = pose.targetId === targetId && justPlacedAt - pose.time < 700;
           const hover = new THREE.Vector3(wx, wy + HOVER_HEIGHT, wz);
-          const path = grip.guided ? pose.send(targetId, hover, justPlacedAt)
+          const path = grip.guided ? pose.send(targetId, hover, justPlacedAt, arrival.delay)
             : landingFrom(hover, seen ? pose.position : partner ? null : hover, slot);
           landing.current = { at: justPlacedAt, path };
         }

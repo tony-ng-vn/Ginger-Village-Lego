@@ -1,3 +1,6 @@
+export type DeliveryTiming = { at: number; delay: number };
+export type MovingBricks = Readonly<Record<string, DeliveryTiming>>;
+
 export const CONTACT_MS = 103;
 export const HOVER_HEIGHT = 0.72;
 

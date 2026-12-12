@@ -79,7 +79,7 @@ describe('Building book', () => {
       <PlotWorkspace plot={{ ...plot, mode: done ? 'free_remix' : 'guided', lightsOnFinaleTriggered: done }}
         roomClock={new RoomClock()} displayedBricks={[]} isNight={false} isMuted={false} onToggleNight={night}
         onToggleMute={vi.fn()} onNavigateVillage={vi.fn()} onExecuteCommand={vi.fn()}
-        justPlacedMap={Object.fromEntries(moving.map(id => [id, 1]))} bursts={[]} onTriggerBurst={vi.fn()} />
+        justPlacedMap={Object.fromEntries(moving.map(id => [id, { at: 1, delay: 0 }]))} bursts={[]} onTriggerBurst={vi.fn()} />
     );
     const view = render(show(false, []));
     try {

@@ -2,7 +2,7 @@ import type { PlacedBrick } from '@gingerbread/domain';
 import { studToWorldCenter } from './coords';
 
 // The book ends the flue with two roof squares on the tenth course.
-export function chimneyVent(bricks: readonly PlacedBrick[], moving: Readonly<Record<string, number>>) {
+export function chimneyVent(bricks: readonly PlacedBrick[], moving: Readonly<Record<string, unknown>>) {
   if (!bricks.some(b => b.brickKind === 'hearth_fireplace')) return null;
   const caps = bricks.filter(b => b.targetId && b.grid.y === 9 && b.brickKind === 'icing_square'
     && moving[b.brickId] === undefined);

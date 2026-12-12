@@ -1,4 +1,5 @@
 import type { TakeBrick } from '../components/BuildingBook';
+import type { MovingBricks } from '../lib/brickFeedback';
 import type { PartnerHand } from '../lib/usePartnerHand';
 import { useEffect, useMemo, useState } from 'react';
 import { useBuildView } from './useBuildView';
@@ -71,7 +72,7 @@ export interface PlotSceneProps {
   isNight: boolean;
   roofLifted: boolean;
   isReplaying: boolean;
-  justPlacedMap: Readonly<Record<string, number>>;
+  justPlacedMap: MovingBricks;
   bursts: readonly JuiceBurst[];
   partnerCursor: PartnerHand | null;
   partnerName: string;
@@ -360,6 +361,7 @@ export function PlotScene({
       {individual.map((brick) => {
         const half = brick.brickKind === 'heart_left' || brick.brickKind === 'heart_right';
         if (heart.frame && half) return null;
+        const arrival = half && brick.targetId ? undefined : justPlacedMap[brick.brickId];
         const pane = brick.brickKind === 'sugar_pane';
         const removable = canRemoveBrick(brick);
         const recolorable = mode === 'free_remix' && toolMode === 'recolor' && !isReplaying;
@@ -373,8 +375,8 @@ export function PlotScene({
             layer={brick.layer}
             isNight={half || pane || brick.brickKind === 'light_strip' ? windowLit : isNight}
             roofLifted={roofLifted}
-            justPlacedAt={half && brick.targetId ? undefined : justPlacedMap[brick.brickId]}
-            grip={!isReplaying && !(half && brick.targetId) && justPlacedMap[brick.brickId] !== undefined
+            arrival={arrival}
+            grip={!isReplaying && arrival
               ? { pose: grips[brick.placedBy], slot: brick.placedBy, targetId: brick.targetId ?? brick.brickKind,
                   guided: Boolean(brick.targetId), partner: brick.placedBy !== viewerSlot }
               : undefined}

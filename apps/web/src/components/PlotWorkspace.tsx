@@ -1,4 +1,5 @@
 import { useSceneFrame } from '../lib/useSceneFrame';
+import type { MovingBricks } from '../lib/brickFeedback';
 import type { PartnerHand } from '../lib/usePartnerHand';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, ChevronUp, Palette, RotateCw, Trash2 } from 'lucide-react';
@@ -79,7 +80,7 @@ export interface PlotWorkspaceProps {
   onSendEmote?: (emote: EmoteKind) => void;
   onCursorMove?: (hand: Omit<BuilderCursorState, 'slot' | 'updatedAt'>) => void;
   onNavigateVillage: () => void;
-  justPlacedMap: Readonly<Record<string, number>>;
+  justPlacedMap: MovingBricks;
   bursts: readonly JuiceBurst[];
   onTriggerBurst: (burst: Omit<JuiceBurst, 'id' | 'createdAt'>) => void;
 }
