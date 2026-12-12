@@ -28,6 +28,7 @@ import {
   jsonResponse,
 } from './errors.js';
 import { PlotRoom } from './plotRoom.js';
+import { hostedRoom, syncBrowser } from './hostedRoom.js';
 
 export { PlotRoom };
 
@@ -86,7 +87,8 @@ async function authenticatePairKey(
   return lookupPlotByPairKeyHash(env.VILLAGE_DB, pairKeyHash);
 }
 
-function getPlotRoomStub(env: Env, plotId: string): DurableObjectStub {
+function getPlotRoomStub(env: Env, plotId: string) {
+  if (!env.PLOT_ROOMS) return hostedRoom(env, plotId);
   const id = env.PLOT_ROOMS.idFromName(plotId);
   return env.PLOT_ROOMS.get(id);
 }
@@ -465,6 +467,10 @@ export default {
           );
         }
 
+        if (!env.PLOT_ROOMS && request.method === 'POST' && subPath === '/sync') {
+          return await syncBrowser(request, env, auth.plotId);
+        }
+
         const stub = getPlotRoomStub(env, auth.plotId);
 
         // GET /api/plots/:pairKey
@@ -642,7 +648,7 @@ export default {
         }
 
         // GET /api/plots/:pairKey/ws
-        if (request.method === 'GET' && subPath === '/ws') {
+        if (env.PLOT_ROOMS && request.method === 'GET' && subPath === '/ws') {
           const upgrade = request.headers.get('Upgrade');
           if (!upgrade || upgrade.toLowerCase() !== 'websocket') {
             return errorResponse(

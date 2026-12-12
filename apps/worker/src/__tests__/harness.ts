@@ -15,9 +15,9 @@ export interface StartedTestWorker {
   readonly stop: () => Promise<void>;
 }
 
-export async function startTestWorker(): Promise<StartedTestWorker> {
+export async function startTestWorker(hosted = false): Promise<StartedTestWorker> {
   const worker = await unstable_startWorker({
-    config: WRANGLER_CONFIG,
+    config: hosted ? path.resolve(__dirname, '../../wrangler.site.toml') : WRANGLER_CONFIG,
     dev: {
       server: {
         hostname: '127.0.0.1',

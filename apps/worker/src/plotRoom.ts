@@ -60,7 +60,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function isValidGridCoord(value: unknown): value is { x: number; y: number; z: number } {
+export function isValidGridCoord(value: unknown): value is { x: number; y: number; z: number } {
   if (!isRecord(value)) return false;
   return (
     typeof value.x === 'number' &&
@@ -72,13 +72,23 @@ function isValidGridCoord(value: unknown): value is { x: number; y: number; z: n
   );
 }
 
+// The hosted Worker reuses the same command validation without a socket runtime.
+interface RoomContext {
+  storage: {
+    get(key: string): Promise<PlotState | undefined>;
+    put(key: string, state: PlotState): Promise<void>;
+  };
+  getWebSockets(): WebSocket[];
+  acceptWebSocket(ws: WebSocket): void;
+}
+
 export class PlotRoom implements DurableObject {
   private cachedState: PlotState | null = null;
   private readonly cursors = new Map<BuilderSlot, BuilderCursorState>();
   private readonly lastCursorBroadcastAt = new Map<BuilderSlot, number>();
 
   constructor(
-    private readonly ctx: DurableObjectState,
+    private readonly ctx: RoomContext,
     private readonly env: Env,
   ) {}
 
@@ -86,7 +96,7 @@ export class PlotRoom implements DurableObject {
     if (this.cachedState) {
       return this.cachedState;
     }
-    const stored = await this.ctx.storage.get<PlotState>(STORAGE_KEY_PLOT_STATE);
+    const stored = await this.ctx.storage.get(STORAGE_KEY_PLOT_STATE);
     if (stored) {
       this.cachedState = stored;
     }

@@ -1,5 +1,5 @@
 export interface Env {
-  PLOT_ROOMS: DurableObjectNamespace;
+  PLOT_ROOMS?: DurableObjectNamespace;
   VILLAGE_DB: D1Database;
   SURPRISE_PHOTOS: R2Bucket;
   ALLOWED_ORIGINS?: string;
