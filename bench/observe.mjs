@@ -1,14 +1,32 @@
 // Installed by the runner before the production bundle. There is no benchmark branch in the game.
-export function observe({ relay }) {
+export function observe({ relay, drag }) {
   const metrics = window.readTable = {
-    events: [], frames: [], tasks: [], heap: [], sent: 0, direct: false, lost: 0,
+    events: [], frames: [], tasks: [], heap: [], sent: 0, packets: 0, direct: false, lost: 0,
   };
   if (relay) Object.defineProperty(window, 'RTCPeerConnection', { value: undefined });
   if (window.RTCDataChannel) {
     const send = RTCDataChannel.prototype.send;
+    let sending = false;
+    let receiving = false;
+    const observed = new WeakSet();
+    const dragging = value => typeof value === 'string' && value.includes('"drag"');
     RTCDataChannel.prototype.send = function (value) {
+      if (drag) {
+        if (!observed.has(this)) {
+          observed.add(this);
+          this.addEventListener('message', ({ data }) => {
+            const moving = dragging(data);
+            if (moving && !receiving) mark('received');
+            receiving = moving;
+          });
+        }
+        const moving = dragging(value);
+        if (moving && !sending) mark('sent');
+        sending = moving;
+      }
       const result = send.call(this, value);
       metrics.direct = true;
+      metrics.packets++;
       metrics.sent += typeof value === 'string' ? new TextEncoder().encode(value).length : value.byteLength;
       return result;
     };
@@ -33,6 +51,21 @@ export function observe({ relay }) {
     cover: '[data-testid="clearing"]', game: '[data-testid="plot-workspace"]',
     plans: '.album-index', town: '.town-map', village: '[data-testid="focused-house-title"]',
   };
+  const attributeFilter = ['data-holding', 'data-connection'];
+  if (drag) {
+    let pickup;
+    document.addEventListener('pointerdown', event => {
+      pickup = event.target.closest('[data-testid="pick-brick"]') ? event : undefined;
+    }, true);
+    document.addEventListener('pointermove', event => {
+      if (!pickup || !event.buttons || event.pointerId !== pickup.pointerId) return;
+      if (Math.hypot(event.clientX - pickup.clientX, event.clientY - pickup.clientY) < 7) return;
+      pickup = undefined;
+      mark('move');
+    }, true);
+    states.drag = '.hand-name[data-grip="drag"]';
+    attributeFilter.push('data-grip');
+  }
   const seen = new Set();
   new MutationObserver(() => {
     for (const [name, selector] of Object.entries(states)) {
@@ -43,7 +76,7 @@ export function observe({ relay }) {
       else seen.delete(name);
     }
   }).observe(document, { subtree: true, childList: true, attributes: true,
-    attributeFilter: ['data-holding', 'data-connection'] });
+    attributeFilter });
 
   let calls = 0;
   let triangles = 0;

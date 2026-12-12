@@ -12,6 +12,8 @@ const [, , output, mode = 'hosted', scenario = 'build', count = '115', engine = 
 const root = process.cwd();
 const socket = mode === 'socket';
 const relay = mode === 'relay';
+const drag = process.env.NBR_DRAG === '1';
+if (drag) assert(scenario === 'build' && engine === 'chrome', 'Dragging needs a Chrome build run');
 const meter = process.env.NBR_STORAGE === '1';
 const steps = Number(count);
 const rtt = Number(latency);
@@ -24,7 +26,7 @@ const laptop = { viewport: { width: 1440, height: 900 } };
 const phone = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true };
 const errors = [];
 const pages = {};
-const settings = { mode, scenario, steps, engine, rtt, platform: platform(), arch: arch(), cpu: cpus()[0]?.model,
+const settings = { drag, mode, scenario, steps, engine, rtt, platform: platform(), arch: arch(), cpu: cpus()[0]?.model,
   loadStart: loadavg(), node: process.version, commit: execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim() };
 if (meter) assert(!socket && scenario !== 'scenes', 'Choose a hosted or relay room for the storage meter');
 const table = await serve({ root, socket, rtt, meter });
@@ -42,7 +44,7 @@ async function open(layout, url) {
     if (message.type() === 'error') errors.push('console');
   });
   page.on('response', response => { if (response.status() >= 400) errors.push(response.status()); });
-  await page.addInitScript(observe, { relay });
+  await page.addInitScript(observe, { relay, drag });
   await page.goto(url, { waitUntil: 'domcontentloaded' });
   return page;
 }
@@ -75,6 +77,51 @@ async function scenes() {
   }
 }
 
+// Both gestures go through the browsers' input stacks and the game's hit test.
+async function dragHands(left, right) {
+  const touch = await right.context().newCDPSession(right);
+  const moveFinger = (type, point) => touch.send('Input.dispatchTouchEvent', {
+    type, touchPoints: point ? [{ ...point, id: 0 }] : [],
+  });
+  async function center(locator) {
+    const rect = await locator.boundingBox();
+    assert(rect, 'No active brick');
+    return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+  }
+  async function move(page) {
+    const mouse = page === left;
+    const pickup = page.getByTestId('pick-brick');
+    const spot = page.getByTestId('place-brick');
+    const start = await center(pickup);
+    if (mouse) {
+      await left.mouse.move(start.x, start.y);
+      await left.mouse.down();
+    } else await moveFinger('touchStart', start);
+    await spot.waitFor();
+    const goal = await center(spot);
+    for (let i = 1; i <= 24; i++) {
+      const t = i / 24;
+      const x = start.x + (goal.x - start.x) * t + Math.sin(t * Math.PI) * (mouse ? -110 : 56);
+      const y = start.y + (goal.y - start.y) * t;
+      if (mouse) await left.mouse.move(x, y);
+      else await moveFinger('touchMove', { x, y });
+    }
+    // Track the spot if the camera moved with the new page during the drag.
+    for (let i = 0; i < 4; i++) {
+      const { x, y } = await center(spot);
+      if (mouse) await left.mouse.move(x, y);
+      else await moveFinger('touchMove', { x, y });
+      if (await spot.getAttribute('data-aligned') === 'true') return;
+      await page.evaluate(() => new Promise(requestAnimationFrame));
+    }
+    throw new Error('The piece did not align on ' + (mouse ? 'the laptop' : 'the phone'));
+  }
+  return {
+    move,
+    release: () => Promise.all([left.mouse.up(), moveFinger('touchEnd')]),
+  };
+}
+
 async function build() {
   table.phase('cover');
   const left = await open(laptop, table.url);
@@ -96,6 +143,7 @@ async function build() {
   if (mode === 'hosted') await both(page => page.waitForFunction(() => window.readTable.direct));
   await both(drawn);
   await delay(600);
+  const hands = drag && await dragHands(left, right);
   const hit = (page, id) => page === left ? page.getByTestId(id).click() : page.getByTestId(id).tap();
   if (scenario === 'idle') {
     table.phase('idle');
@@ -104,9 +152,11 @@ async function build() {
     for (let step = 1; step <= steps; step++) {
       table.phase('page' + step);
       await both(page => page.getByTestId('book-step').filter({ hasText: 'Step ' + step + ' of 115' }).waitFor());
-      await both(page => hit(page, 'pick-brick'));
+      if (hands) await both(hands.move);
+      else await both(page => hit(page, 'pick-brick'));
       if (step % 10 === 1 && step !== 91) await both(page => page.locator('[data-holding="true"]').waitFor());
-      await both(page => hit(page, 'place-brick'));
+      if (hands) await hands.release();
+      else await both(page => hit(page, 'place-brick'));
       await both(page => page.getByTestId('place-brick').waitFor({ state: 'detached' }));
     }
     const next = steps === 115 ? 'lights-on-finale-banner' : 'pick-brick';

@@ -3,6 +3,15 @@ import {
 } from '@gingerbread/domain';
 
 type Cursor = Extract<WsClientMessage, { type: 'cursor_move' }>;
+// A hand sample is self-contained so losing the previous drag never changes its meaning.
+const packedHands = 'hands/1';
+function packHand(cursor: Cursor | null) {
+  if (!cursor?.grid) return 'null';
+  const { grid, carry } = cursor;
+  return JSON.stringify(['h', grid.x, grid.y, grid.z, cursor.rotation, cursor.brickKind,
+    cursor.targetId, carry?.grip, carry?.points, cursor.colorVariant]);
+}
+
 const encode = (text: string) => new TextEncoder().encode(text);
 const emoteIdPattern = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
 
@@ -60,6 +69,7 @@ export function handLink(invitation: string, slot: BuilderSlot, changed: () => v
   let channel: RTCDataChannel | undefined;
   let latest: Cursor | null = null;
   let connected = false;
+  let compact = false;
   let away = false;
   let deferred = false;
   let answered = false;
@@ -73,7 +83,7 @@ export function handLink(invitation: string, slot: BuilderSlot, changed: () => v
     clearInterval(pulse);
     const old = pc;
     pc = channel = undefined;
-    deferred = connected = answered = false;
+    compact = deferred = connected = answered = false;
     old?.close();
   }
 
@@ -90,7 +100,7 @@ export function handLink(invitation: string, slot: BuilderSlot, changed: () => v
     try {
       // If the radio stalls, retain one current position until the send queue empties.
       deferred = channel.bufferedAmount >= 2048;
-      if (!deferred) channel.send(away ? 'away' : JSON.stringify(cursor));
+      if (!deferred) channel.send(away ? 'away' : compact ? packHand(cursor) : JSON.stringify(cursor));
     } catch {
       retry();
     }
@@ -136,6 +146,8 @@ export function handLink(invitation: string, slot: BuilderSlot, changed: () => v
       // Both phones send a full current pose on open, including an empty hand.
       send(latest);
       if (pc !== connection) return;
+      // Older partners ignore unknown hints and keep receiving the full object.
+      try { stream.send(packedHands); } catch { return retry(); }
       signal = { id: signal.id };
       changed();
       pulse = setInterval(() => { if (!away) send(latest); }, 1500);
@@ -143,10 +155,18 @@ export function handLink(invitation: string, slot: BuilderSlot, changed: () => v
     stream.onmessage = ({ data }) => {
       if (pc !== connection || typeof data !== 'string' || data.length > 2048) return;
       if (data === 'refresh' || data === 'placing') return refresh(data);
+      if (data === packedHands) {
+        compact = true;
+        return;
+      }
       const sleeping = data === 'away';
       let packet;
       try { packet = sleeping ? null : JSON.parse(data); } catch { return; }
-      if (Array.isArray(packet)) {
+      if (Array.isArray(packet) && packet[0] === 'h' && packet.length === 10) {
+        const [, x, y, z, rotation, brickKind, targetId, grip, points, colorVariant] = packet;
+        packet = { type: 'cursor_move', grid: { x, y, z }, rotation, brickKind, targetId,
+          carry: { grip, points }, colorVariant };
+      } else if (Array.isArray(packet)) {
         const [type, id, emote] = packet;
         if (packet.length === 3 && type === 'emote' && typeof id === 'string' &&
             emoteIdPattern.test(id) && isValidEmoteKind(emote)) receiveEmote(id, emote);

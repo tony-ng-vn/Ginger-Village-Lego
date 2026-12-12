@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.32.19
+
+2026-12-12
+
+**Performance**
+
+- Two players dragging bricks now send smaller messages with the same hand positions.
+- Older tabs can still play together while you update.
+
+---
+
 ## v0.32.18
 
 2026-12-12
