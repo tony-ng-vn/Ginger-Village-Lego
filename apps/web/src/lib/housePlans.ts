@@ -117,12 +117,51 @@ function piece(t: BlueprintTarget, kind: BrickKind, color: string, span?: Span):
   };
 }
 
+// A letter lays two parallel planks in a two by two square. Uppercase runs toward the door.
+// Read the left half from back to front. The other builder mirrors it on the right.
+const parquet: Record<string, [string, string]> = {
+  beacon: ['Beacon stripes', 'ccGGccGG'],
+  mill: ['Spinning grain', 'CgGcCgGc'],
+  mushroom: ['Toadstool spots', 'GttGGttG'],
+  hive: ['Honey rings', 'ggGtGtgg'],
+  hoian: ['Lantern tiles', 'tCCgtCCg'],
+  express: ['Railway sleepers', 'CcCcCcCc'],
+  stars: ['The night sky', 'cSSgcGSs'],
+  clock: ['The clock face', 'gCCtcTgg'],
+  oak: ['Tree rings', 'ccCtCgtt'],
+  boat: ['Deck planks', 'TCtcTCtc'],
+  tea: ['Tea leaves', 'SgGsGsSg'],
+  cake: ['Sponge layers', 'ssggssgg'],
+  keep: ['The courtyard', 'ctTgTgct'],
+  balloon: ['Basket weave', 'TggTTggT'],
+  music: ['Piano keys', 'CgGgCgGg'],
+  globe: ['Ice crystals', 'csSGsGcs'],
+  mesa: ['Sandstone tiles', 'gtTGgtTG'],
+  bloom: ['Garden beds', 'TcggTcgg'],
+  dragon: ['Dragon scales', 'cTtCcTtC'],
+  moon: ['Moonlight', 'sSCgCgss'],
+};
+
+function floorPiece(plan: HousePlan, t: BlueprintTarget, i: number) {
+  const square = Math.floor(i / 4);
+  const grain = parquet[plan.id]![1][square]!;
+  const lengthwise = grain === grain.toUpperCase();
+  const color = biscuit['tcgs'.indexOf(grain.toLowerCase())]!;
+  const offset = Math.floor(i / 2) % 2;
+  const left = 4 + (square % 2) * 2 + (lengthwise ? offset : 0);
+  const x = t.kit === 'A' ? left : (lengthwise ? 15 : 14) - left;
+  const z = 4 + Math.floor(square / 2) * 2 + (lengthwise ? 0 : offset);
+  return { ...t, defaultColorVariant: color, requiredRotation: lengthwise ? 90 : 0,
+    grid: { x, y: 0, z } } satisfies BlueprintTarget;
+}
+
 function design(p: HousePlan) {
   const top = crown(p.rows);
   let index = 0;
-  return CANONICAL_BLUEPRINT.map(t => {
+  return CANONICAL_BLUEPRINT.map((t, i) => {
     const { x, y, z } = t.grid;
     const kind = t.brickKind;
+    if (t.stage === 1 && y === 0) return floorPiece(p, t, i);
     if (t.stage === 3 && y >= 5 && kind !== 'rooftop_gumdrop') {
       if (y === 5 || y === 6) {
         const end = x === 4 || x === 10 || x === 5;
@@ -184,7 +223,9 @@ export function planStep(p: HousePlan, bricks: readonly PlacedBrick[], stage: St
   const A = step.A && planTarget(p, step.A);
   const B = step.B && planTarget(p, step.B);
   const piece = A ?? B;
-  let title = step.title;
+  let title = step.number <= 16 ? parquet[p.id]![0] : step.title;
+  if (step.number === 45) title = 'The house front';
+  if (step.number === 59) title = 'Over the door';
   if (piece?.layer === 'roof' && piece.grid.y >= 5 && piece.brickKind !== 'rooftop_gumdrop'
       && !piece.brickKind.startsWith('heart_')) {
     title = piece.grid.y >= 7 ? p.style : piece.grid.y === 5 ? 'The attic' : 'Roof trim';
