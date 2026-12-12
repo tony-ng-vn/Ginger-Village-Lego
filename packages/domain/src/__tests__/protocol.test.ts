@@ -3,9 +3,7 @@ import {
   ALLOWED_PHOTO_MIME_TYPES,
   applyPlotCommand,
   applyReplayEventToBricks,
-  claimBuilderSlot,
   computeReplayBaselineBricks,
-  createInitialPlotState,
   EMOTE_KINDS,
   getBuildStep,
   getStageProgress,
@@ -17,46 +15,9 @@ import {
   isValidEmoteKind,
   isValidReactionKind,
   MAX_SURPRISE_PHOTO_BYTES,
-  placeBrick,
   REACTION_KINDS,
-  type PlotState,
-  type StageNumber,
 } from '../index.js';
-
-const NOW = '2026-12-10T21:00:00.000Z';
-
-function makeClaimedPlot(): PlotState {
-  const initial = createInitialPlotState({
-    plotId: 'plot-proto',
-    publicId: 'pub-proto',
-    pairKeyHash: 'hash-proto',
-    creatorNickname: 'Hana',
-    now: NOW,
-  });
-  const claimed = claimBuilderSlot(initial, { slot: 'B', nickname: 'Owen', now: NOW });
-  if (!claimed.ok) throw new Error(claimed.error.message);
-  return claimed.value.state;
-}
-
-function finishAllStages(state: PlotState): PlotState {
-  let current = state;
-  for (const stage of [1, 2, 3, 4] as StageNumber[]) {
-    for (const target of getStageTargets(stage)) {
-      const res = placeBrick(current, {
-        brickId: `b_${target.targetId}`,
-        actorSlot: target.kit,
-        brickKind: target.brickKind,
-        targetId: target.targetId,
-        grid: target.grid,
-        rotation: target.requiredRotation,
-        now: NOW,
-      });
-      if (!res.ok) throw new Error(res.error.message);
-      current = res.value.state;
-    }
-  }
-  return current;
-}
+import { NOW, makeClaimedPlot, finishAllStages } from './house.js';
 
 describe('Room commands and progress', () => {
   it('validates reaction kinds, emote kinds, and photo upload guardrails', () => {

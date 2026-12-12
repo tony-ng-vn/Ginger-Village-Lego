@@ -1,55 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import {
   canViewerReadSurprisePhoto,
-  claimBuilderSlot,
-  createInitialPlotState,
   deleteSurprise,
-  getStageTargets,
-  placeBrick,
   placeSurprise,
   projectPlotForBuilder,
   projectPublicHouse,
   setPlotPublished,
   unwrapSurprise,
   updateSurprise,
-  type PlotState,
-  type StageNumber,
 } from '../index.js';
-
-const NOW = '2026-12-10T15:00:00.000Z';
-
-function makeClaimedPlot(): PlotState {
-  const initial = createInitialPlotState({
-    plotId: 'plot-surprise',
-    publicId: 'pub-surprise',
-    pairKeyHash: 'super-secret-pair-key-hash',
-    creatorNickname: 'Clara',
-    now: NOW,
-  });
-  const claimed = claimBuilderSlot(initial, { slot: 'B', nickname: 'Theo', now: NOW });
-  if (!claimed.ok) throw new Error(claimed.error.message);
-  return claimed.value.state;
-}
-
-function finishAllStages(state: PlotState): PlotState {
-  let current = state;
-  for (const stage of [1, 2, 3, 4] as StageNumber[]) {
-    for (const target of getStageTargets(stage)) {
-      const res = placeBrick(current, {
-        brickId: `b_${target.targetId}`,
-        actorSlot: target.kit,
-        brickKind: target.brickKind,
-        targetId: target.targetId,
-        grid: target.grid,
-        rotation: target.requiredRotation,
-        now: NOW,
-      });
-      if (!res.ok) throw new Error(res.error.message);
-      current = res.value.state;
-    }
-  }
-  return current;
-}
+import { NOW, makeClaimedPlot, finishAllStages } from './house.js';
 
 describe('Wrapped Surprises, Anti-Spoiler Seal Lifecycle & Public House Non-Leakage', () => {
   it('validates Surprise notes, anchors, author edit/delete while wrapped, and locks after unwrap', () => {
