@@ -24,7 +24,7 @@ function peak(samples: Float32Array) {
 function audioParam() {
   return {
     value: 1,
-    setValueAtTime: vi.fn(),
+    setValueAtTime: vi.fn<(value: number, startTime: number) => void>(),
     setTargetAtTime: vi.fn(),
     linearRampToValueAtTime: vi.fn<(value: number, endTime: number) => void>(),
     exponentialRampToValueAtTime: vi.fn(),
@@ -47,8 +47,13 @@ class TestAudioContext {
   createGain = vi.fn(() => ({
     context: this,
     gain: audioParam(),
-    connect: vi.fn((_destination: object) => {}),
+    connect: vi.fn((destination: object) => destination),
     disconnect: vi.fn(),
+  }));
+
+  createStereoPanner = vi.fn(() => ({
+    pan: { value: 0 },
+    connect: vi.fn((destination: object) => destination),
   }));
 
   createBuffer = vi.fn((_channels: number, frames: number, sampleRate: number) => {
@@ -124,6 +129,35 @@ afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+});
+
+it.each([
+  ['ruby', true, 523.25, -1],
+  ['mint', false, 783.99, 1],
+] as const)('lets the %s half ring softly from its side of the window', (_half, left, pitch, side) => {
+  vi.useFakeTimers();
+  cozyAudio.playWindowNote(left);
+  const ctx = TestAudioContext.latest;
+  const tones = ctx.createOscillator.mock.results.map(({ value }) => value);
+  const fundamental = tones.find(voice => Math.abs(voice.frequency.setValueAtTime.mock.calls[0]![0] - pitch) < 0.01);
+  expect(fundamental).toBeDefined();
+  const onset = fundamental!.frequency.setValueAtTime.mock.calls[0]![1] - ctx.currentTime;
+  expect(onset).toBeGreaterThan(0.05);
+  expect(onset).toBeLessThan(0.09);
+
+  const pan = ctx.createStereoPanner.mock.results[0]?.value;
+  expect(pan).toBeDefined();
+  expect(pan!.pan.value * side).toBeGreaterThan(0.1);
+  expect(pan!.pan.value * side).toBeLessThan(0.45);
+  expect(ctx.createGain.mock.results.some(({ value }) =>
+    value.connect.mock.calls.some(([destination]: [object]) => destination === pan),
+  )).toBe(true);
+
+  const glass = tones.find(voice => voice.frequency.setValueAtTime.mock.calls[0]![0] > pitch * 2.2);
+  expect(glass).toBeDefined();
+  expect(glass!.stop.mock.calls[0]?.[0]).toBeLessThan(fundamental!.stop.mock.calls[0]![0]);
+  expect(ctx.createBufferSource).not.toHaveBeenCalled();
+  expect(vi.getTimerCount()).toBe(0);
 });
 
 it('gives each gesture a short, quiet musical reply in both builder voices', () => {
