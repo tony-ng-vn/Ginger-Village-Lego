@@ -112,9 +112,9 @@ if (process.env.GINGER_HOSTED === '1') {
 
   test('an interrupted phone skips missed sounds and plays the next real pickup', async ({ browser, request }) => {
     const left = await browser.newPage({ ...phone, reducedMotion: 'reduce' });
-    const right = await browser.newPage(phone);
+    const right = await browser.newPage({ ...phone, reducedMotion: 'reduce' });
     try {
-      await left.addInitScript(() => {
+      await Promise.all([left, right].map(page => page.addInitScript(() => {
         const NativeContext = AudioContext;
         window.AudioContext = class extends NativeContext {
           constructor(options?: AudioContextOptions) {
@@ -122,13 +122,16 @@ if (process.env.GINGER_HOSTED === '1') {
             Object.assign(window, { speakers: this });
           }
         };
+        const takes: number[] = [];
+        Object.assign(window, { takes });
         const start = AudioBufferSourceNode.prototype.start;
         AudioBufferSourceNode.prototype.start = function (...args) {
           const key = this.context.state === 'running' ? 'heard' : 'queued';
           document.body.dataset[key] = String(Number(document.body.dataset[key] ?? 0) + 1);
+          takes.push(args[1] ?? 0);
           return start.apply(this, args);
         };
-      });
+      })));
       await joinPair(request, left, right, true);
       // Simulate the browser refusing to resume audio until the next touch.
       await left.evaluate(async () => {
@@ -147,6 +150,14 @@ if (process.env.GINGER_HOSTED === '1') {
       await left.getByTestId('pick-brick').tap();
       await expect(left.locator('body')).toHaveAttribute('data-heard', '1', { timeout: 1500 });
       await expect(left.locator('body')).not.toHaveAttribute('data-queued', /.+/);
+      await expect(right.locator('body')).toHaveAttribute('data-heard', '3');
+      await left.getByTestId('place-brick').tap();
+      await expect(right.locator('body')).toHaveAttribute('data-heard', '4');
+      await expect(left.locator('body')).toHaveAttribute('data-heard', '2');
+      // Muting or missing earlier moves must not change which recording locks this piece.
+      const pair = await Promise.all([left, right].map(page =>
+        page.evaluate(() => Reflect.get(window, 'takes').slice(-2))));
+      expect(pair[0]).toEqual(pair[1]);
     } finally {
       await Promise.all([left.context().close(), right.context().close()]);
     }
