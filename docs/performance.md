@@ -143,3 +143,36 @@ Add `readBytes` to `writtenBytes` for the data in the completed reads and writes
 Do not add `attemptedBytes` again.
 The meter does not see the provider's internal protocol, headers, replication, D1 queries or uploaded photos.
 For timing comparisons, keep metering off because counting a string write requires an extra encoding pass.
+
+### Testing simultaneous saves
+
+Run these after building the hosted web bundle.
+
+```sh
+mkdir -p bench-results
+node bench/race.mjs bench-results/race.json
+node bench/race.mjs bench-results/conflicts.json --collide
+```
+
+Both builders submit their piece at the same time on every page.
+A third request reopens the room after each pair and checks every brick ID and the replay position.
+The collision run adds a 15 ms pause before each first write in the local meter.
+This gives the second builder time to read the old copy.
+A retry must reopen the winning save and validate the move again.
+The extra wait makes the collision run unsuitable for timing ordinary turns.
+
+For a comparison across versions, use the same `bench/` directory in both checkouts and build each separately.
+On December 12, 2026, the original `1f760bb` and the compact writer both completed 232 writes, including creation and joining.
+The figures below include the body of each attempted write, even if the other builder got there first.
+
+| Run | Conflicts | Original bytes | Compact bytes |
+| --- | ---: | ---: | ---: |
+| Concurrent | 0 | 33,528,530 | 1,577,449 |
+| Overlapping writes | 115 | 46,858,469 | 2,205,584 |
+
+The hosted game reads unmarked saves as JSON.
+It writes `pieces-v1` after the next successful edit.
+Unchanged bricks refer to the replay entry that placed them.
+If you repaint one, the room keeps both colors so the replay can show the original one.
+Deploy a reader that knows both formats before allowing compact writes.
+The oldest server that can read both formats is `991de82`.
