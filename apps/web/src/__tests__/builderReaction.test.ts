@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { builderReactionAge, builderReactionPose } from '../three/builderReaction';
+import { reactionOffset, builderReactionAge, builderReactionPose } from '../three/builderReaction';
 
 it('uses the receipt clock and expires a reaction at the end of its display window', () => {
   const reaction = { emote: 'wave', createdAtMs: 4000 } as const;
@@ -35,5 +35,16 @@ it('leaves the body pose to the current action when movement is unavailable', ()
   expect(builderReactionPose('cheer', .36, false)).toEqual(rest);
   for (const emote of ['sparkle', 'heart', 'cocoa'] as const) {
     expect(builderReactionPose(emote, .5, true)).toEqual(rest);
+  }
+});
+
+it('moves a reaction over the hat and inwards when the phone edge would cut it off', () => {
+  for (const side of [-1, 1]) {
+    expect(reactionOffset(side, .72 * side)).toEqual({ direction: side, lift: 0 });
+    expect(reactionOffset(side, 1.08 * side)).toEqual({ direction: -side, lift: 0 });
+    const overHat = reactionOffset(side, .86 * side);
+    expect(Math.abs(overHat.direction)).toBeLessThan(.1);
+    expect(overHat.lift).toBeGreaterThan(1.35);
+    expect(reactionOffset(side, -side).direction).toBe(side);
   }
 });
