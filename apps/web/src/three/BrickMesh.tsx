@@ -14,6 +14,7 @@ import {
 import type { BuilderTrack } from './builderTrack';
 import { turnTo } from './builderWalk';
 import { landingFrom } from './handMotion';
+import { PlaceGuide } from './PlaceGuide';
 import { Fir } from './Fir';
 import { Armchair, Candlestick, CocoaTable, Rug } from './Fireside';
 import { Hearth } from './Hearth';
@@ -38,6 +39,7 @@ export interface BrickMeshProps {
   isNight: boolean;
   roofLifted?: boolean;
   ghostMode?: GhostVisualMode;
+  aligned?: () => boolean;
   arrival?: DeliveryTiming;
   grip?: { pose: BuilderTrack; guided: boolean; slot: BuilderSlot; targetId: string; partner: boolean };
   onContact?: (screenX: number) => number;
@@ -115,6 +117,7 @@ export function BrickMesh({
   isNight,
   roofLifted = false,
   ghostMode,
+  aligned,
   arrival,
   grip,
   onContact,
@@ -268,9 +271,6 @@ export function BrickMesh({
     );
   }
 
-  const ghostColor = '#ffb137';
-
-  // Render clean wireframe + translucent ghost silhouette for blueprint targets
   if (isGhost) {
     return (
       <group
@@ -282,22 +282,7 @@ export function BrickMesh({
         onPointerOut={onPointerOut}
       >
         <group ref={contentRef}>
-          <mesh>
-            <boxGeometry args={[w - 0.04, h - 0.04, d - 0.04]} />
-            <meshStandardMaterial
-              color={ghostColor}
-              emissive={ghostColor}
-              emissiveIntensity={0.48}
-              transparent
-              opacity={.68}
-              depthWrite={false}
-            />
-          </mesh>
-          {/* Crisp outline box */}
-          <lineSegments>
-            <edgesGeometry args={[new THREE.BoxGeometry(w - 0.02, h - 0.02, d - 0.02)]} />
-            <lineBasicMaterial color={ghostColor} transparent opacity={0.95} />
-          </lineSegments>
+          <PlaceGuide w={w} h={h} d={d} aligned={aligned} />
         </group>
       </group>
     );

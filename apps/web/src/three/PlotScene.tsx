@@ -598,6 +598,7 @@ function Placement({
   isNight: boolean;
   onPlace: (target: BlueprintTarget) => void;
 }) {
+  const spot = useRef<HTMLButtonElement>(null);
   const def = BRICK_CATALOG_BY_KIND[target.brickKind];
   const center = gridToWorldCenter(target.grid, def.footprint, target.requiredRotation);
   return (
@@ -610,6 +611,7 @@ function Placement({
         layer={target.layer}
         isNight={isNight}
         ghostMode="own"
+        aligned={() => spot.current?.dataset.aligned === 'true'}
         onClick={(event) => {
           event.stopPropagation();
           if (event.delta < tapDistance) onPlace(target);
@@ -618,6 +620,7 @@ function Placement({
       <Html center position={center} zIndexRange={partner ? [3, 2] : [5, 4]}>
         <button
           type="button"
+          ref={spot}
           className="place-spot"
           aria-label={`Space for ${def.label}`}
           data-fit={target.targetId}
