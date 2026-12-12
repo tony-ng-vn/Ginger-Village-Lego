@@ -68,7 +68,8 @@ describe('Building book', () => {
       observe() {}
       disconnect() {}
     });
-    const song = vi.spyOn(cozyAudio, 'playLightsOnFinale').mockImplementation(() => {});
+    vi.useFakeTimers();
+    const song = vi.spyOn(cozyAudio, 'playLightsOnFinale');
     const night = vi.fn();
     const show = (done: boolean, moving: string[]) => (
       <PlotWorkspace plot={{ ...plot, mode: done ? 'free_remix' : 'guided', lightsOnFinaleTriggered: done }}
@@ -90,8 +91,12 @@ describe('Building book', () => {
       view.rerender(show(true, []));
       expect(song).toHaveBeenCalledTimes(1);
       expect(night).toHaveBeenCalledTimes(1);
+      expect(vi.getTimerCount()).toBeGreaterThan(0);
+      view.unmount();
+      expect(vi.getTimerCount()).toBe(0);
     } finally {
       song.mockRestore();
+      vi.useRealTimers();
       vi.unstubAllGlobals();
     }
   });
