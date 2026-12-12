@@ -10,7 +10,7 @@ import { glowMap } from './Lanterns';
 import { soundPickup, type Hand } from './CarriedBrick';
 import { useHandMotion, type ShareCarry } from './useHandMotion';
 import type { BuilderTrack } from './builderTrack';
-import { liftHalf, turnTo, watchWindow } from './builderWalk';
+import { builderAt, liftHalf, turnTo, watchWindow, type Stance } from './builderWalk';
 import { BuilderName } from './BuilderName';
 import { StudBrick } from './StudParts';
 
@@ -47,6 +47,8 @@ function Half({ slot, track, grip, name, clock, hand, onCarry, remote, joining, 
   const rest = useRef(origin ? 0 : 1);
   const lift = useRef(grip === 'ready' ? Infinity : 0);
   const restored = useRef(!origin);
+  const returning = useRef<Stance | null>();
+  const dragged = useRef(false);
 
   const picked = useRef(false);
   useFrame(({ camera, size }, dt) => {
@@ -60,6 +62,9 @@ function Half({ slot, track, grip, name, clock, hand, onCarry, remote, joining, 
     const { elapsed, lock, seated } = clock.current;
     const pointer = hand?.current;
     const parked = grip === 'ready' || pointer?.aligned || remote?.grip === 'aligned';
+    const dragging = !parked && pointer?.releasedAt === null && pointer.dragged;
+    const following = !parked && !joining && remote?.grip === 'drag' ? remote : undefined;
+    const moving = Boolean(dragging || following);
     const blend = still ? 1 : 1 - Math.exp(-dt * 15);
     lift.current += Math.min(dt * 1000, 80);
     rest.current = lerp(rest.current, parked ? 1 : 0, blend);
@@ -68,12 +73,21 @@ function Half({ slot, track, grip, name, clock, hand, onCarry, remote, joining, 
     const press = lock ? Math.min(1, (elapsed - approachMs) / lock) ** 2 : 0;
     const spread = (1 - drawn) * (1.56 - rest.current * 1.21) + drawn * (1 - press) * 0.095;
     const hover = (1 - fall) * (1.49 - rest.current * 0.68);
-    const depth = (1 - drawn) * (1.81 - rest.current * 0.94);
+    // Bring the halves level with the gap while they are still clear of the eaves.
+    const dock = smoothstep(elapsed, approachMs - 60, approachMs);
+    const depth = (1 - dock) * lerp(1.81 - rest.current * 0.94, 1.12, drawn);
     point.set(side * (1 + spread), 6.5 + hover + 0.18 * (fall - press), 3.5 + depth);
-    const load = liftHalf(track.base, still || joining ? Infinity : lift.current, point, start.current);
+    if (!joining) returning.current = undefined;
+    else if (returning.current === undefined) {
+      returning.current = track.targetId === kind && track.handsFree ? track.feet : null;
+    }
+    const approach = Math.min(1, elapsed / (approachMs - 40));
+    // Keep the drag depth while the pointer moves. After release, the half is already up.
+    const age = still || (dragged.current && !moving) ? Infinity : lift.current;
+    dragged.current ||= moving;
+    const load = liftHalf(track.base, age, point, start.current, approach);
     point.copy(load.position);
     // Local drags stay under the finger, in front of the house, until they catch the socket.
-    const dragging = !parked && pointer?.releasedAt === null && pointer.dragged;
     if (dragging) {
       const depth = point.project(camera).z;
       point.set(
@@ -83,14 +97,14 @@ function Half({ slot, track, grip, name, clock, hand, onCarry, remote, joining, 
       ).unproject(camera);
       point.z = Math.max(5.4, point.z);
     }
-    if (!parked && !joining && remote?.grip === 'drag') {
-      motion.follow(piece.position, remote.points.current, performance.now(), still);
+    if (following) {
+      motion.follow(piece.position, following.points.current, performance.now(), still);
     } else {
-      piece.position.lerp(point, still || restored.current || elapsed >= 110 ? 1 : 1 - Math.exp(-dt * (dragging ? 42 : 23)));
+      const follow = 1 - Math.exp(-dt * (dragging ? 42 : 23));
+      piece.position.lerp(point, still || restored.current ? 1 : lerp(follow, 1, drawn));
     }
     restored.current = false;
     if (grip === 'held') motion.publish(piece.position, pointer ?? null, performance.now());
-    const moving = dragging || remote?.grip === 'drag';
     const unfold = moving ? 1 : load.unfold;
     piece.scale.setScalar(moving ? 1 : load.scale);
     piece.rotation.z = still ? 0 : side * spread * 0.065 * unfold;
@@ -99,8 +113,25 @@ function Half({ slot, track, grip, name, clock, hand, onCarry, remote, joining, 
     const facing = -side * (1.29 + drawn * .69);
     const yaw = moving ? facing : turnTo(load.yaw, facing, load.rise);
     const position = piece.position;
-    const handsFree = seated >= 100 ? watchWindow(track.base, { position, yaw }, seated)
-      : moving ? undefined : load.handsFree;
+    let handsFree = moving ? undefined : load.handsFree;
+    const reach = smoothstep(approach, .35, .86);
+    const from = returning.current;
+    if (seated >= 100) {
+      handsFree = watchWindow(track.base, { position, yaw }, seated);
+    } else if (from && reach < 1 && !still) {
+      // Clear the eaves before lowering to meet the rising half.
+      const grip = builderAt({ position, yaw }, track.base);
+      const elevated = from.y > 2;
+      const front = lerp(from.z, Math.max(from.z, 4.8), elevated ? smoothstep(approach, 0, .35) : 0);
+      const lower = elevated ? smoothstep(reach, .6, 1) : reach;
+      handsFree = {
+        x: lerp(from.x, grip.x, reach),
+        y: lerp(from.y, grip.y, lower),
+        z: lerp(front, grip.z, reach),
+        yaw: turnTo(from.yaw, grip.yaw, reach),
+        bend: lerp(from.bend, grip.bend, reach),
+      };
+    }
     track.carry(kind, { position, yaw, handsFree }, performance.now());
   }, -3);
 

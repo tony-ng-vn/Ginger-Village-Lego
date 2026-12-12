@@ -10,9 +10,10 @@ import {
 import { glowMap } from './Lanterns';
 import { brickMold, studKnob, studMaterials } from './brickMold';
 import { candlelight, daylight, sashBrick, sugarGlass } from './cottageGlazing';
+import { heartGlass, heartGlazing, heartTrim } from './heartGlass';
 import { DoorTrim } from './Confections';
 import { useReducedMotion } from '../lib/useReducedMotion';
-import { biscuit, paint } from './miniatures';
+import { biscuit } from './miniatures';
 import { studFinish, type StudGroup } from './studGroups';
 import { gridToWorldCenter, rotationToRadians } from './coords';
 
@@ -72,22 +73,6 @@ export function SettledStuds({ groups, lifted = false }: { groups: StudGroup[]; 
   return groups.map(group => <StudBatch key={group.key} group={group} lifted={lifted && group.roof} />);
 }
 
-// Each pane has a straight edge at the seam so either half fits first.
-const pane = new THREE.Shape();
-pane.moveTo(0, 0.34);
-pane.bezierCurveTo(0.42, 0.92, 1.02, 0.6, 1.02, 0.08);
-pane.bezierCurveTo(1.02, -0.28, 0.58, -0.6, 0, -1.1);
-pane.closePath();
-const frame = new THREE.ExtrudeGeometry(pane, {
-  depth: 0.055, bevelThickness: 0.02, bevelSize: 0.025, bevelSegments: 2, curveSegments: 9,
-});
-const heartTrim = mergeGeometries([
-  paint(frame.clone().scale(1.12, 1.13, 1), '#ffefc5'),
-  paint(frame.clone().scale(1.01, 1, 1).translate(0, 0, .071), '#a34319'),
-  paint(new RoundedBoxGeometry(.078, 1.34, .08, 1, .022).translate(.039, -.353, .264), '#b44c1c'),
-  paint(new RoundedBoxGeometry(.94, .098, .085, 1, .027).translate(.47, -.023, .264), '#aa451b'),
-]);
-
 function CandleGlow({ size, power }: { size: number; power: number }) {
   const light = useRef<THREE.SpriteMaterial>(null!);
   const still = useReducedMotion();
@@ -104,18 +89,15 @@ function CandleGlow({ size, power }: { size: number; power: number }) {
 }
 
 function HalfWindow({ left, night }: { left: boolean; night: boolean }) {
+  const glaze = night ? heartGlazing.honey : heartGlazing.ruby;
   return (
     <group position={[left ? 1 : -1, -.12, .5]} scale={[left ? -1 : 1, 1, 1]}>
       <mesh geometry={heartTrim} castShadow>
-        <meshStandardMaterial vertexColors roughness={.36} />
+        <meshStandardMaterial vertexColors bumpMap={biscuit} bumpScale={.012} roughness={.53} />
       </mesh>
-      <mesh geometry={frame} scale={[.94, .92, 1]} position={[0, 0, .15]}>
-        <meshStandardMaterial color={night ? '#ff7f35' : '#b90f34'} roughness={.23}
-          emissive={night ? '#ffae45' : '#ff123c'} emissiveIntensity={night ? 1.45 : .22} />
-      </mesh>
-      <mesh position={[.61, .319, .254]} scale={[.58, 1.54, .41]} rotation={[0, 0, .59]}>
-        <sphereGeometry args={[.094, 10, 8]} />
-        <meshBasicMaterial color="#fff7da" toneMapped={false} />
+      <mesh geometry={heartGlass}>
+        <meshStandardMaterial map={glaze} emissiveMap={glaze} color={night ? '#a69685' : '#ffffff'}
+          emissive="#ffffff" emissiveIntensity={night ? 1.06 : .25} roughness={.23} />
       </mesh>
       {night && <group position={[.34, -.121, -.37]}><CandleGlow size={4.65} power={.316} /></group>}
     </group>

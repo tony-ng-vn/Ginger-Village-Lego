@@ -34,6 +34,11 @@ const beatMs = 460;
 export const homeChordMs = beatMs * (MUSIC_BOX_NOTES.length + 1);
 const snowVoiceInterval = 0.16;
 
+const WINDOW_VOICES = {
+  ruby: { midi: 72, pan: -0.27, level: 0.042, glass: 0.065 },
+  mint: { midi: 79, pan: 0.27, level: 0.038, glass: 0.1 },
+} as const;
+
 type ReactionNote = readonly [midiA: number, midiB: number, delaySec: number, decaySec: number];
 
 // Both voices use the same chord so different gestures can sound together.
@@ -47,6 +52,37 @@ const REACTION_NOTES = {
 
 function midiToHz(midi: number): number {
   return 440 * Math.pow(2, (midi - 69) / 12);
+}
+
+function scheduleTone(
+  ctx: AudioContext, output: AudioNode, freq: number, start: number,
+  duration: number, level: number, attack: number, type: OscillatorType = 'sine',
+): void {
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, start);
+
+  gain.gain.setValueAtTime(0.0001, start);
+  gain.gain.linearRampToValueAtTime(level, start + Math.min(attack, duration * 0.25));
+  gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+
+  osc.connect(gain);
+  gain.connect(output);
+  osc.start(start);
+  osc.stop(start + duration + 0.02);
+}
+
+function ringWindowVoice(
+  ctx: AudioContext, output: AudioNode, midi: number, start: number,
+  level: number, duration: number, glass = 0.08,
+): void {
+  const pitch = midiToHz(midi);
+  // The upper partials die away first, leaving the round pitched tail of a struck tine.
+  scheduleTone(ctx, output, pitch, start, duration, level, 0.023);
+  scheduleTone(ctx, output, pitch * 2, start, 0.32, level * 0.2, 0.014);
+  scheduleTone(ctx, output, pitch * 2.73, start, 0.18, level * glass, 0.01);
 }
 
 class CozyAudioEngine {
@@ -185,21 +221,7 @@ class CozyAudioEngine {
     if (ctx?.state !== 'running') return;
 
     const start = ctx.currentTime + delaySec;
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-
-    osc.type = type;
-    osc.frequency.setValueAtTime(freq, start);
-
-    gain.gain.setValueAtTime(0.0001, start);
-    gain.gain.linearRampToValueAtTime(gainPeak, start + Math.min(attackSec, durationSec * 0.25));
-    gain.gain.exponentialRampToValueAtTime(0.0001, start + durationSec);
-
-    osc.connect(gain);
-    gain.connect(this.output(ctx));
-
-    osc.start(start);
-    osc.stop(start + durationSec + 0.02);
+    scheduleTone(ctx, this.output(ctx), freq, start, durationSec, gainPeak, attackSec, type);
   }
 
   public playContact(kind: Contact, studs = 2, origin: ContactSource = {}): number {
@@ -293,13 +315,38 @@ class CozyAudioEngine {
   }
 
   public playWindowNote(left: boolean): void {
-    if (document.hidden) return;
-    const note = midiToHz(left ? 72 : 79);
-    this.playTone(note, 1, 'sine', 0.049, 0.065);
-    this.playTone(note * 2.01, 0.35, 'sine', 0.013, 0.065);
+    const ctx = this.ensureContext();
+    if (ctx?.state !== 'running') return;
+
+    const voice = left ? WINDOW_VOICES.ruby : WINDOW_VOICES.mint;
+    const start = ctx.currentTime + 0.065;
+    const mix = this.output(ctx);
+    const pan = ctx.createStereoPanner?.();
+    if (pan) {
+      pan.pan.value = voice.pan;
+      pan.connect(mix);
+    }
+    ringWindowVoice(ctx, pan ?? mix, voice.midi, start, voice.level, 0.98, voice.glass);
   }
 
   public playWindowChord(): void {
+    const ctx = this.ensureContext();
+    if (ctx?.state !== 'running') return;
+
+    const mix = this.output(ctx);
+    // With reduced motion the snap and light can share a frame. Give the click the first beat.
+    const start = ctx.currentTime + 0.06;
+    scheduleTone(ctx, mix, midiToHz(48), start, 1.64, 0.024, 0.068);
+    // The quiet upper octave carries the bass pitch on small speakers.
+    scheduleTone(ctx, mix, midiToHz(60), start, 0.88, 0.008, 0.047);
+    const { ruby, mint } = WINDOW_VOICES;
+    ringWindowVoice(ctx, mix, ruby.midi, start + 0.018, 0.033, 1.43, ruby.glass);
+    ringWindowVoice(ctx, mix, mint.midi, start + 0.043, 0.026, 1.32, mint.glass);
+    ringWindowVoice(ctx, mix, 64, start + 0.14, 0.013, 1.21);
+    ringWindowVoice(ctx, mix, 67, start + 0.33, 0.009, 1.08);
+  }
+
+  private playHomeCadence(): void {
     if (document.hidden) return;
     // The two window pitches return over the C from the start of the walk.
     for (const [midi, volume, delay] of [[48, 0.047, 0], [72, 0.035, 0], [79, 0.026, 0.02],
@@ -373,7 +420,7 @@ class CozyAudioEngine {
       if (this.muted || document.hidden) return this.stopMusicBox();
       if (beat === MUSIC_BOX_NOTES.length) {
         this.stopMusicBox();
-        this.playWindowChord();
+        this.playHomeCadence();
         return;
       }
       const note = MUSIC_BOX_NOTES[beat++];
