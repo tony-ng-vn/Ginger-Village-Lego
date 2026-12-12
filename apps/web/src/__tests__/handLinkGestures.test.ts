@@ -22,10 +22,12 @@ async function openHandLink(receive: (message: WsServerMessage) => void) {
     async setLocalDescription() {}
     close() {}
   });
-  const room = { delay: 0, messages: [] as WsServerMessage[], requests: [] as { hand?: { gesture: Gesture } }[] };
+  const room = { delay: 0, messages: [] as WsServerMessage[], requests: 0, gestures: [] as Gesture[] };
   vi.stubGlobal('fetch', async (_: string, init: RequestInit) => {
-    room.requests.push(JSON.parse(String(init.body)));
-    if (room.delay) await new Promise(resolve => setTimeout(resolve, room.delay));
+    room.requests++;
+    const { hand } = JSON.parse(String(init.body));
+    if (hand?.gesture) room.gestures.push(hand.gesture);
+    if (room.delay && !init.keepalive) await new Promise(resolve => setTimeout(resolve, room.delay));
     return Response.json({ version: 'v', signal: { id: 'partner' }, messages: room.messages });
   });
   const sync = browserSync('house', 'A', 0, receive);
@@ -43,9 +45,10 @@ it('sends all five emotes on the hand link during a stalled sync and keeps serve
   const receive = vi.fn<(message: WsServerMessage) => void>();
   const { sync, stream, room } = await openHandLink(receive);
   try {
+    stream.onmessage({ data: 'null' });
     room.delay = 1000;
     await vi.advanceTimersByTimeAsync(1);
-    expect(room.requests).toHaveLength(2);
+    expect(room.requests).toBe(2);
     stream.send.mockClear();
 
     const kinds = ['wave', 'sparkle', 'cheer', 'heart', 'cocoa'] as const;
@@ -53,16 +56,25 @@ it('sends all five emotes on the hand link during a stalled sync and keeps serve
     const local = receive.mock.calls.flat().filter(message => message.type === 'emote');
     expect(local.map(message => message.emote)).toEqual(kinds);
     expect(stream.send.mock.calls).toEqual(local.map(({ emoteId, emote }) => [JSON.stringify(['emote', emoteId, emote])]));
-    expect(room.requests).toHaveLength(2);
+    expect(room.requests).toBe(2);
 
     room.delay = 0;
     await vi.advanceTimersByTimeAsync(1050);
-    expect(room.requests.at(-1)?.hand?.gesture).toEqual(local.at(-1));
+    expect(room.gestures.at(-1)).toEqual(local.at(-1));
     stream.send.mockClear();
+
+    stream.bufferedAmount = 2048;
+    sync.send({ type: 'emote', slot: 'A', emote: 'cheer' });
+    expect(stream.send).not.toHaveBeenCalled();
+    stream.bufferedAmount = 0;
+    await vi.advanceTimersByTimeAsync(80);
+    expect(room.gestures.at(-1)).toEqual(receive.mock.calls.at(-1)?.[0]);
+    stream.send.mockClear();
+
     sync.send({ type: 'spot_ping', slot: 'A', grid: { x: 5, y: 1, z: 4 }, label: 'Here' });
     expect(stream.send).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(80);
-    expect(room.requests.at(-1)?.hand?.gesture).toMatchObject({ type: 'spot_ping', label: 'Here' });
+    expect(room.gestures.at(-1)).toMatchObject({ type: 'spot_ping', label: 'Here' });
   } finally {
     sync.close();
   }

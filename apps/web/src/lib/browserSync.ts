@@ -15,7 +15,7 @@ export function browserSync(
   let after = initialSeq;
   let version: string | undefined;
   let lastPresence = '';
-  let lastGesture = '';
+  const recentGestures = new Set<string>();
   let cursor: Extract<WsClientMessage, { type: 'cursor_move' }> | null = null;
   let gesture: Gesture | null = null;
   let revision = 0;
@@ -53,6 +53,18 @@ export function browserSync(
   function refresh() {
     refreshPending = true;
     if (!failures) schedule(Math.max(0, lastPoll + 65 - Date.now()));
+  }
+
+  function deliverGesture(message: Gesture) {
+    const id = message.type === 'emote' ? `emote/${message.emoteId}` : `ping/${message.pingId}`;
+    if (recentGestures.has(id)) return;
+    recentGestures.add(id);
+    // A delayed room reply can echo an emote after several newer ones have arrived.
+    if (recentGestures.size > 256) {
+      const oldest = recentGestures.values().next().value;
+      if (oldest !== undefined) recentGestures.delete(oldest);
+    }
+    receive(message);
   }
 
   const other = slot === 'A' ? 'B' : 'A';
@@ -99,7 +111,10 @@ export function browserSync(
     // A tap can save before the builder has taken the first step of a drag.
     inTransit = Boolean(hand?.targetId && hand.carry);
     receive({ type: 'presence_update', onlineSlots: ['A', 'B'], cursors: hand ? { [other]: hand } : {} });
-  }, refresh);
+  }, refresh, (emoteId, emote) => {
+    if (stopped || suspended) return;
+    deliverGesture({ type: 'emote', emoteId, emote, actorSlot: other, createdAt: new Date().toISOString() });
+  });
 
   function schedule(delay: number) {
     // A stream of pointer moves can bring the next send forward, never postpone it.
@@ -170,9 +185,8 @@ export function browserSync(
           paired = message.onlineSlots.length > 1;
           if (message.cursors[other]?.grid) fastChecksUntil = Math.max(fastChecksUntil, Date.now() + 900);
         } else if (message.type === 'emote' || message.type === 'spot_ping') {
-          const key = message.type === 'emote' ? message.emoteId : message.pingId;
-          if (key === lastGesture) continue;
-          lastGesture = key;
+          deliverGesture(message);
+          continue;
         }
         receive(message);
       }
@@ -270,11 +284,12 @@ export function browserSync(
         const common = { actorSlot: slot, createdAt: new Date().toISOString() };
         if (message.type === 'emote') {
           gesture = { ...common, type: 'emote', emoteId: crypto.randomUUID(), emote: message.emote };
+          link?.sendEmote(gesture.emoteId, gesture.emote);
         } else if (message.type === 'spot_ping') {
           gesture = { ...common, type: 'spot_ping', pingId: crypto.randomUUID(), grid: message.grid,
             label: message.label, targetId: message.targetId ?? null };
         } else return;
-        receive(gesture);
+        deliverGesture(gesture);
       }
       revision++;
       if (!failures) schedule(Math.max(0, lastPoll + 65 - Date.now()));

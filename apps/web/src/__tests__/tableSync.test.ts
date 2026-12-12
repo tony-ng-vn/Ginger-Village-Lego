@@ -16,7 +16,7 @@ vi.mock('../lib/handLink', () => ({
     return {
       signal: { id: 'local' }, notify: peer.notify,
       get connected() { return peer.connected; },
-      discover() {}, setAway() {}, close() {},
+      discover() {}, sendEmote() {}, setAway() {}, close() {},
     };
   },
 }));
@@ -86,7 +86,7 @@ it('follows a release during an older read without waiting another idle interval
   }
 });
 
-it('signals a saved gesture without sending its contents and coalesces partner notifications', async () => {
+it('sends an empty refresh hint when an emote is saved and coalesces partner notifications', async () => {
   vi.useFakeTimers();
   const check = vi.fn(async () => Response.json({ messages: [] }));
   vi.stubGlobal('fetch', check);

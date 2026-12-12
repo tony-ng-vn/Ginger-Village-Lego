@@ -1,7 +1,10 @@
-import { readCursor, type BuilderCursorState, type BuilderSlot, type HandSignal, type WsClientMessage } from '@gingerbread/domain';
+import {
+  isValidEmoteKind, readCursor, type BuilderCursorState, type BuilderSlot, type EmoteKind, type HandSignal, type WsClientMessage,
+} from '@gingerbread/domain';
 
 type Cursor = Extract<WsClientMessage, { type: 'cursor_move' }>;
 const encode = (text: string) => new TextEncoder().encode(text);
+const emoteIdPattern = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
 
 // A phone's connection description can include addresses. Keep them out of stored
 // room data in plain text and bind each exchange to both current browser sessions.
@@ -47,7 +50,8 @@ function gather(pc: RTCPeerConnection) {
 }
 
 export function handLink(invitation: string, slot: BuilderSlot, changed: () => void,
-  show: (hand: BuilderCursorState | null, away?: boolean) => void, refresh: () => void) {
+  show: (hand: BuilderCursorState | null, away?: boolean) => void, refresh: () => void,
+  receiveEmote: (emoteId: string, emote: EmoteKind) => void) {
   if (typeof RTCPeerConnection === 'undefined' || !crypto.subtle || !crypto.randomUUID) return;
   const other = slot === 'A' ? 'B' : 'A';
   let signal: HandSignal = { id: crypto.randomUUID() };
@@ -99,6 +103,15 @@ export function handLink(invitation: string, slot: BuilderSlot, changed: () => v
     send(latest);
   }
 
+  function sendEmote(emoteId: string, emote: EmoteKind) {
+    if (away || channel?.readyState !== 'open' || channel.bufferedAmount >= 2048 || !isValidEmoteKind(emote)) return;
+    try {
+      channel.send(JSON.stringify(['emote', emoteId, emote]));
+    } catch {
+      // The room update still carries the emote if the channel closes during send.
+    }
+  }
+
   // Only a hint to fetch. Neither the action nor private room contents travel here.
   function notify() {
     if (away || channel?.readyState !== 'open' || channel.bufferedAmount >= 2048) return;
@@ -133,6 +146,12 @@ export function handLink(invitation: string, slot: BuilderSlot, changed: () => v
       const sleeping = data === 'away';
       let packet;
       try { packet = sleeping ? null : JSON.parse(data); } catch { return; }
+      if (Array.isArray(packet)) {
+        const [type, id, emote] = packet;
+        if (packet.length === 3 && type === 'emote' && typeof id === 'string' &&
+            emoteIdPattern.test(id) && isValidEmoteKind(emote)) receiveEmote(id, emote);
+        return;
+      }
       if (packet !== null && packet?.type !== 'cursor_move') return;
       clearTimeout(deadline);
       deadline = setTimeout(retry, 5000);
@@ -200,6 +219,6 @@ export function handLink(invitation: string, slot: BuilderSlot, changed: () => v
   return {
     get signal() { return signal; },
     get connected() { return connected; },
-    discover, send, setAway, notify, close,
+    discover, send, sendEmote, setAway, notify, close,
   };
 }
