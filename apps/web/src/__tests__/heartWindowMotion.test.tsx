@@ -5,9 +5,11 @@ import { BRICK_CATALOG_BY_KIND, CANONICAL_BLUEPRINT, getRotatedFootprint } from 
 import { expect, it, vi } from 'vitest';
 import { cozyAudio } from '../lib/audio';
 import { pressDelay, type HeartFrame } from '../lib/useHeartPage';
+import type { PartnerGrip } from '../lib/usePartnerHand';
 import { BuilderTrack } from '../three/builderTrack';
 import { builderAt, station } from '../three/builderWalk';
 import { HeartWindow } from '../three/HeartWindow';
+import type { Hand } from '../three/CarriedBrick';
 import { gridToWorldCenter } from '../three/coords';
 
 vi.mock('three', async () => {
@@ -45,6 +47,57 @@ function clipsHouse(half: THREE.Group, side: number) {
   });
 }
 
+function heartScene(wide: boolean, still = false) {
+  const tracks = { A: new BuilderTrack(-1), B: new BuilderTrack(1) };
+  for (const track of Object.values(tracks)) {
+    track.moveTo(station(track.base.side, wide, false, false));
+    const side = track.base.side;
+    track.feet = builderAt({ position: new THREE.Vector3(side, 6.5, 2.5), yaw: -side * 2.16 }, track.base, 6);
+  }
+  vi.stubGlobal('matchMedia', () => Object.assign(new EventTarget(), { matches: still }));
+  let time = 1000;
+  const now = vi.spyOn(performance, 'now').mockImplementation(() => time);
+  const wall = vi.spyOn(Date, 'now').mockReturnValue(10000);
+  const renderer = { render: vi.fn(), setSize: vi.fn(), setPixelRatio: vi.fn() };
+  const root = createRoot(document.createElement('canvas')).configure({
+    gl: renderer as unknown as THREE.WebGLRenderer,
+    size: { width: wide ? 1280 : 390, height: 800, top: 0, left: 0 },
+    camera: { position: [0, 8, 18] },
+    frameloop: 'never',
+  });
+  const hand: Hand = { current: null };
+  const onCarry = vi.fn();
+  let store: ReturnType<typeof root.render>;
+  return {
+    tracks, hand, onCarry,
+    async draw(frame: HeartFrame, remote?: PartnerGrip) {
+      await act(async () => {
+        store = root.render(<HeartWindow frame={frame} tracks={tracks} hand={hand} remote={remote}
+          viewer="A" names={{ A: 'Mia', B: 'Noah' }} onCarry={onCarry} />);
+      });
+      return store.getState().scene.children as [THREE.Group, THREE.Group];
+    },
+    step(ms: number) {
+      time += ms;
+      store.getState().advance((time - 1000) / 1000, false);
+      for (const track of Object.values(tracks)) track.sample(time, still);
+    },
+    close() {
+      act(() => root.unmount());
+      now.mockRestore();
+      wall.mockRestore();
+      vi.unstubAllGlobals();
+    },
+  };
+}
+
+function pickupFrame(partner: HeartFrame['B']): HeartFrame {
+  return {
+    A: 'held', B: partner, joining: false, savedAt: new Date(9520).toISOString(),
+    lit: false, onLight: vi.fn(), onFinish: vi.fn(),
+  };
+}
+
 it.each([
   { wide: true, partnerReady: true },
   { wide: true, partnerReady: false },
@@ -53,41 +106,11 @@ it.each([
 ])('finishes a fast pickup on the shared approach when wide=$wide and partnerReady=$partnerReady', async ({
   wide, partnerReady,
 }) => {
-  const tracks = { A: new BuilderTrack(-1), B: new BuilderTrack(1) };
-  for (const track of Object.values(tracks)) {
-    track.moveTo(station(track.base.side, wide, false, false));
-    const side = track.base.side;
-    track.feet = builderAt({ position: new THREE.Vector3(side, 6.5, 2.5), yaw: -side * 2.16 }, track.base, 6);
-  }
-  vi.stubGlobal('matchMedia', () => Object.assign(new EventTarget(), { matches: false }));
-  let time = 1000;
-  const now = vi.spyOn(performance, 'now').mockImplementation(() => time);
-  const wall = vi.spyOn(Date, 'now').mockReturnValue(10000);
-  const renderer = { render: vi.fn(), setSize: vi.fn(), setPixelRatio: vi.fn() };
-  const root = createRoot(document.createElement('canvas')).configure({
-    gl: renderer as unknown as THREE.WebGLRenderer,
-    size: { width: wide ? 1280 : 390, height: 800, top: 0, left: 0 },
-    frameloop: 'never',
-  });
-  const savedAt = new Date(9520).toISOString();
-  const frame: HeartFrame = {
-    A: 'held', B: partnerReady ? 'ready' : 'held', joining: false, savedAt,
-    lit: false, onLight: vi.fn(), onFinish: vi.fn(),
-  };
-  const hand = { current: null };
-  const draw = (frame: HeartFrame) => root.render(<HeartWindow frame={frame} tracks={tracks} hand={hand}
-    viewer="A" names={{ A: 'Mia', B: 'Noah' }} onCarry={vi.fn()} />);
+  const { tracks, draw, step, close } = heartScene(wide);
+  const frame = pickupFrame(partnerReady ? 'ready' : 'held');
 
   try {
-    let store!: ReturnType<typeof root.render>;
-    await act(async () => { store = draw(frame); });
-    const state = store.getState();
-    const step = (ms: number) => {
-      time += ms;
-      state.advance((time - 1000) / 1000, false);
-      for (const track of Object.values(tracks)) track.sample(time, false);
-    };
-    const [left, right] = state.scene.children as [THREE.Group, THREE.Group];
+    const [left, right] = await draw(frame);
     step(16);
     const pickup = left.position.clone();
     const small = left.scale.x;
@@ -95,7 +118,7 @@ it.each([
     const returning = feet(tracks.A);
     const partner = right.position.clone();
 
-    await act(async () => { draw({ ...frame, A: 'ready', B: 'ready', joining: true }); });
+    await draw({ ...frame, A: 'ready', B: 'ready', joining: true });
     vi.mocked(cozyAudio.playContact).mockClear();
     step(16);
     expect.soft(left.position.distanceTo(pickup), 'first joint frame moved the loose half').toBeLessThan(.1);
@@ -103,7 +126,7 @@ it.each([
     expect.soft(feet(tracks.A).distanceTo(returning), 'first joint frame moved the returning builder').toBeLessThan(.1);
     expect.soft(right.position.distanceTo(partner), 'first joint frame moved the partner half').toBeLessThan(.1);
 
-    const delay = pressDelay(savedAt, Date.now());
+    const delay = pressDelay(frame.savedAt, Date.now());
     for (let ms = 10; ms < delay; ms += 10) {
       const before = left.position.clone();
       const previousFeet = feet(tracks.A);
@@ -129,9 +152,34 @@ it.each([
       expect(half.rotation.z).toBeCloseTo(0);
     }
   } finally {
-    act(() => root.unmount());
-    now.mockRestore();
-    wall.mockRestore();
-    vi.unstubAllGlobals();
+    close();
+  }
+});
+
+it.each(['local', 'partner'] as const)('keeps the %s half in hand when a quick drag aligns', async player => {
+  const { tracks, hand, onCarry, draw, step, close } = heartScene(false);
+  const frame = pickupFrame('held');
+  const partner = player === 'partner';
+  const remote: PartnerGrip = { grip: 'drag', points: { current: [[1.8, 7.8, 5.4]] } };
+  if (!partner) hand.current = { x: 140, y: 220, bookTop: 660, dragged: true, aligned: false, releasedAt: null };
+
+  try {
+    const halves = await draw(frame, partner ? remote : undefined);
+    const half = halves[partner ? 1 : 0];
+    const track = tracks[partner ? 'B' : 'A'];
+    step(16);
+    expect(half.scale.x).toBe(1);
+    if (!partner) expect(onCarry).toHaveBeenLastCalledWith({ grip: 'drag', points: [expect.any(Array)] });
+    const before = half.position.clone();
+
+    if (hand.current) hand.current.aligned = true;
+    await draw(frame, partner ? { ...remote, grip: 'aligned' } : undefined);
+    step(16);
+    expect.soft(half.scale.x).toBe(1);
+    expect.soft(track.handsFree).toBeUndefined();
+    expect.soft(half.position.y).toBeGreaterThan(before.y - .25);
+    if (!partner) expect(onCarry).toHaveBeenLastCalledWith({ grip: 'aligned', points: [] });
+  } finally {
+    close();
   }
 });
