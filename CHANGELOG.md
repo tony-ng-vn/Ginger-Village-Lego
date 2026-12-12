@@ -1,5 +1,21 @@
 # Changelog
 
+## v0.32.4
+
+2026-12-12
+
+**Sound and motion**
+
+- The original brick recordings use 56 percent fewer bytes on phones and laptops that decode FLAC.
+- A browser that cannot play FLAC still gets the original WAV.
+
+**Performance**
+
+- The cover now waits for your first interaction to fetch the recording, and muted games skip it.
+- Opening a saved house starts loading sounds as the room opens so your first pickup can play.
+
+---
+
 ## v0.32.3
 
 2026-12-12
