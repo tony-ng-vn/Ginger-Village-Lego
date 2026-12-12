@@ -601,8 +601,8 @@ export function BrickMesh({
         return (
           <>
             {/* Striped post */}
-            <mesh position={[0, -0.32, 0]} castShadow raycast={raycastProp}>
-              <boxGeometry args={[0.28, 1.32, 0.28]} />
+            <mesh position={[0, -0.33, 0]} castShadow raycast={raycastProp}>
+              <boxGeometry args={[0.28, 1.34, 0.28]} />
               <meshStandardMaterial map={peppermintMap()} roughness={0.45} />
             </mesh>
             {/* Festive mailbox box */}
@@ -629,12 +629,12 @@ export function BrickMesh({
       case 'porch_step':
         return (
           <>
-            <mesh position={[0, -0.22, 0]} castShadow receiveShadow raycast={raycastProp}>
+            <mesh position={[0, -0.24, 0]} castShadow receiveShadow raycast={raycastProp}>
               <boxGeometry args={[w, 0.52, d]} />
               <meshStandardMaterial map={biscuitMap()} roughness={0.8} />
             </mesh>
             <mesh position={[0, 0.06, 0]} receiveShadow raycast={raycastProp}>
-              <boxGeometry args={[w + 0.04, 0.12, d + 0.04]} />
+              <boxGeometry args={[w - 0.02, 0.12, d - 0.02]} />
               <meshStandardMaterial map={icingMap()} roughness={0.45} />
             </mesh>
           </>
@@ -644,7 +644,7 @@ export function BrickMesh({
         return (
           <>
             {[-0.68, 0, 0.68].map((fx, i) => (
-              <group key={i} position={[fx, 0, 0]}>
+              <group key={i} position={[fx, -0.04, 0]}>
                 <mesh castShadow raycast={raycastProp}>
                   <boxGeometry args={[0.28, 0.92, 0.24]} />
                   <meshStandardMaterial map={biscuitMap()} roughness={0.78} />
@@ -665,15 +665,15 @@ export function BrickMesh({
       case 'gift_pile':
         return (
           <>
-            <mesh position={[0, -0.45, 0]} castShadow raycast={raycastProp}>
+            <mesh position={[0, -0.56, 0]} castShadow raycast={raycastProp}>
               <boxGeometry args={[0.88, 0.88, 0.88]} />
               <meshStandardMaterial map={getPixelTexture('gift_wrap', primary, accent, icing)} roughness={0.45} />
             </mesh>
-            <mesh position={[0.04, 0.34, -0.04]} rotation={[0, 0.22, 0]} castShadow raycast={raycastProp}>
+            <mesh position={[0.04, 0.20, -0.04]} rotation={[0, 0.22, 0]} castShadow raycast={raycastProp}>
               <boxGeometry args={[0.64, 0.64, 0.64]} />
               <meshStandardMaterial color={accent} roughness={0.45} />
             </mesh>
-            <mesh position={[0.04, 0.72, -0.04]} raycast={raycastProp}>
+            <mesh position={[0.04, 0.60, -0.04]} raycast={raycastProp}>
               <boxGeometry args={[0.32, 0.16, 0.32]} />
               <meshStandardMaterial color="#ffd15c" roughness={0.35} />
             </mesh>
@@ -691,11 +691,11 @@ export function BrickMesh({
               <boxGeometry args={[w - 0.14, 0.1, 0.68]} />
               <meshStandardMaterial color={icing} roughness={0.5} />
             </mesh>
-            <mesh position={[-0.72, -0.34, 0]} castShadow raycast={raycastProp}>
+            <mesh position={[-0.72, -0.33, 0]} castShadow raycast={raycastProp}>
               <boxGeometry args={[0.24, 0.34, 0.62]} />
               <meshStandardMaterial color={accent} roughness={0.82} />
             </mesh>
-            <mesh position={[0.72, -0.34, 0]} castShadow raycast={raycastProp}>
+            <mesh position={[0.72, -0.33, 0]} castShadow raycast={raycastProp}>
               <boxGeometry args={[0.24, 0.34, 0.62]} />
               <meshStandardMaterial color={accent} roughness={0.82} />
             </mesh>
@@ -705,8 +705,8 @@ export function BrickMesh({
       case 'star_topper':
         return (
           <group ref={twinkleRef}>
-            <mesh position={[0, -0.55, 0]} castShadow raycast={raycastProp}>
-              <boxGeometry args={[0.22, 0.8, 0.22]} />
+            <mesh position={[0, -0.575, 0]} castShadow raycast={raycastProp}>
+              <boxGeometry args={[0.22, 0.85, 0.22]} />
               <meshStandardMaterial color={accent} roughness={0.4} />
             </mesh>
             <mesh position={[0, 0.18, 0]} castShadow raycast={raycastProp}>
@@ -719,7 +719,7 @@ export function BrickMesh({
               />
             </mesh>
             <mesh position={[0, 0.18, 0]} rotation={[0, 0, Math.PI / 4]} castShadow raycast={raycastProp}>
-              <boxGeometry args={[0.72, 0.72, 0.24]} />
+              <boxGeometry args={[0.70, 0.70, 0.24]} />
               <meshStandardMaterial
                 color={primary}
                 emissive="#ffd25a"
@@ -732,7 +732,7 @@ export function BrickMesh({
 
       case 'peppermint_swirl_disc':
         return (
-          <mesh position={[0, -0.1, 0]} rotation={[Math.PI / 2, 0, 0]} castShadow raycast={raycastProp}>
+          <mesh position={[0, -0.08, 0]} rotation={[Math.PI / 2, 0, 0]} castShadow raycast={raycastProp}>
             <cylinderGeometry args={[0.42, 0.42, 0.28, 12]} />
             <meshStandardMaterial map={peppermintMap()} roughness={0.35} />
           </mesh>

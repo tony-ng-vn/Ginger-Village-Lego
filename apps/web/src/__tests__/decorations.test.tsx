@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { BRICK_CATALOG } from "@gingerbread/domain";
-import { Box3 } from "three";
+import { BRICK_CATALOG } from '@gingerbread/domain';
+import { Box3 } from 'three';
 import { act } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 import { BrickMesh } from '../three/BrickMesh';
