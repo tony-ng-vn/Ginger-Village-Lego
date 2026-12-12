@@ -87,3 +87,16 @@ To measure the original v0.32.0 game, copy the `bench` directory into that check
 Run each scenario at least three times, alternate revisions for close comparisons, and inspect median and tail times.
 Look at dropped hand signals, the final saved count and gameplay screenshots before accepting a faster result.
 A quicker turn that lost the other player's motion is a regression.
+
+## Checking the cost of one reply
+
+Use Node 26 or another version with `process.threadCpuUsage`.
+Run `node bench/replies.mjs bench-results/replies.json` after a browser run has created the output folder.
+The script replays one complete book and compares the full reply with the compact one for the same builder at each save.
+It reconstructs the house and checks every field against the full reply before it times either path.
+It alternates the order, discards one warmup round and reports the median of ten timed batches.
+The times cover only the JavaScript work to project and encode a reply or to read and rebuild it.
+Encoded size uses the browser benchmark's gzip settings and excludes headers.
+Short full replies can compress better than small uncompressed changes at the start.
+Use the browser results for total traffic and time to play.
+The browser report records system load averages at the start and end so a busy machine is easier to spot.
