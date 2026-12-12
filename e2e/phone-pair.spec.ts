@@ -61,6 +61,42 @@ if (process.env.GINGER_HOSTED === '1') {
     }
   });
 
+  test('a phone losing its connection keeps the piece without saying the other player left', async ({ browser, request }) => {
+    const left = await browser.newPage({ ...phone, viewport: { width: 320, height: 568 } });
+    const right = await browser.newPage({ hasTouch: true });
+    let placements = 0;
+    try {
+      await joinPair(request, left, right, false);
+      left.on('request', r => { if (r.url().endsWith('/commands')) placements++; });
+      await expect(left.getByText('Milo live')).toBeVisible();
+      await left.getByTestId('pick-brick').tap();
+      await expect(right.getByText('Lena', { exact: true })).toBeVisible();
+
+      await left.context().setOffline(true);
+      await expect(left.getByText('Reconnecting...')).toBeVisible({ timeout: 1500 });
+      await expect(left.getByText('Milo away')).toHaveCount(0);
+      await expect(left.getByText('Hold on')).toBeVisible();
+      await left.getByTestId('place-brick').tap();
+      await expect(left.locator('.toast-pill')).toHaveCount(0);
+      await right.getByTestId('pick-brick').click();
+      await right.getByTestId('place-brick').click();
+      await expect(right.getByTestId('waiting')).toBeVisible();
+
+      await left.context().setOffline(false);
+      await expect(left.getByText('Milo live')).toBeVisible({ timeout: 2200 });
+      await expect(left.getByText('Milo is ready.')).toBeVisible();
+      await expect(left.getByText('Tap the glow')).toBeVisible();
+      expect(placements).toBe(0);
+      await left.getByTestId('place-brick').tap();
+      for (const page of [left, right]) {
+        await expect(page.getByTestId('book-step')).toHaveText('Step 2 of 115');
+      }
+      expect(placements).toBe(1);
+    } finally {
+      await Promise.all([left.context().close(), right.context().close()]);
+    }
+  });
+
   // Emulate the browser lifecycle, keeping the real room and data channel in use.
   async function switchApps(page: Page, hidden: boolean) {
     await page.evaluate(paused => {
