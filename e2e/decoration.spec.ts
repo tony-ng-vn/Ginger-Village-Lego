@@ -37,12 +37,13 @@ test('a phone can carry a decoration to the yard while a partner watches', async
     await expect(page.getByText('Pip live')).toBeVisible();
     await phone.getByRole('button', { name: 'Decorate together' }).tap();
     const session = await phone.context().newCDPSession(phone);
-    const lift = async (kind: string) => {
+    const partner = page.locator('[data-grip="decorating"]');
+    const lift = async (kind: string, steps = 12) => {
       const box = (await phone.getByTestId('kit-brick-' + kind).boundingBox())!;
       const x = box.x + box.width / 2;
       const y = box.y + box.height / 2;
       await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
-      for (let step = 1; step <= 12; step++) {
+      for (let step = 1; step <= steps; step++) {
         await session.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{
           x: x + (191 - x) * step / 12, y: y + (499 - y) * step / 12,
         }] });
@@ -52,10 +53,14 @@ test('a phone can carry a decoration to the yard while a partner watches', async
     phone.on('request', req => {
       if (req.url().endsWith('/commands')) placements.push(req.postDataJSON().command.brickKind);
     });
-    const partner = page.locator('[data-grip="decorating"]');
-    await lift('pixel_snowman');
+    // The first few centimeters of travel are still above the book, outside the grid.
+    await lift('pixel_snowman', 2);
     await expect(partner).toHaveText('Pip', { timeout: 2400 });
     await session.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] });
+    await expect(partner).toHaveCount(0);
+    await lift('gift_pile', 3);
+    await expect(partner).toHaveText('Pip');
+    await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     await expect(partner).toHaveCount(0);
     await lift('gift_pile');
     await expect(partner).toHaveText('Pip');
