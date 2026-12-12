@@ -1,5 +1,35 @@
+import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import { assertWebGLCanvasRendered } from './helpers';
+
+test('the first gesture loads a smaller recording with every original sample', async ({ page }) => {
+  const recordings: string[] = [];
+  page.on('request', req => {
+    if (req.resourceType() === 'fetch' && req.url().includes('brick-foley')) recordings.push(req.url());
+  });
+  await page.goto('/');
+  await page.getByTestId('start-house-btn').waitFor();
+  expect(recordings).toEqual([]);
+  const loaded = page.waitForResponse(res => recordings.includes(res.url()));
+  await page.getByTestId('start-house-btn').click();
+  const bytes = await (await loaded).body();
+  const master = readFileSync('apps/web/src/assets/brick-foley.wav');
+  expect(bytes.length).toBeLessThan(master.length / 2);
+
+  // Browsers normalize PCM differently. Compare both formats through the same decoder.
+  const identical = await page.evaluate(async ([source, served]) => {
+    const ctx = new OfflineAudioContext(1, 1, 44100);
+    const decode = async (data: string) => {
+      const buffer = await ctx.decodeAudioData(Uint8Array.from(atob(data), ch => ch.charCodeAt(0)).buffer);
+      return buffer.getChannelData(0);
+    };
+    const a = await decode(source);
+    const b = await decode(served);
+    return a.length === b.length && a.every((sample, i) => sample === b[i]);
+  }, [master.toString('base64'), bytes.toString('base64')] as const);
+  expect(identical).toBe(true);
+  expect(recordings).toHaveLength(1);
+});
 
 test('mute cuts off the doorbell before its second note, even after a quick unmute', async ({ page }) => {
   await page.addInitScript(() => {

@@ -67,6 +67,9 @@ export function PlotPage({
   onLeaveHouse,
   onOpenTown,
 }: PlotPageProps) {
+  // A returning player can tap a piece immediately, with no cover gesture.
+  useEffect(() => { void cozyAudio.preload(); }, []);
+
   const [plotMeta, setPlotMeta] = useState<GetPlotResponse | null>(null);
   const [plot, setPlot] = useState<BuilderPlotView | null>(initialPlot ?? null);
   const viewerSlot = plot?.viewerSlot ?? null;

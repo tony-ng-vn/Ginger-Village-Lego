@@ -1,7 +1,8 @@
 # Brick recordings
 
 C_Sander and LauraWebdev recorded real LEGO bricks and released these sounds under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
-The web app bundles short cuts of their high quality Freesound previews in [brick-foley.wav](../apps/web/src/assets/brick-foley.wav).
+The web app plays short cuts of their Freesound previews in [brick-foley.flac](../apps/web/src/assets/brick-foley.flac).
+If the browser cannot decode FLAC, the game fetches the [original WAV](../apps/web/src/assets/brick-foley.wav).
 It makes no requests to Freesound while you play.
 
 | Use | Source | Cuts in milliseconds, in playback bank order |
@@ -21,3 +22,18 @@ Peak and average level limits keep room for a second builder.
 The snap cuts keep the quiet initial contact before the louder sound of the studs locking.
 Changing a cut changes that timing.
 The placement test checks the final height against the peak in the actual WAV at each playback speed.
+
+## Updating the recording
+
+Regenerate the FLAC file when the WAV changes.
+Run these commands in the repository root on macOS or Linux.
+
+```sh
+cd apps/web/src/assets
+ffmpeg -i brick-foley.wav -compression_level 12 -map_metadata -1 -metadata encoder= -fflags +bitexact -bitexact -y brick-foley.flac
+ffmpeg -v error -i brick-foley.wav -f s16le - | openssl dgst -sha256
+ffmpeg -v error -i brick-foley.flac -f s16le - | openssl dgst -sha256
+```
+
+Both hashes must match.
+The browser test also decodes both files and compares every sample through the same audio context.

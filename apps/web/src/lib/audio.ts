@@ -1,5 +1,6 @@
 import type { EmoteKind } from '@gingerbread/domain';
-import bankUrl from '../assets/brick-foley.wav?url';
+import bankUrl from '../assets/brick-foley.flac?url';
+import originalUrl from '../assets/brick-foley.wav?url';
 import { recordedTake, type Contact } from './brickFeedback';
 import { shapeBrickFoley } from './brickFoley';
 import { createFirstFireBuffer } from './firstFire';
@@ -119,7 +120,7 @@ class CozyAudioEngine {
   private muted = savedMute();
   private readonly variations = new Map<Contact, number>();
   private recordings: AudioBuffer | null = null;
-  private loading = false;
+  private loading?: { controller: AbortController; ready: Promise<void> };
   private waitingPickup?: { at: number; studs: number; source: ContactSource };
   private musicTimer: ReturnType<typeof setInterval> | null = null;
   private reactionUntil = { A: 0, B: 0 };
@@ -189,23 +190,35 @@ class CozyAudioEngine {
   }
 
   public async preload(): Promise<void> {
-    if (this.loading || this.recordings || typeof window === 'undefined') return;
+    if (this.muted || this.recordings || typeof window === 'undefined') return;
+    if (this.loading) return this.loading.ready;
+    const controller = new AbortController();
+    const ready = this.loadRecordings(controller.signal);
+    this.loading = { controller, ready };
+    await ready;
+    if (this.loading?.controller === controller) this.loading = undefined;
+  }
+
+  private async loadRecordings(signal: AbortSignal) {
     const Offline = window.OfflineAudioContext ?? (window as WebAudioWindow).webkitOfflineAudioContext;
-    this.loading = true;
     try {
       const decoder = Offline ? new Offline(1, 1, 44100) : this.ctx;
       if (!decoder || decoder.state === 'closed') return;
-      const response = await fetch(bankUrl);
+      const response = await fetch(bankUrl, { signal });
       if (!response.ok) return;
       const data = await response.arrayBuffer();
-      const bank = await decoder.decodeAudioData(data);
+      // Only a decoder failure warrants fetching the larger original recording.
+      const bank = await decoder.decodeAudioData(data).catch(async () => {
+        if (signal.aborted) return;
+        const original = await fetch(originalUrl, { signal });
+        if (original.ok) return decoder.decodeAudioData(await original.arrayBuffer());
+      });
+      if (!bank || signal.aborted) return;
       shapeBrickFoley(bank.getChannelData(0), bank.sampleRate);
       this.recordings = bank;
       this.playWaitingPickup();
     } catch {
       // A missing sound must never interrupt a move or play late over the next one.
-    } finally {
-      this.loading = false;
     }
   }
 
@@ -478,6 +491,8 @@ class CozyAudioEngine {
 
   public dispose(): void {
     this.silence();
+    this.loading?.controller.abort();
+    this.loading = undefined;
     this.recordings = null;
     this.snowStepBank = undefined;
     if (this.ctx) {

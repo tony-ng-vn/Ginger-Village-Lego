@@ -416,6 +416,55 @@ describe('first fire playback', () => {
 });
 
 describe('brick cue playback', () => {
+it('avoids a muted download and still plays the recording after unmuting', async () => {
+    cozyAudio.setMuted(true);
+    await cozyAudio.preload();
+    expect(fetch).not.toHaveBeenCalled();
+
+    cozyAudio.setMuted(false);
+    await cozyAudio.preload();
+    cozyAudio.playContact('snap', 4);
+    expect(fetch).toHaveBeenCalledOnce();
+    expect(TestAudioContext.latest.createBufferSource).toHaveBeenCalledOnce();
+  });
+
+  it('recovers the same recorded take if the device cannot decode compressed audio', async () => {
+    let attempts = 0;
+    class WavDecoder extends TestOfflineAudioContext {
+      decodeAudioData = async () => {
+        attempts++;
+        if (attempts === 1) throw new Error('Format not supported');
+        return recordedBank();
+      };
+    }
+    vi.stubGlobal('OfflineAudioContext', WavDecoder);
+    await Promise.all([cozyAudio.preload(), cozyAudio.preload()]);
+    cozyAudio.playContact('snap', 4, { variant: 2 });
+    expect(TestAudioContext.latest.createBufferSource).toHaveBeenCalledOnce();
+    const source = TestAudioContext.latest.createBufferSource.mock.results[0]?.value;
+    const take = recordedTake('snap', 2, 4);
+    expect(source?.start).toHaveBeenCalledExactlyOnceWith(0, take.offset, take.duration);
+    expect(vi.mocked(fetch).mock.calls.map(([url]) => String(url).split('?')[0]?.split('.').pop()))
+      .toEqual(['flac', 'wav']);
+  });
+
+  it('never reinstates a recording decoded after the table closed', async () => {
+    let finish!: () => void;
+    class SlowDecoder extends TestOfflineAudioContext {
+      decodeAudioData = () => new Promise<ReturnType<typeof recordedBank>>(done => {
+        finish = () => done(recordedBank());
+      });
+    }
+    vi.stubGlobal('OfflineAudioContext', SlowDecoder);
+    const opening = cozyAudio.preload();
+    await vi.waitFor(() => expect(finish).toBeDefined());
+    cozyAudio.dispose();
+    finish();
+    await opening;
+    cozyAudio.playContact('snap');
+    expect(TestAudioContext.latest.createBufferSource).not.toHaveBeenCalled();
+  });
+
   it('plays the recorded pick on a phone that only exposes a prefixed offline decoder', async () => {
     vi.stubGlobal('OfflineAudioContext', undefined);
     vi.stubGlobal('webkitOfflineAudioContext', TestOfflineAudioContext);
@@ -429,11 +478,15 @@ describe('brick cue playback', () => {
   });
 
   it('uses the live decoder if the phone has no offline decoder', async () => {
+    // Module loading and WAV parsing on a busy test host can take longer than
+    // a real tap's 70 ms deadline. The next test checks both sides of it.
+    vi.useFakeTimers();
     vi.stubGlobal('OfflineAudioContext', undefined);
     cozyAudio.unlock();
     cozyAudio.playContact('pickup');
     const ctx = TestAudioContext.latest;
-    await vi.waitFor(() => expect(ctx.createBufferSource).toHaveBeenCalledOnce());
+    await vi.advanceTimersByTimeAsync(0);
+    expect(ctx.createBufferSource).toHaveBeenCalledOnce();
     expect(ctx.decodeAudioData).toHaveBeenCalledOnce();
   });
 
