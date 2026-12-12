@@ -35,6 +35,64 @@ function photograph(renderer: WebGLRenderer, scene: Scene, bricks: readonly Plac
   return image;
 }
 
+function names(ink: CanvasRenderingContext2D, first: string, second: string) {
+  const line = first + ' & ' + second;
+  const font = (size: number) => '800 ' + size + 'px "Fraunces Variable", Georgia, serif';
+  ink.font = font(72);
+  const size = Math.min(72, Math.floor(72 * 1090 / ink.measureText(line).width));
+  if (size >= 42) {
+    ink.font = font(size);
+    ink.fillText(line, 68, 993);
+  } else {
+    ink.font = font(44);
+    ink.fillText(first + ' &', 68, 950, 1090);
+    ink.fillText(second, 68, 1002, 1090);
+  }
+}
+
+function postmark(ink: CanvasRenderingContext2D) {
+  ink.save();
+  ink.translate(1342, 1006);
+  ink.rotate(-.14);
+  ink.strokeStyle = ink.fillStyle = '#a62c37';
+  for (const radius of [79, 87]) {
+    ink.lineWidth = radius === 79 ? 2 : 4;
+    ink.beginPath();
+    ink.arc(0, 0, radius, 0, Math.PI * 2);
+    ink.stroke();
+  }
+
+  ink.font = '900 18px "Nunito Variable", sans-serif';
+  ink.textAlign = 'center';
+  ink.textBaseline = 'middle';
+  function around(word: string, spacing: number, side: number) {
+    Array.from(word).forEach((letter, i) => {
+      ink.save();
+      ink.rotate((i - (word.length - 1) / 2) * spacing * side);
+      ink.fillText(letter, 0, -62 * side);
+      ink.restore();
+    });
+  }
+  around('GINGERBREAD', .232, 1);
+  around('VILLAGE', .26, -1);
+
+  // The seal echoes the two panes the builders brought together.
+  ink.beginPath();
+  ink.moveTo(0, 38);
+  ink.bezierCurveTo(-76, -9, -31, -57, 0, -24);
+  ink.bezierCurveTo(31, -57, 76, -9, 0, 38);
+  ink.fill();
+  ink.strokeStyle = '#fff6e3';
+  ink.lineWidth = 4;
+  ink.beginPath();
+  ink.moveTo(0, -30);
+  ink.lineTo(0, 42);
+  ink.moveTo(-45, -6);
+  ink.lineTo(45, -6);
+  ink.stroke();
+  ink.restore();
+}
+
 function printCard(image: ImageData, first: string, second: string, count: number) {
   const paper = document.createElement('canvas');
   paper.width = width + 100;
@@ -62,31 +120,12 @@ function printCard(image: ImageData, first: string, second: string, count: numbe
   ink.strokeRect(44, 44, width + 12, height + 12);
 
   ink.fillStyle = '#4d2318';
-  ink.font = '800 72px "Fraunces Variable", Georgia, serif';
-  ink.fillText(first + ' & ' + second, 68, 993, 1090);
+  names(ink, first, second);
   ink.font = '750 32px "Nunito Variable", sans-serif';
   ink.fillStyle = pine;
   ink.fillText('We built this home together. ' + count + ' pieces each.', 70, 1056);
 
-  ink.translate(1343, 996);
-  ink.rotate(-.08);
-  ink.strokeStyle = berry;
-  ink.fillStyle = berry;
-  ink.lineWidth = 3;
-  ink.textAlign = 'center';
-  for (const radius of [85, 94]) {
-    ink.beginPath();
-    ink.arc(0, 0, radius, 0, Math.PI * 2);
-    ink.stroke();
-  }
-  ink.font = '800 19px "Nunito Variable", sans-serif';
-  ink.fillText('GINGERBREAD', 0, -23);
-  ink.fillText('VILLAGE', 0, 52);
-  ink.beginPath();
-  ink.moveTo(0, 25);
-  ink.bezierCurveTo(-57, -13, -11, -22, 0, -3);
-  ink.bezierCurveTo(11, -22, 57, -13, 0, 25);
-  ink.fill();
+  postmark(ink);
 
   const link = document.createElement('a');
   link.href = paper.toDataURL('image/jpeg', .95);
