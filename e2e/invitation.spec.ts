@@ -92,3 +92,37 @@ test('a stalled invitation can be retried without waiting for the old request', 
   await retry.click();
   await expect(page.getByTestId('join-nickname-input')).toBeVisible();
 });
+
+test('a lost join confirmation restores the requested seat without submitting twice', async ({ page, request }) => {
+  const created = await request.post('/api/plots', { data: { nickname: 'Pip' } });
+  const { pairKey } = await created.json();
+  let claims = 0;
+  await page.route('**/claim', async route => {
+    claims++;
+    const saved = await route.fetch();
+    expect(saved.status()).toBe(200);
+    await route.abort('failed');
+  });
+  await page.goto('/plot/' + pairKey);
+  await page.getByTestId('join-nickname-input').fill('Ren');
+  await page.getByTestId('join-claim-btn').click();
+  await expect(page.getByTestId('book-step')).toBeVisible({ timeout: 3500 });
+  await page.reload();
+  await expect(page.getByText('Pip away')).toBeVisible();
+  expect(claims).toBe(1);
+});
+
+test('a competing claim still asks who is playing, even when names match', async ({ page, request }) => {
+  const created = await request.post('/api/plots', { data: { nickname: 'Lou' } });
+  const { pairKey } = await created.json();
+  await page.route('**/claim', async route => {
+    const other = await request.post(route.request().url(), { data: { slot: 'B', nickname: 'Ari' } });
+    expect(other.status()).toBe(200);
+    await route.continue();
+  });
+  await page.goto('/plot/' + pairKey);
+  await page.getByTestId('join-nickname-input').fill('Ari');
+  await page.getByTestId('join-claim-btn').click();
+  await expect(page.getByTestId('pick-builder-b-btn')).toHaveText('Ari', { timeout: 3000 });
+  await expect(page.getByTestId('book-step')).toHaveCount(0);
+});
