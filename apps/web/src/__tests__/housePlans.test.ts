@@ -101,3 +101,26 @@ it('can repaint a projected brick even when the saved part has a different finis
     expect(shown?.colorVariant).toBe(color.key);
   }
 });
+
+it('starts every new book with a different parquet layout in mirrored pairs', () => {
+  const designs = new Set<string>();
+  for (const plan of housePlans.slice(1)) {
+    const floor = planBook(plan).slice(0, 32);
+    const studs = new Set<string>();
+    for (let i = 0; i < floor.length; i += 2) {
+      const a = floor[i]!;
+      const b = floor[i + 1]!;
+      expect(a.grid.x + b.grid.x).toBe(a.requiredRotation === 0 ? 14 : 15);
+      expect(a.grid.z).toBe(b.grid.z);
+      expect(a.defaultColorVariant).toBe(b.defaultColorVariant);
+      for (const t of [a, b]) {
+        for (const cell of getOccupiedCells(t.grid, BRICK_CATALOG_BY_KIND[t.brickKind].footprint, t.requiredRotation)) {
+          studs.add(cell);
+        }
+      }
+    }
+    expect(studs.size).toBe(64);
+    designs.add(floor.map(t => t.requiredRotation + t.defaultColorVariant).join('/'));
+  }
+  expect(designs.size).toBe(20);
+});
