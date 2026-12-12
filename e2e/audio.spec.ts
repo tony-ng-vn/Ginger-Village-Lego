@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import { assertWebGLCanvasRendered } from './helpers';
@@ -15,17 +14,20 @@ test('the first gesture loads a smaller recording with every original sample', a
   await page.getByTestId('start-house-btn').click();
   const bytes = await (await loaded).body();
   const master = readFileSync('apps/web/src/assets/brick-foley.wav');
-  const offset = master.indexOf('data') + 8;
   expect(bytes.length).toBeLessThan(master.length / 2);
 
-  const actual = await page.evaluate(async data => {
+  // Browsers normalize PCM differently. Compare both formats through the same decoder.
+  const identical = await page.evaluate(async ([source, served]) => {
     const ctx = new OfflineAudioContext(1, 1, 44100);
-    const bank = await ctx.decodeAudioData(Uint8Array.from(atob(data), ch => ch.charCodeAt(0)).buffer);
-    const pcm = Int16Array.from(bank.getChannelData(0), value => Math.round(value * 32768));
-    return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', pcm.buffer)));
-  }, bytes.toString('base64'));
-  const original = master.subarray(offset, offset + master.readUInt32LE(offset - 4));
-  expect(actual).toEqual(Array.from(createHash('sha256').update(original).digest()));
+    const decode = async (data: string) => {
+      const buffer = await ctx.decodeAudioData(Uint8Array.from(atob(data), ch => ch.charCodeAt(0)).buffer);
+      return buffer.getChannelData(0);
+    };
+    const a = await decode(source);
+    const b = await decode(served);
+    return a.length === b.length && a.every((sample, i) => sample === b[i]);
+  }, [master.toString('base64'), bytes.toString('base64')] as const);
+  expect(identical).toBe(true);
   expect(recordings).toHaveLength(1);
 });
 
