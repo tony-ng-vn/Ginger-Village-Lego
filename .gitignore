@@ -12,6 +12,7 @@ build/
 
 # Logs & env
 *.log
+.vercel/
 .env
 .env.*
 !.env.example
