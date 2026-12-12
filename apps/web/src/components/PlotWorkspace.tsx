@@ -56,8 +56,6 @@ export interface PlotWorkspaceProps {
   plot: BuilderPlotView;
   roomClock: RoomClock;
   displayedBricks: readonly PlacedBrick[];
-  isNight: boolean;
-  onToggleNight: () => void;
   isMuted: boolean;
   onToggleMute: () => void;
   partnerOnline?: boolean;
@@ -89,8 +87,6 @@ export function PlotWorkspace({
   plot,
   roomClock,
   displayedBricks,
-  isNight,
-  onToggleNight,
   isMuted,
   onToggleMute,
   partnerOnline = false,
@@ -144,6 +140,8 @@ export function PlotWorkspace({
   const [viewingSurprise, setViewingSurprise] = useState<ProjectedSurprise | null>(null);
   const [publishingBusy, setPublishingBusy] = useState(false);
 
+  const [isNight, setIsNight] = useState(plot.lightsOnFinaleTriggered);
+  const onToggleNight = useCallback(() => setIsNight(lit => !lit), []);
   const [welcomed, setWelcomed] = useState(plot.lightsOnFinaleTriggered);
   // The room can finish before the builders press the last two lights into place.
   const homecoming = plot.lightsOnFinaleTriggered && !welcomed;
@@ -167,9 +165,7 @@ export function PlotWorkspace({
     if (homecoming) {
       setWelcomed(true);
       setRoofLifted(false);
-      if (!isNight) {
-        onToggleNight();
-      }
+      setIsNight(true);
       cozyAudio.playLightsOnFinale();
       onTriggerBurst({ kind: 'sparkle', position: [0, 5.2, 2] });
       onTriggerBurst({ kind: 'sparkle', position: [-3.5, 4.5, 4] });
@@ -179,7 +175,7 @@ export function PlotWorkspace({
       onTriggerBurst({ kind: 'sparkle', position: [0, 4.2, 0] });
     }
     prevStageRef.current = plot.stage;
-  }, [lastDelivery, homecoming, plot.stage, isNight, onToggleNight, onTriggerBurst]);
+  }, [lastDelivery, homecoming, plot.stage, onTriggerBurst]);
 
   const step = plot.mode === 'guided' ? getBuildStep(plot.placedBricks, plot.stage) : null;
   const partnerSlot: BuilderSlot = plot.viewerSlot === 'A' ? 'B' : 'A';
@@ -819,7 +815,7 @@ export function PlotWorkspace({
                     </>
                   )}
                   <button data-testid="day-night-toggle" onClick={onToggleNight}>
-                    {isNight ? 'Day' : 'Night'}
+                    {isNight ? 'Dusk' : 'Night'}
                   </button>
                   <button onClick={onToggleMute}>{isMuted ? 'Turn sound on' : 'Mute sound'}</button>
                   <button onClick={onNavigateVillage}>Back to clearing</button>
@@ -882,7 +878,7 @@ export function PlotWorkspace({
         ) : lastDelivery ? null : welcoming ? (
           <section className="home-note hud-interactive" data-testid="lights-on-finale-banner" aria-labelledby="welcome-home">
             <span className="step" data-testid="stage-badge">
-              Lights on
+              {isNight ? 'Lights on' : 'At dusk'}
             </span>
             <h2 id="welcome-home" aria-live="polite">
               Welcome home, {plot.builders.A?.nickname} and {plot.builders.B?.nickname}.

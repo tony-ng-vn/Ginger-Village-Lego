@@ -39,8 +39,8 @@ describe('Building book', () => {
     const share = vi.fn();
     const execute = vi.fn().mockResolvedValue({ ok: false, errorMessage: 'Try again.' });
     render(
-      <PlotWorkspace plot={plot} roomClock={new RoomClock()} displayedBricks={[]} isNight={false} isMuted
-        onToggleNight={vi.fn()} onToggleMute={vi.fn()} onNavigateVillage={vi.fn()}
+      <PlotWorkspace plot={plot} roomClock={new RoomClock()} displayedBricks={[]} isMuted
+        onToggleMute={vi.fn()} onNavigateVillage={vi.fn()}
         onCursorMove={share} onExecuteCommand={execute} justPlacedMap={{}} bursts={[]} onTriggerBurst={vi.fn()} />,
     );
     expect(screen.queryByText('Target')).toBeNull();
@@ -81,10 +81,9 @@ describe('Building book', () => {
     });
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
     const song = vi.spyOn(cozyAudio, 'playLightsOnFinale');
-    const night = vi.fn();
     const show = (done: boolean, moving: string[]) => (
       <PlotWorkspace plot={{ ...plot, mode: done ? 'free_remix' : 'guided', lightsOnFinaleTriggered: done }}
-        roomClock={new RoomClock()} displayedBricks={[]} isNight={false} isMuted={false} onToggleNight={night}
+        roomClock={new RoomClock()} displayedBricks={[]} isMuted={false}
         onToggleMute={vi.fn()} onNavigateVillage={vi.fn()} onExecuteCommand={vi.fn()}
         justPlacedMap={Object.fromEntries(moving.map(id => [id, { at: 1, delay: 0 }]))} bursts={[]} onTriggerBurst={vi.fn()} />
     );
@@ -94,7 +93,6 @@ describe('Building book', () => {
       view.rerender(show(true, ['mint']));
       expect(screen.getByTestId('cottage')).toHaveAttribute('data-lit', 'true');
       expect(song).not.toHaveBeenCalled();
-      expect(night).not.toHaveBeenCalled();
       expect(screen.queryByTestId('lights-on-finale-banner')).toBeNull();
       view.rerender(show(true, []));
       expect(screen.getByTestId('lights-on-finale-banner')).toBeVisible();
@@ -102,7 +100,7 @@ describe('Building book', () => {
       expect(screen.getByTestId('lights-on-finale-banner')).toBeVisible();
       view.rerender(show(true, []));
       expect(song).toHaveBeenCalledTimes(1);
-      expect(night).toHaveBeenCalledTimes(1);
+      expect(screen.getByTestId('cottage')).toHaveAttribute('data-lit', 'true');
       expect(vi.getTimerCount()).toBeGreaterThan(0);
       view.unmount();
       expect(vi.getTimerCount()).toBe(0);
@@ -111,7 +109,7 @@ describe('Building book', () => {
       const resumed = render(show(true, []));
       expect(screen.getByTestId('cottage')).toHaveAttribute('data-lit', 'true');
       expect(song).toHaveBeenCalledTimes(1);
-      fireEvent.keyDown(window, { key: 'n' });
+      fireEvent.keyDown(document.body, { key: 'n' });
       resumed.rerender(show(true, ['present']));
       expect(screen.getByTestId('cottage')).toHaveAttribute('data-lit', 'false');
       resumed.unmount();

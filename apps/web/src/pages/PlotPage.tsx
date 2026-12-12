@@ -45,8 +45,6 @@ import type { ActiveFloatingEmote, ActiveSpotPing } from '../three/PartnerPresen
 interface PlotPageProps {
   pairKey: string;
   initialPlot?: BuilderPlotView;
-  isNight: boolean;
-  onToggleNight: () => void;
   isMuted: boolean;
   onToggleMute: () => void;
   onNavigateVillage: () => void;
@@ -56,8 +54,6 @@ interface PlotPageProps {
 export function PlotPage({
   pairKey,
   initialPlot,
-  isNight,
-  onToggleNight,
   isMuted,
   onToggleMute,
   onNavigateVillage,
@@ -587,8 +583,6 @@ export function PlotPage({
         plot={plot}
         displayedBricks={displayedBricks}
         roomClock={roomClock}
-        isNight={isNight}
-        onToggleNight={onToggleNight}
         isMuted={isMuted}
         onToggleMute={onToggleMute}
         partnerOnline={partnerOnline}
