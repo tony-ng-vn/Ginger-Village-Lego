@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.32.10
+
+2026-12-12
+
+**Performance**
+
+- The game stores an unchanged brick once, even when it appears in both the finished house and the replay.
+- Repainting a brick preserves its original color in the replay, and older houses switch to smaller saves on their next edit.
+
+---
+
 ## v0.32.9
 
 2026-12-12

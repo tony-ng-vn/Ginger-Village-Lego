@@ -1,5 +1,8 @@
 import { expect, it } from 'vitest';
-import { createInitialPlotState, type PlacedBrick } from '@gingerbread/domain';
+import {
+  BRICK_CATALOG_BY_KIND, CANONICAL_BLUEPRINT, claimBuilderSlot, createInitialPlotState, placeBrick,
+  projectPlotForBuilder, recolorBrick, removeBrick, type DomainResult, type GetPlotResponse, type PlacedBrick,
+} from '@gingerbread/domain';
 import type { Env } from '../env.js';
 import { hostedRoom } from '../hostedRoom.js';
 
@@ -42,4 +45,62 @@ it('rejects a corrupt room before it can become an empty house', async () => {
   expect((await openRoom(house, 'future', false)).status).toBe(500);
   expect((await openRoom(house, 'pieces-v1', false)).status).toBe(500);
   expect((await openRoom({ ...packed, placedBricks: [2] }, 'pieces-v1')).status).toBe(500);
+});
+
+function unwrap<T>(result: DomainResult<T>) {
+  if (!result.ok) throw new Error(result.error.message);
+  return result.value;
+}
+
+function completeHouse() {
+  let state = unwrap(claimBuilderSlot(createInitialPlotState({
+    plotId: 'winter', publicId: 'star', creatorNickname: 'Ruby', now,
+  }), { nickname: 'Mint', now })).state;
+  for (const t of CANONICAL_BLUEPRINT) {
+    state = unwrap(placeBrick(state, {
+      brickId: 'brk_' + t.targetId, targetId: t.targetId, brickKind: t.brickKind,
+      rotation: t.requiredRotation, grid: t.grid, actorSlot: t.kit, now,
+    })).state;
+  }
+  return state;
+}
+
+it('shrinks an old house while keeping changed colors, removals and the original replay', async () => {
+  const full = completeHouse();
+  const [first] = full.placedBricks;
+  const color = BRICK_CATALOG_BY_KIND[first!.brickKind].colorVariants.find(c => c.key !== first!.colorVariant)!.key;
+  const painted = unwrap(recolorBrick(full, {
+    actorSlot: 'A', brickId: first!.brickId, colorVariant: color, now,
+  })).state;
+  const wrapped = unwrap(placeBrick(painted, {
+    actorSlot: 'B', brickId: 'gift', brickKind: 'gift_pile', targetId: null,
+    grid: { x: 2, y: 3, z: 2 }, rotation: 0, now,
+  })).state;
+  const edited = unwrap(removeBrick(wrapped, { actorSlot: 'B', brickId: 'gift', now })).state;
+
+  const baseline = new TextEncoder().encode(JSON.stringify(edited));
+  let saved: BodyInit = baseline;
+  let metadata: Record<string, string> = {};
+  const env = { SURPRISE_PHOTOS: {
+    get: async () => Object.assign(new Response(saved), { customMetadata: metadata, etag: 'stored' }),
+    async put(_key: string, data: BodyInit, options: R2PutOptions) {
+      saved = data;
+      metadata = options.customMetadata!;
+      return { etag: 'updated' };
+    },
+  } } as unknown as Env;
+  const room = hostedRoom(env, edited.plotId);
+  const receipt = await room.fetch('https://room/internal/ack-replay', {
+    method: 'POST', body: JSON.stringify({ slot: 'A', lastSeenSeq: 1 }),
+  });
+  expect(receipt.status).toBe(200);
+  expect((await new Response(saved).arrayBuffer()).byteLength).toBeLessThan(baseline.byteLength / 8);
+  expect(metadata.paired).toBe('yes');
+  const reply = await room.fetch('https://room/internal/state?slot=B', { method: 'GET' });
+  const reopened = (await reply.json<GetPlotResponse>()).plot!;
+  const expected = projectPlotForBuilder(edited, 'B');
+  expect(reopened.placedBricks).toEqual(expected.placedBricks);
+  expect(reopened.unseenReplayEvents).toEqual(expected.unseenReplayEvents);
+  expect(reopened.builders.A?.lastSeenSeq).toBe(1);
+  expect(reopened.lightsOnFinaleTriggered).toBe(true);
 });
