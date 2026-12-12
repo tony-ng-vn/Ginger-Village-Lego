@@ -82,6 +82,38 @@ if (process.env.GINGER_HOSTED === '1') {
     }
   });
 
+  test('the sugar grains appear on the same frame as the local press', async ({ browser, request }) => {
+    const left = await browser.newPage(phone);
+    const right = await browser.newPage(phone);
+    try {
+      await joinPair(request, left, right, false);
+      await left.evaluate(() => {
+        // The vibration is issued on the first frame when the brick is flush with the studs.
+        let frame = 0;
+        const tick = () => { frame++; requestAnimationFrame(tick); };
+        tick();
+        const seen = { pressed: -1, grains: -1 };
+        Object.assign(window, { seen });
+        Object.defineProperty(navigator, 'vibrate', { value: () => { seen.pressed = frame; return true; } });
+        const gl = WebGL2RenderingContext.prototype;
+        const draw = gl.drawArraysInstanced;
+        gl.drawArraysInstanced = function (mode, first, count, instances) {
+          // The contact effect is the only three-grain batch on the first page.
+          if (instances === 3 && mode === this.TRIANGLES && seen.grains < 0) seen.grains = frame;
+          draw.call(this, mode, first, count, instances);
+        };
+      });
+      await left.getByTestId('pick-brick').tap();
+      await left.getByTestId('place-brick').tap();
+      await left.waitForFunction(() => Reflect.get(window, 'seen').grains >= 0, undefined, { timeout: 3000 });
+      const seen = await left.evaluate(() => Reflect.get(window, 'seen'));
+      expect(seen.pressed).toBeGreaterThan(0);
+      expect(seen.grains).toEqual(seen.pressed);
+    } finally {
+      await Promise.all([left.context().close(), right.context().close()]);
+    }
+  });
+
   async function countClicks(page: Page) {
     await page.evaluate(() => {
       const start = AudioBufferSourceNode.prototype.start;
