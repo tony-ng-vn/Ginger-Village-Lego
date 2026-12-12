@@ -142,6 +142,24 @@ test.describe('Gingerbread Village End-to-End Journeys', () => {
     await context.close();
   });
 
+  test('A piece can travel from the book to its spot in one drag', async ({ page }) => {
+    await page.goto('/');
+    await page.getByTestId('start-house-btn').click();
+    await page.getByTestId('create-nickname-input').fill('June');
+    await page.getByTestId('create-plot-submit').click();
+    await page.getByRole('button', { name: 'Close' }).click();
+    const pick = page.getByTestId('pick-brick');
+    await pick.hover();
+    await page.mouse.down();
+    await page.mouse.move(360, 420, { steps: 6 });
+    const spot = page.getByTestId('place-brick');
+    await expect(spot).toBeVisible({ timeout: 5000 });
+    const rect = (await spot.boundingBox())!;
+    await page.mouse.move(rect.x + rect.width / 2, rect.y + rect.height / 2, { steps: 5 });
+    await page.mouse.up();
+    await expect(page.getByTestId('waiting')).toBeVisible();
+  });
+
   test('3. Two-Builder Pair Journey: Live Sync, Async Replay, Wrapped Photo Surprise, Anti-Spoiler & Village Non-Leakage', async ({
     browser,
   }) => {
@@ -209,7 +227,15 @@ test.describe('Gingerbread Village End-to-End Journeys', () => {
     await expect(miaPage.getByTestId('pick-brick')).toHaveCount(0);
     await expect(noahPage.getByTestId('book-step')).toHaveText('Step 1 of 21');
     await placePiece(noahPage);
-    await buildTogether(miaPage, noahPage, 2, 4);
+    await expect(miaPage.getByTestId('book-step')).toHaveText('Step 2 of 21');
+    await miaPage.getByTestId('pick-brick').press('Enter');
+    await miaPage.getByTestId('partner-fit').click({ timeout: 8000 });
+    await expect(miaPage.getByText(/That space fits Noah/)).toBeVisible();
+    await expect(miaPage.getByTestId('place-brick')).toBeVisible();
+    await miaPage.getByTestId('place-brick').press('Enter');
+    await expect(miaPage.getByTestId('waiting')).toBeVisible();
+    await placePiece(noahPage);
+    await buildTogether(miaPage, noahPage, 3, 4);
     await expect(noahPage.getByTestId('book-step')).toHaveText('Step 5 of 21');
 
     await noahPage.close();

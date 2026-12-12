@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { createInitialPlotState, projectPlotForBuilder, type BlueprintTarget } from '@gingerbread/domain';
+import { BuildingBook } from '../components/BuildingBook';
+import { getBuildStep } from '@gingerbread/domain';
 import { PlotWorkspace } from '../components/PlotWorkspace';
 
 vi.mock('../three/PlotScene', () => ({
@@ -14,6 +16,16 @@ vi.mock('../three/PlotScene', () => ({
 }));
 
 describe('Building book', () => {
+  it('asks for a shape match only while both the rug and the fireplace are missing', () => {
+    const floor = [{ targetId: 's1_base_front' }, { targetId: 's1_base_back' }];
+    const props = { slot: 'A' as const, partner: 'June', held: true, partnerHolding: false, onPick: vi.fn() };
+    const view = render(<BuildingBook step={getBuildStep(floor, 1)!} {...props} />);
+    expect(screen.getByText('Match the shape')).toBeInTheDocument();
+    const next = getBuildStep([...floor, { targetId: 's1_fireplace' }], 1)!;
+    view.rerender(<BuildingBook step={next} {...props} />);
+    expect(screen.getByText('Tap the glow')).toBeInTheDocument();
+  });
+
   it('requires pickup and lets the builder retry the same piece after a failed placement', async () => {
     const plot = projectPlotForBuilder(createInitialPlotState({
       plotId: 'plot', publicId: 'public', pairKeyHash: 'hash',
