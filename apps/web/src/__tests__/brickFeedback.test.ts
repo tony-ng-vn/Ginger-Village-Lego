@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { PerspectiveCamera, Vector3 } from 'three';
+import { Box3, PerspectiveCamera, Vector3 } from 'three';
 import { carryPoint } from '../three/coords';
 import { CONTACT_MS, recordedTake, seatPose } from '../lib/brickFeedback';
 
@@ -18,6 +18,22 @@ describe('Seating a brick', () => {
       expect(part.x).toBeCloseTo(0.4);
       expect(part.y).toBeCloseTo(y);
     }
+  });
+
+  it('lifts the hanging tip of the heart window clear of the book on a phone', () => {
+    const camera = new PerspectiveCamera(40, 480 / 854, 0.4, 180);
+    camera.position.setFromSphericalCoords(30.25, Math.PI / 2 - 0.64, 0.35);
+    camera.position.y += 5.3;
+    camera.setViewOffset(480, 854, 0, 52, 480, 854);
+    camera.lookAt(0, 5.3, 0);
+    camera.updateMatrixWorld();
+    const center = new Vector3(-1, 7.22, 3.5);
+    const bounds = new Box3(new Vector3(-1, -1.3, -0.5), new Vector3(1, 0.7, 0.8));
+    const pageEdge = 1 - 2 * 695 / 854;
+    carryPoint(center, camera, 0.48, pageEdge + 2 * 46 / 854, bounds, pageEdge);
+    const tip = center.clone().add(new Vector3(1, -1.3, 0.8)).project(camera);
+    expect(tip.y).toBeGreaterThanOrEqual(pageEdge - 0.0001);
+    expect(center.project(camera).x).toBeCloseTo(0.48);
   });
 
   it('keeps the brick rigid, locks after first contact and skips travel in reduced motion', () => {
