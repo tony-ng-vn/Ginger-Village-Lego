@@ -72,3 +72,15 @@ it('follows a fresh sample on every frame without falling behind a continuous dr
     expect(position.x).toBeCloseTo(i / 5);
   }
 });
+
+it('leaves room for the builders to look over the held bricks on a tall phone', () => {
+  const camera = new PerspectiveCamera(40, 390 / 844, .4, 180);
+  camera.position.set(1, 23, 26);
+  camera.lookAt(0, .65, 0);
+  camera.updateMatrixWorld();
+  const hand = new Vector3();
+  holdAboveBook(hand, camera, -1, 390, 844);
+  const center = (1 - hand.project(camera).y) * 422;
+  expect(center).toBeGreaterThan(584);
+  expect(center).toBeLessThan(615);
+});
