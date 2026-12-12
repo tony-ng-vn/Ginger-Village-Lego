@@ -1,3 +1,4 @@
+import { useFirstFire } from '../lib/useFirstFire';
 import type { PostcardPrinter } from '../three/Postcard';
 import type { DecorationSpot } from '../three/decorationYard';
 import { useSceneFrame } from '../lib/useSceneFrame';
@@ -556,6 +557,7 @@ export function PlotWorkspace({
     ? other : null;
   const partnerHolding = Boolean(partnerPiece);
 
+  const firstFire = useFirstFire(displayedBricks, justPlacedMap, isReplaying);
   const heart = useHeartPage(step, displayedBricks, plot, Boolean(held),
     partnerHolding && partnerOnline, !isReplaying && toolMode === 'build', roomClock);
   const framing = welcoming || Boolean(heart.frame) || (customizing && !isReplaying);
@@ -608,6 +610,7 @@ export function PlotWorkspace({
               });
             }}
             onSeat={(brick, reducedMotion) => {
+              firstFire.seat(brick);
               if (!reducedMotion && brick.placedBy === plot.viewerSlot && !isMuted && !isReplaying) {
                 navigator.vibrate?.(9);
               }
@@ -870,6 +873,7 @@ export function PlotWorkspace({
         ) : step && toolMode === 'build' ? (
           <BuildingBook
             take={take}
+            firstFire={firstFire.announce && step.number === 18}
             heart={Boolean(heart.frame)}
             hand={hand}
             step={step}

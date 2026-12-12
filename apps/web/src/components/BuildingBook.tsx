@@ -14,6 +14,7 @@ interface BookProps {
   take?: React.Ref<TakeBrick>;
   hand: Hand;
   heart?: boolean;
+  firstFire?: boolean;
   step: NonNullable<ReturnType<typeof getBuildStep>>;
   slot: BuilderSlot;
   partner: string | undefined;
@@ -65,6 +66,7 @@ export function BuildingBook({
   take,
   hand,
   heart,
+  firstFire,
   step,
   slot,
   partner,
@@ -102,6 +104,7 @@ export function BuildingBook({
     if (partnerHolding) {
       return heart ? `${partner} is holding their half.` : `${partner} has a piece in hand.`;
     }
+    if (firstFire && !held) return 'The fire is lit.';
     return heart ? 'One half each.' : `Building with ${partner}.`;
   }
 
