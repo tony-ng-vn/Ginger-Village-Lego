@@ -24,9 +24,29 @@ export function browserSync(
   let due = Infinity;
   let paired = false;
   let lastPoll = 0;
-  let movingUntil = 0;
+  let fastChecksUntil = 0;
+  let peerSession: string | undefined;
+  let partnerHolding = false;
+  let inTransit = false;
+  let release: ReturnType<typeof setTimeout> | undefined;
+  let refreshPending = false;
+
+  function refresh() {
+    refreshPending = true;
+    if (!failures) schedule(Math.max(0, lastPoll + 65 - Date.now()));
+  }
 
   const other = slot === 'A' ? 'B' : 'A';
+  function cancelRelease() {
+    clearTimeout(release);
+    release = undefined;
+  }
+
+  function finishRelease() {
+    cancelRelease();
+    receive({ type: 'presence_update', onlineSlots: ['A', 'B'], cursors: {} });
+  }
+
   const link = handLink(pairKey, slot, () => {
     lastPresence = '';
     revision++;
@@ -34,9 +54,21 @@ export function browserSync(
   }, hand => {
     if (stopped) return;
     paired = true;
-    if (hand) movingUntil = Date.now() + 900;
+    // An empty hand can mean either a save or a cancellation. Check the room
+    // before changing the house, even if an older request is already on its way.
+    cancelRelease();
+    if (partnerHolding && !hand) refresh();
+    partnerHolding = Boolean(hand);
+    if (inTransit && !hand) {
+      // Hold the last pose across the read so the loose brick cannot flash back
+      // into the snow. A stalled request must not leave it there indefinitely.
+      inTransit = false;
+      release = setTimeout(finishRelease, 550);
+      return;
+    }
+    inTransit = Boolean(hand?.targetId && (hand.carry?.grip === 'aligned' || hand.carry?.grip === 'drag'));
     receive({ type: 'presence_update', onlineSlots: ['A', 'B'], cursors: hand ? { [other]: hand } : {} });
-  });
+  }, refresh);
 
   function schedule(delay: number) {
     // A stream of pointer moves can bring the next send forward, never postpone it.
@@ -50,10 +82,13 @@ export function browserSync(
   async function poll() {
     due = Infinity;
     lastPoll = Date.now();
+    refreshPending = false;
     const controller = new AbortController();
     active = controller;
     const timeout = setTimeout(() => controller.abort(), 12000);
     const sending = revision;
+    const sentGesture = gesture;
+    const releasing = release;
     const heartbeat = sending !== sent || Date.now() >= nextHeartbeat;
     reading = !heartbeat;
     try {
@@ -72,7 +107,13 @@ export function browserSync(
       if (heartbeat) {
         sent = sending;
         nextHeartbeat = Date.now() + 6000;
-        if (sent === revision) gesture = null;
+        if (sentGesture) link?.notify();
+        if (gesture === sentGesture) gesture = null;
+      }
+      if (link && data.signal && data.signal.id !== peerSession) {
+        // Keep the first few moves responsive while the phones exchange offers.
+        peerSession = data.signal.id;
+        fastChecksUntil = Date.now() + 2200;
       }
       link?.discover(data.signal);
       for (const message of data.messages) {
@@ -81,11 +122,13 @@ export function browserSync(
         } else if (message.type === 'presence_update') {
           // Room reads can arrive long after the direct channel has moved on.
           if (link?.connected) continue;
+          cancelRelease();
+          partnerHolding = inTransit = false;
           const key = JSON.stringify(message);
           if (key === lastPresence) continue;
           lastPresence = key;
           paired = message.onlineSlots.length > 1;
-          if (message.cursors[other]?.grid) movingUntil = Date.now() + 900;
+          if (message.cursors[other]?.grid) fastChecksUntil = Math.max(fastChecksUntil, Date.now() + 900);
         } else if (message.type === 'emote' || message.type === 'spot_ping') {
           const key = message.type === 'emote' ? message.emoteId : message.pingId;
           if (key === lastGesture) continue;
@@ -93,6 +136,7 @@ export function browserSync(
         }
         receive(message);
       }
+      if (releasing !== undefined && release === releasing) finishRelease();
       version = data.version;
       failures = 0;
     } catch {
@@ -105,7 +149,9 @@ export function browserSync(
       clearTimeout(timeout);
       active = null;
       reading = false;
-      const interval = sent !== revision || Date.now() < movingUntil ? 65 : paired ? 190 : 460;
+      const busy = sent !== revision || refreshPending;
+      const fallback = Date.now() < fastChecksUntil ? 65 : paired ? 190 : 460;
+      const interval = busy ? 65 : link?.connected ? 1100 : fallback;
       schedule(failures ? Math.min(8000, 500 * 2 ** failures)
         : Math.max(0, lastPoll + interval - Date.now()));
     }
@@ -122,6 +168,7 @@ export function browserSync(
   resume();
 
   return {
+    notify: () => link?.notify(),
     send(message: WsClientMessage) {
       if (message.type === 'cursor_move') {
         if (JSON.stringify(cursor) === JSON.stringify(message)) return;
@@ -142,7 +189,7 @@ export function browserSync(
         } else {
           cursor = message;
         }
-        if (message.grid) movingUntil = Date.now() + 900;
+        if (message.grid) fastChecksUntil = Math.max(fastChecksUntil, Date.now() + 900);
       } else {
         const common = { actorSlot: slot, createdAt: new Date().toISOString() };
         if (message.type === 'emote') {
@@ -158,6 +205,7 @@ export function browserSync(
     },
     close() {
       stopped = true;
+      cancelRelease();
       link?.close();
       clearTimeout(timer);
       active?.abort();
