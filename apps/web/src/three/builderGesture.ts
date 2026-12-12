@@ -4,6 +4,7 @@ import type { BuilderSlot } from '@gingerbread/domain';
 export interface LastPress {
   slot: BuilderSlot;
   time: number;
+  times?: Partial<Record<BuilderSlot, number>>;
 }
 
 const rest = { nod: 0, turn: 0, cheer: 0, blink: 0 };
@@ -22,6 +23,10 @@ export function builderGesture(seconds: number, mine: boolean, still: boolean) {
     cheer: mine ? beat(seconds, .32, .54, .89) * .5 : beat(seconds, .24, .46, .91),
     blink: beat(seconds, turnAt, turnAt + .065, turnAt + .144),
   };
+}
+
+export function builderSeatGesture(press: LastPress, slot: BuilderSlot, now: number, still: boolean) {
+  return builderGesture((now - press.time) / 1000, press.slot === slot, still);
 }
 
 const idleAttention = { turn: .07, glance: .016, dip: 0 };
