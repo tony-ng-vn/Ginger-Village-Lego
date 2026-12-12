@@ -8,6 +8,7 @@ import * as THREE from 'three';
 interface DioramaCameraProps {
   target: [number, number, number];
   villageFrame?: SceneFrame;
+  tall?: boolean;
   heart?: SceneFrame;
   joining?: boolean;
   welcome?: { distance: number; frame: SceneFrame };
@@ -19,6 +20,7 @@ interface DioramaCameraProps {
 export function DioramaCamera({
   target,
   villageFrame,
+  tall = false,
   heart,
   joining = false,
   welcome,
@@ -49,9 +51,9 @@ export function DioramaCamera({
     const controls = controlsRef.current;
     if (!villageFrame || !controls || !(camera instanceof THREE.PerspectiveCamera)) return;
     const { top, bottom } = villageFrame;
-    frameVillage(camera, controls.target, size.width, size.height, top, bottom);
+    frameVillage(camera, controls.target, size.width, size.height, top, bottom, tall);
     controls.update();
-  }, [camera, size.width, size.height, villageFrame]);
+  }, [camera, size.width, size.height, villageFrame, tall]);
 
   useFrame((_, rawDelta) => {
     const controls = controlsRef.current;
@@ -59,7 +61,7 @@ export function DioramaCamera({
     const delta = Math.min(rawDelta, 0.08);
     if (welcome && walk.current < 7 && camera instanceof THREE.PerspectiveCamera) {
       walk.current = reduced ? 7 : Math.min(7, walk.current + delta);
-      const pose = porchFrame(welcome.distance, size.width, size.height, welcome.frame, walk.current);
+      const pose = porchFrame(welcome.distance, size.width, size.height, welcome.frame, walk.current, tall);
       camera.position.setFromSphericalCoords(pose.distance, Math.PI / 2 - pose.pitch, pose.yaw)
         .add(controls.target);
       camera.setViewOffset(size.width, size.height, 0, pose.offset, size.width, size.height);
