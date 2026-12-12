@@ -519,3 +519,14 @@
 @media (max-height: 560px) {
   .heart-story { min-height: 72px; }
 }
+
+.home-note .next-house {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-inline-start: 12px;
+  min-height: 42px;
+  color: #78361d;
+  font-weight: 850;
+  text-underline-offset: 4px;
+}

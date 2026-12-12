@@ -265,6 +265,7 @@ export function VillagePage({
           </div>
 
           <div className="village-cta-group hud-interactive">
+            <a href="/village?plans" className="btn btn-cream">House plans</a>
             <button
               type="button"
               className="btn btn-primary"

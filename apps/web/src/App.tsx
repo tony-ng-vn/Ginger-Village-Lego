@@ -3,11 +3,14 @@ import { readPairKey, type BuilderPlotView } from '@gingerbread/domain';
 import { createPlot, saveBuilderSlot } from './lib/api';
 import { InvitationHelp } from './components/Arrival';
 import { cozyAudio } from './lib/audio';
+import { PlansPage } from './pages/PlansPage';
+import { cottage, type HousePlan } from './lib/housePlans';
 import { VillagePage } from './pages/VillagePage';
 import { PlotPage } from './pages/PlotPage';
 import { ClearingPage } from './pages/ClearingPage';
 
 type RouteState =
+  | { kind: 'plans' }
   | { kind: 'village' }
   | { kind: 'broken' }
   | { kind: 'clearing' }
@@ -16,7 +19,7 @@ type RouteState =
 function parsePathname(pathname: string): RouteState {
   const clean = pathname.replace(/\/+$/, '') || '/';
   if (clean === '/village') {
-    return { kind: 'village' };
+    return new URLSearchParams(window.location.search).has('plans') ? { kind: 'plans' } : { kind: 'village' };
   }
   if (clean === '/plot' || clean.startsWith('/plot/')) {
     const pairKey = readPairKey(clean.slice(6));
@@ -39,7 +42,7 @@ export function App() {
   }, []);
 
   const navigate = useCallback((path: string, nextRoute: RouteState, state: { fromBook?: true } = {}) => {
-    if (window.location.pathname !== path) {
+    if (window.location.pathname + window.location.search !== path) {
       window.history.pushState(state, '', path);
     }
     setRoute(nextRoute);
@@ -57,12 +60,17 @@ export function App() {
     navigate('/', { kind: 'clearing' });
   }, [navigate]);
 
-  const createHouse = useCallback(async (nickname: string, title?: string) => {
+  const createHouse = useCallback(async (nickname: string, title?: string, plan: HousePlan = cottage) => {
     const { plot, pairKey, slot } = await createPlot(nickname, title);
     saveBuilderSlot(plot.plotId, slot);
     // Only the creator has this first view. The invitation URL carries no seat.
-    navigate(`/plot/${encodeURIComponent(pairKey)}`, { kind: 'plot', pairKey, initialPlot: plot });
+    const query = plan === cottage ? '' : '?plan=' + plan.id;
+    navigate('/plot/' + encodeURIComponent(pairKey) + query, { kind: 'plot', pairKey, initialPlot: plot });
   }, [navigate]);
+
+  if (route.kind === 'plans') {
+    return <PlansPage onCreate={createHouse} />;
+  }
 
   if (route.kind === 'broken') {
     return <InvitationHelp onBack={handleNavigateVillage} />;
@@ -78,6 +86,7 @@ export function App() {
     return (
       <PlotPage
         key={route.pairKey}
+        onOpenPlans={path => navigate(path, { kind: 'plans' })}
         pairKey={route.pairKey}
         initialPlot={route.initialPlot}
         isMuted={isMuted}

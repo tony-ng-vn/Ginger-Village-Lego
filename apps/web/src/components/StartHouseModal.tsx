@@ -3,11 +3,12 @@ import { BuilderPortrait } from './BuilderPortrait';
 import { MAX_NICKNAME_LENGTH } from '@gingerbread/domain';
 
 interface StartHouseModalProps {
+  planName?: string;
   onClose: () => void;
   onCreate: (nickname: string, title?: string) => Promise<void>;
 }
 
-export function StartHouseModal({ onClose, onCreate }: StartHouseModalProps) {
+export function StartHouseModal({ onClose, onCreate, planName }: StartHouseModalProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   useLayoutEffect(() => {
     const node = dialog.current!;
@@ -45,7 +46,7 @@ export function StartHouseModal({ onClose, onCreate }: StartHouseModalProps) {
       }}>
       <form className="invitation-note" onSubmit={handleSubmit}>
         <BuilderPortrait slot="A" />
-        <h2>Start a house</h2>
+        <h2>{planName ?? 'Start a house'}</h2>
         <div className="field-group">
           <label className="field-label" htmlFor="creator-nickname">
             <span>Your name</span>
@@ -78,7 +79,7 @@ export function StartHouseModal({ onClose, onCreate }: StartHouseModalProps) {
             className="cozy-input"
             type="text"
             maxLength={60}
-            placeholder="e.g. Peppermint Cottage"
+            placeholder={planName ?? 'e.g. Peppermint Cottage'}
             value={title}
             onChange={(e) => setTitle(e.target.value)}
           />

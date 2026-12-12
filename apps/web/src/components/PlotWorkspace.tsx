@@ -4,6 +4,8 @@ import type { DecorationSpot } from '../three/decorationYard';
 import { useSceneFrame } from '../lib/useSceneFrame';
 import type { MovingBricks } from '../lib/brickFeedback';
 import type { PartnerHand } from '../lib/usePartnerHand';
+import { cottage, displayBricks, planStep, roomPlacement, roomColor, type HousePlan } from '../lib/housePlans';
+import { nextPlan } from '../lib/album';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { DecorationBook, type DecorationDrag } from './DecorationBook';
 import { BuildingBook, fittingClue, type FitAt, type TakeBrick } from './BuildingBook';
@@ -15,7 +17,6 @@ import {
   SURPRISE_ANCHORS_BY_ID,
   cellKey,
   getAvailableSurpriseAnchors,
-  getBuildStep,
   normalizeRotation,
   type BlueprintTarget,
   type BrickCarry,
@@ -63,6 +64,8 @@ function makeId(prefix: string): string {
 }
 
 export interface PlotWorkspaceProps {
+  plan?: HousePlan;
+  onOpenPlans?: (path: string) => void;
   plot: BuilderPlotView;
   roomClock: RoomClock;
   displayedBricks: readonly PlacedBrick[];
@@ -96,7 +99,9 @@ export interface PlotWorkspaceProps {
 export function PlotWorkspace({
   plot,
   roomClock,
-  displayedBricks,
+  displayedBricks: savedBricks,
+  plan = cottage,
+  onOpenPlans,
   isMuted,
   onToggleMute,
   partnerOnline = false,
@@ -123,6 +128,9 @@ export function PlotWorkspace({
   bursts,
   onTriggerBurst,
 }: PlotWorkspaceProps) {
+  const displayedBricks = useMemo(() => displayBricks(plan, savedBricks), [plan, savedBricks]);
+  const next = nextPlan(plan);
+  const plansUrl = '/village?plans=' + (next?.id ?? plan.id);
   const [toolMode, setToolMode] = useState<WorkspaceToolMode>('build');
   const [roofLifted, setRoofLifted] = useState(false);
   const [selectedBrickKind, setSelectedBrickKind] = useState<BrickKind | null>(null);
@@ -188,7 +196,7 @@ export function PlotWorkspace({
     prevStageRef.current = plot.stage;
   }, [lastDelivery, homecoming, plot.stage, onTriggerBurst]);
 
-  const step = plot.mode === 'guided' ? getBuildStep(plot.placedBricks, plot.stage) : null;
+  const step = plot.mode === 'guided' ? planStep(plan, plot.placedBricks, plot.stage) : null;
   const partnerSlot: BuilderSlot = plot.viewerSlot === 'A' ? 'B' : 'A';
   const partner = plot.builders[partnerSlot]?.nickname;
   const partnerName = partner ?? 'Your partner';
@@ -307,14 +315,8 @@ export function PlotWorkspace({
     try {
       const res = await onExecuteCommand({
         type: 'place_brick',
-        brickId: makeId('brk'),
         actorSlot: plot.viewerSlot,
-        brickKind: target.brickKind,
-        targetId: target.targetId,
-        grid: target.grid,
-        rotation: target.requiredRotation,
-        colorVariant: target.defaultColorVariant,
-        layer: target.layer,
+        ...roomPlacement(plan, target, makeId('brk')),
       });
       if (pending.current !== target.targetId) return;
       saved = res.ok;
@@ -399,7 +401,7 @@ export function PlotWorkspace({
         type: 'recolor_brick',
         brickId: brick.brickId,
         actorSlot: plot.viewerSlot,
-        colorVariant: nextColor,
+        colorVariant: roomColor(plan, brick.targetId, nextColor),
         now: new Date().toISOString(),
       });
       if (res.ok) {
@@ -412,7 +414,7 @@ export function PlotWorkspace({
         showToast(res.errorMessage);
       }
     },
-    [selectedColorVariant, onExecuteCommand, plot.viewerSlot, onTriggerBurst, showToast],
+    [plan, selectedColorVariant, onExecuteCommand, plot.viewerSlot, onTriggerBurst, showToast],
   );
 
   // Select / Unwrap / Edit Surprise
@@ -565,7 +567,7 @@ export function PlotWorkspace({
   const { view, frame } = useSceneFrame(framing);
 
   return (
-    <div className="app-shell" data-testid="plot-workspace">
+    <div className="app-shell" data-testid="plot-workspace" data-plan={plan.id}>
       {/* 3D Plot Canvas */}
       <div className="canvas-layer">
         <CanvasErrorBoundary fallbackTitle="Plot 3D Diorama Unavailable">
@@ -914,6 +916,13 @@ export function PlotWorkspace({
             >
               Decorate together
             </button>
+            {!plot.isSoloDemo && plot.builders.B && (
+              <a className="next-house" href={plansUrl} onClick={event => {
+                if (!onOpenPlans || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+                event.preventDefault();
+                onOpenPlans(plansUrl);
+              }}>{next ? 'Next house' : 'House plans'}</a>
+            )}
           </section>
         ) : toolMode === 'surprise' ? (
           <div className={`cozy-panel kit-tray hud-interactive ${nightClass}`}>
