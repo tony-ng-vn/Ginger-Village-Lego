@@ -128,7 +128,7 @@ test('the pair can save a picture of their finished house without publishing it'
     expect(file.suggestedFilename()).toBe('gingerbread-village.jpg');
     const data = await readFile(await file.path());
     // The photo area should contain the warm window light as well as the blue valley.
-    const picture = await phone.evaluate(async bytes => {
+    const readPicture = (data: Buffer) => phone.evaluate(async bytes => {
       const image = new Image();
       image.src = 'data:image/jpeg;base64,' + bytes;
       await image.decode();
@@ -145,11 +145,22 @@ test('the pair can save a picture of their finished house without publishing it'
         if (r > b + 45) warm++;
         if (b > r + 25) cold++;
       }
-      return { width: image.width, warm, cold };
+      // Sample across the ridge above the chimney. A few snowflakes can pass through.
+      let skyRed = 0;
+      const sky = ctx.getImageData(10, 5, 108, 3).data;
+      for (let i = 0; i < sky.length; i += 4) skyRed += sky[i];
+      return { width: image.width, warm, cold, skyRed: skyRed / (sky.length / 4) };
     }, data.toString('base64'));
+    const picture = await readPicture(data);
     expect(picture.width).toBeGreaterThanOrEqual(1200);
     expect(picture.warm).toBeGreaterThan(90);
     expect(picture.cold).toBeGreaterThan(90);
+    await phone.getByTestId('build-menu').tap();
+    await phone.getByTestId('day-night-toggle').tap();
+    const atDusk = phone.waitForEvent('download', { timeout: 5000 });
+    await save.tap();
+    const dusk = await readPicture(await readFile(await (await atDusk).path()));
+    expect(dusk.skyRed).toBeGreaterThan(picture.skyRed + 25);
     const snapshot = await request.get('/api/plots/' + house.split('/').pop() + '?slot=B');
     expect((await snapshot.json()).plot.isPublished).toBe(false);
     await phone.getByRole('button', { name: 'Decorate together' }).tap();
