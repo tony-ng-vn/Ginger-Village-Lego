@@ -327,7 +327,7 @@
   box-shadow: inset 0 2px #3fa594, 0 3px #154137;
 }
 
-.action img {
+.action :is(img, canvas) {
   object-fit: contain;
   height: clamp(68px, 10vh, 98px);
   width: 100%;
@@ -336,15 +336,15 @@
   transition: transform 180ms ease;
 }
 
-.pickup:hover img {
+.pickup:hover :is(img, canvas) {
   transform: translateY(-5px) rotate(-4deg);
 }
 
-.pickup:active img {
+.pickup:active :is(img, canvas) {
   transform: translateY(-8px) rotate(-5deg);
 }
 
-.holding img {
+.holding :is(img, canvas) {
   opacity: 0.55;
 }
 
@@ -429,7 +429,7 @@
   .book h2, .home-note h2 { font-size: 1.06rem; }
   .home-note p { display: none; }
   .pickup, .waiting, .holding { display: flex; align-items: center; gap: 5px; font-size: 0.84rem; }
-  .action img { width: 45%; height: 48px; }
+  .action :is(img, canvas) { width: 45%; height: 48px; }
   .action strong { padding-inline: 6px; }
   .home-note { padding: 10px 12px; }
   .home-note h2 { margin-bottom: 6px; }
@@ -475,8 +475,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   .place-spot::after { animation: none; }
-  .action img { transition: none; }
-  .pickup:active img, .pickup:hover img { transform: none; }
+  .action :is(img, canvas) { transition: none; }
+  .pickup:active :is(img, canvas), .pickup:hover :is(img, canvas) { transform: none; }
 }
 
 .heart-name {
@@ -564,7 +564,7 @@
 .piece-choice:disabled { opacity: .35; }
 .piece-choice[data-hint="true"] { box-shadow: inset 0 0 0 3px #147450; background: #d5f8d4; }
 .piece-puzzle strong { grid-column: 1 / -1; font-size: .86rem; }
-.piece-choice img, .sample img {
+.piece-choice :is(img, canvas), .sample :is(img, canvas) {
   display: block;
   width: 100%;
   height: clamp(42px, 6svh, 62px);
