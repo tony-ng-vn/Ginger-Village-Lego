@@ -1,7 +1,9 @@
-import { useRef } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { Group, MathUtils, Mesh, MeshStandardMaterial } from 'three';
 import { useReducedMotion } from '../lib/useReducedMotion';
+import { station } from './builderWalk';
+import type { BuilderTrack } from './builderTrack';
 import { homecomingPose } from './coords';
 import { builderGesture, type LastPress } from './builderGesture';
 import { Expression, type FacePose } from './Expressions';
@@ -61,88 +63,147 @@ const boot = clay([
   ['#914326', 0, -.287, .032, .163, .12, .197], [cream, 0, -.36, .032, .16, .049, .19],
 ]);
 
+// The little sandwich cookies carry the builders up to the gables.
+function stepCookie(yarn: string) {
+  const crumbs: Bead[] = [
+    ['#8b4326', 0, -.136, 0, .599, .101],
+    [cream, 0, -.088, 0, .592, .073],
+    ['#ca7132', 0, -.043, 0, .595, .069],
+  ];
+  for (let i = 0; i < 24; i++) {
+    const a = i * Math.PI / 12;
+    crumbs.push([i % 2 ? cream : yarn, .556 * Math.sin(a), -.086, .556 * Math.cos(a), .086, .063]);
+  }
+  return clay(crumbs);
+}
+const steps = [stepCookie(wool.A), stepCookie(wool.B)];
+
 interface BuilderProps {
-  side: number;
-  finished: boolean;
-  beforeGarden: boolean;
-  holding: boolean;
-  partnerHolding: boolean;
+  track: BuilderTrack;
+  finished?: boolean;
+  beforeGarden?: boolean;
+  partnerHolding?: boolean;
   press: LastPress;
-  rear: boolean;
+  rear?: boolean;
 }
 
-export function CookieBuilder({ side, finished, beforeGarden, holding, partnerHolding, press, rear }: BuilderProps) {
+export function CookieBuilder({
+  track, finished = false, beforeGarden = true, partnerHolding = false, press, rear = false,
+}: BuilderProps) {
   const body = useRef<Group>(null!);
+  const coat = useRef<Group>(null!);
   const head = useRef<Group>(null!);
   const pose = useRef<FacePose>({ gesture: builderGesture(0, false, true), lean: 0 });
-  const hand = useRef<Mesh>(null!);
-  const other = useRef<Mesh>(null!);
+  const leftArm = useRef<Mesh>(null!);
+  const rightArm = useRef<Mesh>(null!);
   const left = useRef<Mesh>(null!);
   const right = useRef<Mesh>(null!);
+  const platform = useRef<Mesh>(null!);
   const elapsed = useRef(0);
+  const gait = useRef({ phase: 0, speed: 0, forward: 0, across: 0, grip: 0 });
   const reduced = useReducedMotion();
-  const beside = useThree(state => state.size.width >= state.size.height * 1.14) && beforeGarden;
-  const x = beside ? 5.68 : beforeGarden ? 3.25 : 4.7;
-  const z = beside ? -side * 1.68 + 1.24 : beforeGarden ? 6.41 : 6.95;
+  const wide = useThree(state => state.size.width >= state.size.height * 1.14);
+  const side = track.base.side;
   const suit = clothes[side < 0 ? 0 : 1];
   const tilt = beforeGarden ? -.55 : -.24;
-  const scale = beforeGarden ? 1.43 : finished ? .88 : 1.12;
-  const face = rear ? Math.PI : 0;
 
-  useFrame(({ gl, clock }, dt) => {
+  useLayoutEffect(() => {
+    track.moveTo(station(side, wide, !beforeGarden, rear));
+    body.current.position.set(track.base.x, .02, track.base.z);
+    body.current.rotation.y = track.base.yaw;
+  }, [track, side, wide, beforeGarden, rear]);
+
+  useFrame(({ gl, clock }, delta) => {
+    const dt = Math.min(.08, delta);
+    const now = performance.now();
     const t = reduced ? 0 : clock.elapsedTime;
     const mine = press.slot === (side < 0 ? 'A' : 'B');
-    const age = (performance.now() - press.time) / 1000;
+    const age = (now - press.time) / 1000;
     pose.current.gesture = builderGesture(age, mine, reduced);
     const { turn, cheer, nod } = pose.current.gesture;
-    const look = holding ? .25 : partnerHolding ? .51 : .07;
-    const toward = -side * (look + turn * .72);
-    const damp = (a: number, b: number, rate = 13) =>
-      reduced ? b : MathUtils.damp(a, b, rate, Math.min(.08, dt));
+    const damp = (a: number, b: number, rate = 13) => reduced ? b : MathUtils.damp(a, b, rate, dt);
     const breath = reduced ? 0 : Math.sin(t * 2.68 + side) * .021;
-    const lean = finished ? MathUtils.smoothstep(elapsed.current, 5.4, 6.6) : 0;
+    const { feet, holding } = track.sample(now, reduced);
+    const walk = gait.current;
+    const root = body.current;
+    const { bend, yaw } = feet;
+    const dx = feet.x - root.position.x;
+    const dz = feet.z - root.position.z;
+    const distance = Math.hypot(dx, dz);
+    const moved = distance > .0001 || Math.abs(root.position.y - feet.y - .02) > .002;
+    const riding = MathUtils.smoothstep(feet.y, .22, .87);
+    const active = holding && !finished;
+    walk.grip = damp(walk.grip, active ? 1 : 0, 31);
+    // Accumulate stride by distance travelled, so still hands never make boots march.
+    if (distance > .0001 && !reduced) {
+      walk.forward = damp(walk.forward, (dz * Math.cos(yaw) + dx * Math.sin(yaw)) / distance);
+      walk.across = damp(walk.across, (dx * Math.cos(yaw) - dz * Math.sin(yaw)) / distance);
+      walk.phase += Math.min(distance * 3.48, dt * 18);
+    }
+    const speed = Math.min(1, distance / Math.max(.001, dt * 1.4));
+    walk.speed = reduced ? 0 : damp(walk.speed, speed * (1 - riding), 21);
+    let stride = Math.sin(walk.phase) * walk.speed;
+    let lean = 0;
+    if (finished) {
+      elapsed.current = reduced ? 6.65 : Math.min(6.65, elapsed.current + dt);
+      const path = homecomingPose(elapsed.current, side);
+      root.position.set(path.x, .02, path.z);
+      root.rotation.y = path.yaw;
+      stride = path.stride;
+      lean = MathUtils.smoothstep(elapsed.current, 5.4, 6.6);
+    } else {
+      elapsed.current = 0;
+      root.position.set(feet.x, feet.y + .02, feet.z);
+      root.rotation.y = yaw;
+    }
+    platform.current.visible = !finished && riding > .01;
+    platform.current.scale.setScalar(riding);
+    const step = stride * (finished ? 1 : walk.forward);
+    const shuffle = finished ? 0 : stride * walk.across;
+    const bendDown = finished ? 0 : bend;
+    const hop = .084 * Math.abs(stride) + .115 * cheer * (1 - walk.grip);
+    coat.current.position.set(.042 * stride, hop - .17 * bendDown, .11 * bendDown);
+    coat.current.rotation.set(.18 * bendDown + Math.abs(step) * .064, 0, -.046 * stride);
     pose.current.lean = lean;
-    head.current.rotation.y = damp(head.current.rotation.y, toward - side * lean * .12, 9);
-    head.current.rotation.x = tilt + nod * .34 - cheer * .11 + breath + .13 * lean;
-    head.current.rotation.z = -side * (.09 + cheer * .17 - lean * .33) + breath;
+    const look = active ? .03 : partnerHolding ? .52 : .07;
+    head.current.rotation.y = damp(head.current.rotation.y, -side * (look + turn * .72 + lean * .12), 9);
+    head.current.rotation.x = tilt + nod * .34 - cheer * .11 + breath + .13 * lean + .38 * bendDown;
+    head.current.rotation.z = -side * (.09 + cheer * .17 - lean * .33) + breath + stride * .079;
     head.current.position.x = -side * .035 * lean;
     head.current.position.y = 1.235 + breath + cheer * .063 - nod * .081;
-    const angle = -side * (holding ? 2.19 : .43 + cheer * 1.57 + lean * .24);
-    const arm = hand.current.rotation;
-    if (!reduced && (Math.abs(arm.z - angle) > .008 || age < 1.28)) gl.shadowMap.needsUpdate = true;
-    arm.z = damp(arm.z, angle, 21);
-    other.current.rotation.z = side * (.51 + cheer * .56 + breath * 2);
-    if (!finished) {
-      body.current.rotation.y = face - side * .32;
-      body.current.position.y = .02 + .115 * cheer;
-      elapsed.current = 0;
-      return;
+    for (const sign of [-1, 1]) {
+      const boot = sign < 0 ? left.current : right.current;
+      const arm = sign < 0 ? leftArm.current : rightArm.current;
+      boot.rotation.x = step * sign * .75;
+      boot.rotation.z = -sign * shuffle * .42;
+      boot.position.y = .4 + Math.max(0, sign * Math.cos(walk.phase)) * walk.speed * .116;
+      const wave = sign === side ? .51 + cheer * .56 + breath * 2 : .43 + cheer * 1.57 + lean * .24;
+      arm.rotation.x = MathUtils.lerp(-.64 - sign * step * .79, -1.63 + bendDown * .56, walk.grip);
+      arm.rotation.z = sign * MathUtils.lerp(wave, .37, walk.grip);
+      arm.scale.y = 1 + .53 * walk.grip;
     }
-    if (elapsed.current >= 6.65) return;
-    elapsed.current = reduced ? 6.65 : Math.min(6.65, elapsed.current + Math.min(dt, .1));
-    const walk = homecomingPose(elapsed.current, side);
-    left.current.rotation.x = walk.stride * .72;
-    right.current.rotation.x = -walk.stride * .72;
-    body.current.position.set(walk.x, .02 + Math.abs(walk.stride) * .08, walk.z);
-    body.current.rotation.y = walk.yaw;
-    gl.shadowMap.needsUpdate = true;
+    if (!reduced && ((finished ? elapsed.current < 6.65 : moved) || age < 1.28 || walk.grip > .02)) {
+      gl.shadowMap.needsUpdate = true;
+    }
   }, -1);
 
   return (
-    <group ref={body} position={[side * x * (rear ? -1 : 1), .02, rear ? -z : z]}
-      rotation={[0, face - side * .32, 0]} scale={scale}>
-      <mesh geometry={suit.coat} material={material} castShadow />
-      <group ref={head} position={[0, 1.235, .03]} rotation={[tilt, 0, -side * .09]}>
-        <mesh geometry={suit.head} material={material} castShadow />
-        <Expression side={side} still={reduced} pose={pose} looking={holding || partnerHolding} />
+    <group ref={body} scale={beforeGarden ? 1.38 : finished ? .88 : 1.12}>
+      <mesh ref={platform} geometry={steps[side < 0 ? 0 : 1]} material={material} castShadow visible={false} />
+      <group ref={coat}>
+        <mesh geometry={suit.coat} material={material} castShadow />
+        <group ref={head} position={[0, 1.235, .03]} rotation={[tilt, 0, -side * .09]}>
+          <mesh geometry={suit.head} material={material} castShadow />
+          <Expression side={side} still={reduced} pose={pose} looking={partnerHolding} />
+        </group>
+        {[-1, 1].map(sign => (
+          <mesh key={sign} ref={sign < 0 ? leftArm : rightArm} geometry={suit.arm} material={material}
+            position={[sign * .252, .742, .02]} rotation={[-.64, 0, sign * .41]} castShadow />
+        ))}
       </group>
       {[-1, 1].map(sign => (
-        <group key={sign}>
-          <mesh ref={sign < 0 ? left : right} geometry={boot} material={material}
-            position={[sign * .17, .4, 0]} castShadow />
-          <mesh ref={sign === side ? other : hand} geometry={suit.arm} material={material}
-            position={[sign * .252, .742, .02]} rotation={[-.64, 0, sign * .41]} castShadow />
-        </group>
+        <mesh key={sign} ref={sign < 0 ? left : right} geometry={boot} material={material}
+          position={[sign * .17, .4, 0]} castShadow />
       ))}
     </group>
   );

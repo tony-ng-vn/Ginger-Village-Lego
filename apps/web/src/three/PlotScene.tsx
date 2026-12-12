@@ -1,6 +1,6 @@
 import type { PartnerHand } from '../lib/usePartnerHand';
 import { useEffect, useMemo, useState } from 'react';
-import { Vector3 } from 'three';
+import { BuilderTrack } from './builderTrack';
 import type { GripPose } from './handMotion';
 import type { ShareCarry } from './useHandMotion';
 import { Canvas, type ThreeEvent } from '@react-three/fiber';
@@ -229,10 +229,7 @@ export function PlotScene({
   paired,
 }: PlotSceneProps) {
   const press = useMemo(() => ({ slot: viewerSlot, time: -Infinity }), [viewerSlot]);
-  const grips = useMemo(() => ({
-    A: { targetId: '', position: new Vector3(), time: 0 },
-    B: { targetId: '', position: new Vector3(), time: 0 },
-  }), []);
+  const grips = useMemo(() => ({ A: new BuilderTrack(-1), B: new BuilderTrack(1) }), []);
   const [hoveredBrickId, setHoveredBrickId] = useState<string | null>(null);
 
   // Leave picking to the individual meshes when the tool needs a brick identity.
@@ -293,6 +290,7 @@ export function PlotScene({
       <Snowfall count={355} spreadX={33} spreadZ={30} height={22} isNight={isNight} />
       <BookCamera heart={Boolean(heart.frame)} section={mode === 'free_remix' ? 5 : stage} rear={rear} />
       <WinterClearing
+        tracks={grips}
         press={press}
         rear={rear && mode === 'guided'}
         redHolding={Boolean(viewerSlot === 'A' ? guidedTarget : partnerPiece)}

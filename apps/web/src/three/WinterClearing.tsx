@@ -1,3 +1,4 @@
+import type { BuilderTrack } from './builderTrack';
 import type { LastPress } from './builderGesture';
 import { useLayoutEffect, useMemo } from 'react';
 import { useThree } from '@react-three/fiber';
@@ -60,6 +61,7 @@ export function Pines({ lane = false }: { lane?: boolean }) {
 export function WinterClearing({
   press,
   rear,
+  tracks,
   redHolding,
   tealHolding,
   finished = false,
@@ -69,6 +71,7 @@ export function WinterClearing({
 }: {
   press: LastPress;
   rear: boolean;
+  tracks: { A: BuilderTrack; B: BuilderTrack };
   redHolding: boolean;
   tealHolding: boolean;
   finished?: boolean;
@@ -106,7 +109,7 @@ export function WinterClearing({
       {[-1, 1].map((side) => (
         <group key={side}>
           {(side < 0 || paired) && (
-            <CookieBuilder side={side} holding={side < 0 ? redHolding : tealHolding}
+            <CookieBuilder track={side < 0 ? tracks.A : tracks.B}
               press={press} rear={rear} partnerHolding={side < 0 ? tealHolding : redHolding}
               finished={finished} beforeGarden={beforeGarden} />
           )}

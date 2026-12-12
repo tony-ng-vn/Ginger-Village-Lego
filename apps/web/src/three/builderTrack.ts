@@ -40,7 +40,7 @@ export class BuilderTrack {
     this.base = base;
     this.feet = rest(base);
     this.home = undefined;
-    this.idleAt = undefined;
+    this.idleAt = performance.now() + (base.side < 0 ? 3100 : 5450);
     this.carrying = false;
   }
 
