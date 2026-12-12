@@ -47,7 +47,7 @@ function Lamp({ x, z }: { x: number; z: number }) {
 }
 
 // Bake the evergreen rings into one static mesh to keep the clearing cheap on phones.
-function Pines() {
+export function Pines({ lane = false }: { lane?: boolean }) {
   const geometry = useMemo(() => {
     const parts: THREE.BufferGeometry[] = [];
     function cone(x: number, y: number, z: number, radius: number, height: number, color: string) {
@@ -64,6 +64,7 @@ function Pines() {
       const radius = 14 + (i % 4) * 4.2;
       const x = Math.sin(angle) * radius;
       const z = Math.cos(angle) * radius;
+      if (lane && z > -12) continue;
       if (z > 0 && (Math.abs(x) < 13 || radius < 18)) continue;
       if (z < 0 && Math.abs(x) < 8 && radius > 17) continue;
       const scale = 0.78 + ((i * 31) % 13) / 14;
@@ -73,10 +74,16 @@ function Pines() {
         cone(x, y + 0.44 * scale, z, (1.29 - j * 0.21) * scale, 1.44 * scale, '#ecf6ff');
       }
     }
+    for (let i = 0; i < 16; i++) {
+      const x = (i - 7.5) * 6;
+      const height = 6 + 3 * Math.sin(i * 2.6) + 3 * Math.cos(i * 0.72);
+      cone(x, height * 0.5 - 1.4, -26 - i % 3, 10, height + 1, '#b4cfeb');
+      cone(x, height * 0.84 - 0.68, -26 - i % 3, 4.5, height * 0.41, '#fff9f1');
+    }
     const merged = mergeGeometries(parts);
     parts.forEach((part) => part.dispose());
     return merged;
-  }, []);
+  }, [lane]);
   return (
     <mesh geometry={geometry} castShadow receiveShadow>
       <meshStandardMaterial vertexColors />
@@ -243,7 +250,7 @@ export function BookCamera({ section, rear = false }: { section: number; rear?: 
 export function ClearingScene() {
   return (
     <Canvas shadows dpr={[1, 1.6]} camera={{ fov: 40, near: 0.4, far: 180 }}>
-      <LightingRig isNight={false} />
+      <LightingRig isNight={false} staticScene="cover" />
       <BookCamera section={0} />
       <WinterClearing cover paired isNight={false} />
       <Snowfall count={220} spreadX={34} spreadZ={32} height={18} />
