@@ -35,6 +35,21 @@ it('continues to the original studs when a save lands between the first two fram
   expect(saved.at(saved.duration).position.distanceTo(hover)).toBeLessThan(.001);
 });
 
+it('uses the same travel time when the room saves before the other screen sees a step', () => {
+  const id = 'piece_10_0_4';
+  const hover = new Vector3(3, 1.22, -3.5);
+  const phone = new BuilderTrack(1);
+  const laptop = new BuilderTrack(1);
+  laptop.moveTo(station(1, true, false, false));
+  for (const track of [phone, laptop]) track.carry(id, liftPiece(track.base, 1100), 900);
+  phone.approach(id, hover, 1000);
+  const local = phone.send(id, hover, 1080);
+  const remote = laptop.send(id, hover, 1080);
+  expect(local.duration + 80).toBeCloseTo(remote.duration);
+  expect(remote.at(0).position).toEqual(laptop.position);
+  expect(remote.at(remote.duration).position.distanceTo(hover)).toBeLessThan(.001);
+});
+
 it('bends over the roof instead of sinking into the last row while pressing', () => {
   const track = new BuilderTrack(-1);
   const target = 'piece_6_6_10';
