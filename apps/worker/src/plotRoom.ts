@@ -651,9 +651,9 @@ export class PlotRoom implements DurableObject {
           return internalError(result.status, result.code, result.message);
         }
 
-        const changes = roomChanges(result.state, slot, body.after);
+        const changes = roomChanges(result.state, slot, body.after, body.revision);
         const emitted = result.emittedEvents.length;
-        if (changes && changes.events.length >= emitted) return internalJson({ changes, emitted });
+        if (changes && result.state.latestSeq - changes.after >= emitted) return internalJson({ changes, emitted });
         return internalJson({
           plot: projectPlotForBuilder(result.state, slot),
           emittedEvents: result.emittedEvents,

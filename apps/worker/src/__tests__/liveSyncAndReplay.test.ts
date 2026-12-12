@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
-  applyRoomChanges, getStageTargets,
+  readRoomUpdate, getStageTargets,
   type AckReplayResponse,
   type ClaimPlotSlotResponse,
   type CreatePlotResponse,
@@ -221,7 +221,7 @@ describe('Dual-Client Live WebSocket Co-Play & Async Replay Convergence', () => 
     const update = await wsA.waitForMessage(m => 'requestId' in m && m.requestId === 'req-live-surp');
     expect(update.type).toBe('changes');
     if (update.type !== 'changes') throw new Error('Missing changes');
-    const sender = applyRoomChanges(base.plot, update.changes);
+    const sender = readRoomUpdate(base.plot, update.changes)?.plot;
     expect(sender?.surprises.at(-1)?.note).toBe('Top secret live WebSocket note!');
     const bLiveSurpEvent = await wsB.waitForMessage<
       Extract<WsServerMessage, { type: 'event_applied' }>

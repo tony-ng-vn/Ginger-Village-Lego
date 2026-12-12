@@ -503,7 +503,7 @@ export default {
           const doRes = await stub.fetch('https://plot-room.internal/internal/commands', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ slot, command: body.command, after: body.after, seenSeq: body.seenSeq }),
+            body: JSON.stringify({ slot, command: body.command, after: body.after, revision: body.revision, seenSeq: body.seenSeq }),
           });
           return privateRoomResponse(request, env, doRes);
         }
