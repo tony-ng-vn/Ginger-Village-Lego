@@ -27,8 +27,9 @@ it('shares a continuous drag before it ends and flushes the release even if a po
     expect(paths.every(p => p.length <= 8)).toBe(true);
     sync.send({ type: 'cursor_move', slot: 'A', brickKind: null, grid: null, rotation: 0, targetId: null });
     await vi.advanceTimersByTimeAsync(140);
-    expect(calls.at(-1)?.hand?.cursor).toMatchObject({ grid: null, targetId: null });
-    expect(calls.at(-1)?.hand?.cursor.carry).toBeUndefined();
+    const lastUpdate = calls.filter(call => call.hand).at(-1)?.hand;
+    expect(lastUpdate?.cursor).toMatchObject({ grid: null, targetId: null });
+    expect(lastUpdate?.cursor.carry).toBeUndefined();
     sync.close();
     const total = calls.length;
     await vi.advanceTimersByTimeAsync(10000);
