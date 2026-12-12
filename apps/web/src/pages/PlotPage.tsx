@@ -29,6 +29,7 @@ import {
   uploadSurprisePhoto,
 } from '../lib/api';
 import { clueSignal } from '../lib/puzzles';
+import { rememberBook, forgetBook } from '../lib/recentHouse';
 import { recordFinish } from '../lib/album';
 import { cottage, planForRoom } from '../lib/housePlans';
 import type { MovingBricks } from '../lib/brickFeedback';
@@ -229,6 +230,7 @@ export function PlotPage({
       try {
         const meta = await getPlot(pairKey);
         if (!active) return;
+        if (meta.personal && !meta.plot) forgetBook(pairKey);
         const saved = !meta.personal && loadBuilderSlot(meta.plotId);
         // Wait for the remembered seat before offering the other builder's place.
         const room = saved && meta.builders[saved] ? await getPlot(pairKey, saved) : meta;
@@ -609,6 +611,11 @@ export function PlotPage({
     [pairKey, plan],
   );
 
+  const paired = personal && !!plot?.builders.B;
+  useEffect(() => {
+    if (paired) rememberBook(pairUrl);
+  }, [paired, pairUrl]);
+
   if (loadError) {
     return <InvitationHelp onBack={onNavigateVillage} onRetry={loadError === 'connection' ? retry : undefined} />;
   }
@@ -719,7 +726,10 @@ export function PlotPage({
 
       {showKey && (
         <BuilderKeyModal pairKey={pairKey} pairUrl={pairUrl} slot={viewerSlot}
-          name={plot.builders[viewerSlot]!.nickname} onClose={() => setShowKey(false)} onLeave={onReopen} />
+          name={plot.builders[viewerSlot]!.nickname} onClose={() => setShowKey(false)} onLeave={() => {
+            forgetBook(pairKey);
+            onReopen();
+          }} />
       )}
 
       {showShareModal && (

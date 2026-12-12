@@ -3,6 +3,7 @@ import { readPairKey, type BuilderPlotView } from '@gingerbread/domain';
 import { createPlot, saveBuilderSlot } from './lib/api';
 import { RestoreBuilder } from './components/PairOnboardingOverlay';
 import { InvitationHelp } from './components/Arrival';
+import { recentBook } from './lib/recentHouse';
 import { cozyAudio } from './lib/audio';
 import { TownPage } from './pages/TownPage';
 import { PlansPage } from './pages/PlansPage';
@@ -97,9 +98,11 @@ export function App() {
   }
 
   if (route.kind === 'clearing') {
-    // The invitation stays on the previous history entry. Only mark the way back.
-    const canResume = window.history.state?.fromBook === true && window.history.length > 1;
-    return <ClearingPage onCreate={createHouse} onResume={canResume ? () => window.history.back() : undefined} />;
+    const previous = window.history.state?.fromBook === true && window.history.length > 1;
+    const recent = !previous && recentBook();
+    const resume = previous ? () => window.history.back()
+      : recent ? () => navigate(recent, parsePathname(recent.split('?')[0]!)) : undefined;
+    return <ClearingPage onCreate={createHouse} onResume={resume} />;
   }
 
   if (route.kind === 'restore') {
