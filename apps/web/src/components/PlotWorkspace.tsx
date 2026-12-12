@@ -1,3 +1,4 @@
+import { Timelapse } from './Timelapse';
 import { useFirstFire } from '../lib/useFirstFire';
 import type { PostcardPrinter } from '../three/Postcard';
 import type { DecorationSpot } from '../three/decorationYard';
@@ -128,6 +129,9 @@ export function PlotWorkspace({
   onTriggerBurst,
 }: PlotWorkspaceProps) {
   const displayedBricks = useMemo(() => displayBricks(plan, savedBricks), [plan, savedBricks]);
+  const [film, setFilm] = useState<readonly PlacedBrick[] | null>(null);
+  const canvas = useRef<HTMLDivElement>(null);
+  const closeFilm = useCallback(() => setFilm(null), []);
   const plansUrl = '/village?plans';
   const [toolMode, setToolMode] = useState<WorkspaceToolMode>('build');
   const [roofLifted, setRoofLifted] = useState(false);
@@ -253,7 +257,7 @@ export function PlotWorkspace({
       ) {
         return;
       }
-      if (composerAnchor || viewingSurprise) return;
+      if (composerAnchor || viewingSurprise || film) return;
 
       if (customizing && toolMode === 'build' && (e.key === 'r' || e.key === 'R')) {
         e.preventDefault();
@@ -276,7 +280,7 @@ export function PlotWorkspace({
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [
-    customizing,
+    film, customizing,
     toolMode,
     plot.mode,
     composerAnchor,
@@ -567,7 +571,7 @@ export function PlotWorkspace({
   return (
     <div className="app-shell" data-testid="plot-workspace" data-plan={plan.id}>
       {/* 3D Plot Canvas */}
-      <div className="canvas-layer">
+      <div className="canvas-layer" ref={canvas} style={film ? { pointerEvents: 'none' } : undefined}>
         <CanvasErrorBoundary fallbackTitle="Plot 3D Diorama Unavailable">
           <PlotScene
             onPostcardReady={setPostcard}
@@ -584,8 +588,8 @@ export function PlotWorkspace({
             stage={plot.stage}
             mode={plot.mode}
             viewerSlot={plot.viewerSlot}
-            placedBricks={displayedBricks}
-            surprises={plot.surprises}
+            placedBricks={film ?? displayedBricks}
+            surprises={film ? [] : plot.surprises}
             guidedTarget={held}
             partnerPiece={partnerPiece}
             onCarry={carry => { if (held) sharePiece(held, carry); }}
@@ -601,10 +605,11 @@ export function PlotWorkspace({
             selectedRotation={selectedRotation}
             selectedColorVariant={selectedColorVariant}
             toolMode={toolMode}
-            isNight={isNight || homecoming}
-            roofLifted={roofLifted}
-            isReplaying={isReplaying}
-            justPlacedMap={justPlacedMap}
+            isNight={film ? film.filter(b => b.brickKind.startsWith('heart_')).length >= 2 ||
+              film.length === displayedBricks.length : isNight || homecoming}
+            roofLifted={!film && roofLifted}
+            isReplaying={isReplaying || !!film}
+            justPlacedMap={film ? {} : justPlacedMap}
             onContact={(brick, screenX) => {
               const { w, d } = BRICK_CATALOG_BY_KIND[brick.brickKind].footprint;
               return cozyAudio.playContact('snap', w * d, {
@@ -618,11 +623,11 @@ export function PlotWorkspace({
                 navigator.vibrate?.(9);
               }
             }}
-            bursts={bursts}
-            partnerCursor={partnerOnline && !isReplaying ? partnerCursor : null}
+            bursts={film ? [] : bursts}
+            partnerCursor={partnerOnline && !isReplaying && !film ? partnerCursor : null}
             partnerName={partnerName}
-            activePings={activePings}
-            activeEmotes={activeEmotes}
+            activePings={film ? [] : activePings}
+            activeEmotes={film ? [] : activeEmotes}
             selectedSurpriseAnchorId={composerAnchor?.anchorId ?? null}
             onPlaceGuidedTarget={handlePlaceGuidedTarget}
             onPlaceFreeRemixBrick={handlePlaceFreeRemixBrick}
@@ -659,7 +664,7 @@ export function PlotWorkspace({
       </div>
 
       <div className="hud-layer">
-        <header className="build-head">
+        {film ? <div /> : <header className="build-head">
           <div className="nameplate" data-holding={partnerHolding}
             data-connection={reconnecting ? 'waiting' : partnerOnline ? 'live' : 'away'}>
             <div className="partner-portrait">
@@ -842,10 +847,12 @@ export function PlotWorkspace({
               </>
             )}
           </div>
-        </header>
+        </header>}
 
         {framing && <div ref={view} className="scene-space" />}
-        {isReplaying ? (
+        {film ? (
+          <Timelapse bricks={displayedBricks} canvas={canvas} onFrame={setFilm} onClose={closeFilm} />
+        ) : isReplaying ? (
           <div className="note hud-interactive" data-testid="replay-banner">
             {partnerName} built while you were away. {replayStepIndex}/{replayTotalSteps}
             <button className="btn btn-cream" onClick={onSkipReplay}>
@@ -914,6 +921,7 @@ export function PlotWorkspace({
             >
               Decorate together
             </button>
+            <button className="film-link" onClick={() => setFilm([])}>Watch timelapse</button>
             {!plot.isSoloDemo && plot.builders.B && (
               <a className="next-house" href={plansUrl} onClick={event => {
                 if (!onOpenPlans || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
