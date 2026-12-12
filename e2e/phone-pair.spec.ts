@@ -69,6 +69,47 @@ if (process.env.GINGER_HOSTED === '1') {
     }, hidden);
   }
 
+  test('both seats hear a single pickup and snap on the side of the moving brick', async ({ browser, request }) => {
+    const left = await browser.newPage(phone);
+    const right = await browser.newPage({ viewport: { width: 1280, height: 800 }, hasTouch: true });
+    const pages = [left, right];
+    try {
+      for (const page of pages) {
+        await page.addInitScript(() => {
+          const nodes: StereoPannerNode[] = [];
+          const create = AudioContext.prototype.createStereoPanner;
+          AudioContext.prototype.createStereoPanner = function () {
+            const node = create.call(this);
+            nodes.push(node);
+            return node;
+          };
+          Object.assign(window, { pans: () => nodes.map(node => Math.sign(node.pan.value)) });
+        });
+      }
+      await joinPair(request, left, right, true);
+      const expected: number[] = [];
+      for (const page of pages) {
+        for (const id of ['loose-piece', 'place-brick']) {
+          const piece = page.getByTestId(id);
+          await expect(piece).toBeVisible();
+          const side = await piece.evaluate(el => {
+            const rect = el.getBoundingClientRect();
+            return Math.sign(rect.left + rect.width / 2 - innerWidth / 2);
+          });
+          expected.push(side);
+          if (page === left) await piece.tap();
+          else await piece.click();
+          for (const viewer of pages) {
+            await expect.poll(() => viewer.evaluate(() => Reflect.get(window, 'pans')()),
+              { timeout: 3000 }).toEqual(expected);
+          }
+        }
+      }
+    } finally {
+      await Promise.all(pages.map(page => page.context().close()));
+    }
+  });
+
   test('a phone catches up with the laptop and hears only the last pair of snaps', async ({ browser, request }) => {
     const left = await browser.newPage({ ...phone, reducedMotion: 'reduce' });
     const right = await browser.newPage(phone);
