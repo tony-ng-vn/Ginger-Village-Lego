@@ -4,6 +4,7 @@ const { lerp, smoothstep, clamp } = MathUtils;
 const pi = Math.PI;
 
 export interface Load {
+  handsFree?: Stance;
   position: Vector3;
   yaw: number;
 }
@@ -43,6 +44,7 @@ export function turnTo(start: number, end: number, t: number) {
 
 // The brick owns the pose. A drag, a tap and a delayed placement all use the same reach.
 export function builderAt(load: Load, base: Station): Stance {
+  if (load.handsFree) return load.handsFree;
   const { position, yaw } = load;
   const height = base.size * .79;
   const offset = base.size * .88;
@@ -55,22 +57,78 @@ export function builderAt(load: Load, base: Station): Stance {
   };
 }
 
-export function liftPiece(base: Station, ms: number, start?: Stance): Load {
+export function liftPiece(base: Station, ms: number, start?: Stance, ground = .48): Load & { age: number } {
   const { direction, side, size, beside, garden } = base;
-  const lift = smoothstep(ms, 45, 255);
-  const carry = smoothstep(ms, 220, 1000);
+  // The loose piece stays on its own studs while a wandering builder comes back.
+  const distance = start ? Math.hypot(start.x - base.x, start.y, start.z - base.z) : 0;
+  const delay = distance < .08 ? 0 : Math.min(425, 100 + distance * 68);
+  const age = clamp(ms - delay, 0, 1000);
+  const lift = smoothstep(age, 45, 255);
+  const carry = smoothstep(age, 220, 1000);
   const step = Math.sin(carry * pi);
   const x = base.x - direction * side * (beside ? .26 : garden ? .48 : .78);
   const z = base.z - direction * (beside ? 2.18 : garden ? .84 : 1.51);
-  const yaw = turnTo(start?.yaw ?? base.yaw, base.yaw, lift) - side * .52 * step;
-  const height = lerp((start?.y ?? 0) + .48, size * .79, lift);
-  return {
+  const yaw = base.yaw - side * .52 * step;
+  const height = lerp(ground, size * .79, lift);
+  const load: Load & { age: number } = {
     position: new Vector3(
-      lerp(start?.x ?? base.x, x, carry) + Math.sin(yaw) * size * .88,
+      lerp(base.x, x, carry) + Math.sin(yaw) * size * .88,
       height + Math.sin(lift * pi) * .062 + step * .045,
-      lerp(start?.z ?? base.z, z, carry) + Math.cos(yaw) * size * .88,
+      lerp(base.z, z, carry) + Math.cos(yaw) * size * .88,
     ),
     yaw,
+    age,
+  };
+  if (start && ms < delay) {
+    const home = walkHome(base, start);
+    const t = ms / delay;
+    const feet = home.at(t * home.duration);
+    feet.bend = lerp(feet.bend, builderAt(load, base).bend, smoothstep(t, .61, 1));
+    load.handsFree = feet;
+  }
+  return load;
+}
+
+export function carryScale(size: number, w: number, d: number, h: number) {
+  return Math.min(1, size * 1.14 / Math.max(w, d), 1.25 / h);
+}
+
+// The tip of the frame extends below its one-stud brick.
+export const halfHeight = 1.4;
+
+export function liftHalf(base: Station, ms: number, hover: Vector3, start?: Stance) {
+  const small = carryScale(base.size, 2, 1, 1);
+  const load = liftPiece(base, ms, start, halfHeight * small);
+  const { age, position } = load;
+  const rise = smoothstep(age, 220, 940);
+  const unfold = smoothstep(age, 220, 620);
+  const scale = lerp(small, 1, unfold);
+  if (base.beside) {
+    // Carry around the corner before turning in toward the shared socket.
+    const origin = base.x + Math.sin(base.yaw) * base.size * .88;
+    position.x = lerp(origin, hover.x, smoothstep(age, 525, 940));
+    position.z = lerp(base.z + Math.cos(base.yaw) * base.size * .88, hover.z, smoothstep(age, 100, 540));
+  } else {
+    position.x = lerp(position.x, hover.x, rise);
+    position.z = lerp(position.z, hover.z, rise);
+  }
+  position.y = Math.max(scale * halfHeight, lerp(position.y, hover.y, rise));
+  return { ...load, scale, rise, unfold };
+}
+
+// Keep both faces beside the first light, then ride down together in front of the wall.
+export function watchWindow(base: Station, joined: Load, seated: number): Stance {
+  const feet = builderAt(joined, base);
+  const back = smoothstep(seated, 100, 470);
+  const descend = smoothstep(seated, 1110, 1950);
+  const turn = smoothstep(seated, 100, 430);
+  const glance = smoothstep(seated, 560, 840) - smoothstep(seated, 930, 1280);
+  return {
+    x: lerp(lerp(feet.x, base.side * 2.84, back), base.x, descend),
+    y: (feet.y + .18 * Math.sin(Math.PI * back)) * (1 - descend),
+    z: lerp(lerp(feet.z, 5.24, back), base.beside ? 5.24 : base.z, descend),
+    yaw: turnTo(feet.yaw, base.yaw - base.side * .34 * glance, turn),
+    bend: .18 * (smoothstep(seated, 740, 895) - smoothstep(seated, 895, 1060)),
   };
 }
 

@@ -2,13 +2,14 @@ import { useLayoutEffect, useMemo, useRef, type ComponentRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import { useReducedMotion } from '../lib/useReducedMotion';
-import { frameVillage, porchFrame, type SceneFrame } from './coords';
+import { frameVillage, porchFrame, windowFrame, type SceneFrame } from './coords';
 import * as THREE from 'three';
 
 interface DioramaCameraProps {
   target: [number, number, number];
   villageFrame?: SceneFrame;
-  heart?: boolean;
+  heart?: SceneFrame;
+  joining?: boolean;
   welcome?: { distance: number; frame: SceneFrame };
   minDistance?: number;
   maxDistance?: number;
@@ -18,7 +19,8 @@ interface DioramaCameraProps {
 export function DioramaCamera({
   target,
   villageFrame,
-  heart = false,
+  heart,
+  joining = false,
   welcome,
   minDistance = 10,
   maxDistance = 34,
@@ -30,13 +32,9 @@ export function DioramaCamera({
   const desiredTarget = useRef(new THREE.Vector3(target[0], target[1], target[2]));
   const initializedRef = useRef(false);
   const walk = useRef(0);
-  const previousView = useRef<THREE.Vector3 | null>(null);
-  const windowView = useMemo(() => {
-    const available = 1 - Math.min(0.58, (size.height <= 560 ? 139 : 231) / size.height);
-    const distance = Math.max(16.8, 16.8 * size.height / size.width, 12.8 / available);
-    const focus = new THREE.Vector3(0, 4.95, 4);
-    return { focus, eye: new THREE.Vector3(0, 0.22, 0.976).multiplyScalar(distance).add(focus) };
-  }, [size.width, size.height]);
+  const previousView = useRef<{ eye: THREE.Vector3; offset: number } | null>(null);
+  const windowView = useMemo(() => heart && windowFrame(size.width, size.height, heart, joining),
+    [heart, joining, size.width, size.height]);
 
   useLayoutEffect(() => {
     desiredTarget.current.set(target[0], target[1], target[2]);
@@ -68,15 +66,21 @@ export function DioramaCamera({
       controls.update();
       return;
     }
-    if (heart || previousView.current) {
+    if ((windowView || previousView.current) && camera instanceof THREE.PerspectiveCamera) {
       // Return to the angle the player chose before looking up at the window.
-      previousView.current ??= camera.position.clone();
-      const eye = heart ? windowView.eye : previousView.current;
-      const t = reduced ? 1 : 1 - Math.exp(-delta * 7.8);
-      controls.target.lerp(heart ? windowView.focus : desiredTarget.current, t);
-      camera.position.lerp(eye, t);
+      const offset = camera.view?.offsetY ?? 0;
+      previousView.current ??= { eye: camera.position.clone(), offset };
+      const next = windowView ?? previousView.current;
+      const t = reduced ? 1 : 1 - Math.exp(-delta * (joining ? 4.6 : 7.8));
+      controls.target.lerp(windowView?.focus ?? desiredTarget.current, t);
+      camera.position.lerp(next.eye, t);
       camera.lookAt(controls.target);
-      if (!heart && camera.position.distanceToSquared(eye) < 0.001) previousView.current = null;
+      const settled = camera.position.distanceToSquared(next.eye) < .001;
+      if (Math.abs(offset - next.offset) > .01) {
+        camera.setViewOffset(size.width, size.height, 0,
+          settled ? next.offset : THREE.MathUtils.lerp(offset, next.offset, t), size.width, size.height);
+      }
+      if (!windowView && settled) previousView.current = null;
       return;
     }
     move.subVectors(desiredTarget.current, controls.target);

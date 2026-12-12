@@ -4,7 +4,7 @@ import { useMemo, useRef, type MutableRefObject } from 'react';
 import { useFrame, useThree, type RootState } from '@react-three/fiber';
 import { Box3, Group, MathUtils, Vector3, type Camera } from 'three';
 import {
-  BLUEPRINT_BY_TARGET_ID, BRICK_CATALOG_BY_KIND, getRotatedFootprint, type BlueprintTarget, type BrickCarry, type BrickKind,
+  BLUEPRINT_BY_TARGET_ID, BRICK_CATALOG_BY_KIND, getRotatedFootprint, type BlueprintTarget, type BrickKind,
   type BuilderSlot, type GridCoord, type RotationDeg,
 } from '@gingerbread/domain';
 import { cozyAudio } from '../lib/audio';
@@ -14,7 +14,7 @@ import { BrickMesh } from './BrickMesh';
 import { carryPoint, gridToWorldCenter } from './coords';
 import { Html } from '@react-three/drei';
 import type { BuilderTrack } from './builderTrack';
-import { approachYaw, liftPiece, station, turnTo, wideTable } from './builderWalk';
+import { approachYaw, carryScale, halfHeight, liftPiece, station, turnTo, wideTable, type Stance } from './builderWalk';
 import type { GripPose } from './handMotion';
 import { HandGrip } from './Mitten';
 import { BuilderName } from './BuilderName';
@@ -43,23 +43,9 @@ const pickupOrder = new Map(Object.keys(BLUEPRINT_BY_TARGET_ID).map((id, index) 
 
 export function soundPickup(track: BuilderTrack, target: BlueprintTarget, camera: Camera, partner: boolean) {
   const { w, d } = BRICK_CATALOG_BY_KIND[target.brickKind].footprint;
-  const point = liftPiece(track.base, 0, track.feet).position;
+  const point = liftPiece(track.base, 0).position;
   const variant = pickupOrder.get(target.targetId);
-  cozyAudio.playContact('pickup', w * d, { partner, screenX: point.clone().project(camera).x, variant });
-  return point;
-}
-
-// Start on the actual touch, before the new mesh exists. Only share its 3D position.
-export function firstTouch(track: BuilderTrack, target: BlueprintTarget, pointer: Hand['current'], camera: Camera): BrickCarry {
-  const point = soundPickup(track, target, camera, false);
-  if (!pointer || target.brickKind === 'heart_left' || target.brickKind === 'heart_right') {
-    return { grip: 'held', points: [] };
-  }
-  return { grip: 'drag', points: [point.toArray()] };
-}
-
-function carryScale(size: number, w: number, d: number, h: number) {
-  return Math.min(1, size * 1.14 / Math.max(w, d), 1.25 / h);
+  cozyAudio.playContact('pickup', w * d, { partner, screenX: point.project(camera).x, variant });
 }
 
 export function WaitingBrick({ target, isNight, rear, garden, take }: {
@@ -77,7 +63,8 @@ export function WaitingBrick({ target, isNight, rear, garden, take }: {
   const scale = carryScale(base.size, w, d, h);
   const { position } = liftPiece(base, 0);
   const yaw = base.yaw + (d > w ? Math.PI / 2 : 0);
-  position.y = h * scale / 2;
+  const half = target.brickKind === 'heart_left' || target.brickKind === 'heart_right';
+  position.y = scale * (half ? halfHeight : h / 2);
   return (
     <group position={position}>
       <group scale={scale} rotation={[0, yaw, 0]}>
@@ -140,12 +127,14 @@ export function CarriedBrick({ hand, pending, target, isNight, onCarry, remote, 
       started.current = now;
       if (partner) soundPickup(pose, target, camera, true);
     }
-    const age = still ? 1000 : now - started.current;
+    const age = still ? Infinity : now - started.current;
     const moving = remote?.grip === 'drag';
     const aligned = pointer?.aligned || remote?.grip === 'aligned';
     const base = pose.base;
+    const scale = aligned ? 1 : carryScale(base.size, w, d, h);
     let yaw = base.yaw;
     let tilt = 0;
+    let handsFree: Stance | undefined;
     desired.copy(origin);
     desired.y += HOVER_HEIGHT;
     const walking = pending?.current === target.targetId && !aligned && !still;
@@ -164,10 +153,11 @@ export function CarriedBrick({ hand, pending, target, isNight, onCarry, remote, 
       projectTouch(desired, { camera, size }, pointer, bounds, 1);
       tilt = 1;
     } else {
-      const lift = liftPiece(base, age, start.current);
+      const lift = liftPiece(base, age, start.current, h * scale / 2);
+      handsFree = lift.handsFree;
       desired.copy(lift.position);
       yaw = lift.yaw;
-      tilt = Math.sin(Math.min(1, age / 1000) * Math.PI);
+      tilt = Math.sin(lift.age * Math.PI / 1000);
     }
 
     const lag = first ? 0 : MathUtils.clamp(desired.x - group.position.x, -1, 1);
@@ -178,11 +168,10 @@ export function CarriedBrick({ hand, pending, target, isNight, onCarry, remote, 
     const carrying = turnTo(pose.yaw, yaw, blend);
     const facing = d > w ? Math.PI / 2 : 0;
     group.rotation.y = turnTo(group.rotation.y, aligned ? 0 : carrying + facing, blend);
-    const scale = aligned ? 1 : carryScale(base.size, w, d, h);
     group.scale.setScalar(MathUtils.lerp(group.scale.x, scale, blend));
     pose.twist = group.rotation.y;
     pose.scale = group.scale.x;
-    pose.carry(target.targetId, { position: group.position, yaw: carrying }, now);
+    pose.carry(target.targetId, { position: group.position, yaw: carrying, handsFree }, now);
     motion.publish(group.position, pointer, now, walking);
   }, -3);
 

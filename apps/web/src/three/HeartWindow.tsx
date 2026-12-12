@@ -1,5 +1,5 @@
 import type { PartnerGrip } from '../lib/usePartnerHand';
-import { useMemo, useRef, type MutableRefObject } from 'react';
+import { useMemo, useRef, useState, type MutableRefObject } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { BRICK_CATALOG_BY_KIND, type BuilderSlot } from '@gingerbread/domain';
@@ -10,7 +10,7 @@ import { glowMap } from './Lanterns';
 import { soundPickup, type Hand } from './CarriedBrick';
 import { useHandMotion, type ShareCarry } from './useHandMotion';
 import type { BuilderTrack } from './builderTrack';
-import { liftPiece, turnTo } from './builderWalk';
+import { liftHalf, turnTo, watchWindow } from './builderWalk';
 import { BuilderName } from './BuilderName';
 import { StudBrick } from './StudParts';
 
@@ -38,8 +38,15 @@ function Half({ slot, track, grip, name, clock, hand, onCarry, remote, joining, 
   const start = useRef(track.feet);
   const point = useMemo(() => new THREE.Vector3(), []);
   const motion = useHandMotion(onCarry);
-  const rest = useRef(0);
-  const lift = useRef(0);
+  // A partner can release their cursor one frame before the saved half arrives.
+  // Resume at their last hand position instead of replaying the lift from the snow.
+  const [origin] = useState(() => {
+    if (grip !== 'ready') return liftHalf(track.base, 0, point).position;
+    return track.targetId === kind ? track.position.clone() : null;
+  });
+  const rest = useRef(origin ? 0 : 1);
+  const lift = useRef(grip === 'ready' ? Infinity : 0);
+  const restored = useRef(!origin);
 
   const picked = useRef(false);
   useFrame(({ camera, size }, dt) => {
@@ -54,7 +61,7 @@ function Half({ slot, track, grip, name, clock, hand, onCarry, remote, joining, 
     const pointer = hand?.current;
     const parked = grip === 'ready' || pointer?.aligned || remote?.grip === 'aligned';
     const blend = still ? 1 : 1 - Math.exp(-dt * 15);
-    lift.current += Math.min(dt, .08);
+    lift.current += Math.min(dt * 1000, 80);
     rest.current = lerp(rest.current, parked ? 1 : 0, blend);
     const drawn = smoothstep(elapsed, 90, approachMs - 40);
     const fall = smoothstep(elapsed, 215, approachMs);
@@ -63,9 +70,8 @@ function Half({ slot, track, grip, name, clock, hand, onCarry, remote, joining, 
     const hover = (1 - fall) * (1.49 - rest.current * 0.68);
     const depth = (1 - drawn) * (1.81 - rest.current * 0.94);
     point.set(side * (1 + spread), 6.5 + hover + 0.18 * (fall - press), 3.5 + depth);
-    const rise = still || joining ? 1 : smoothstep(lift.current, .22, .94);
-    const load = liftPiece(track.base, lift.current * 1000, start.current);
-    point.lerp(load.position, 1 - rise);
+    const load = liftHalf(track.base, still || joining ? Infinity : lift.current, point, start.current);
+    point.copy(load.position);
     // Local drags stay under the finger, in front of the house, until they catch the socket.
     const dragging = !parked && pointer?.releasedAt === null && pointer.dragged;
     if (dragging) {
@@ -80,22 +86,27 @@ function Half({ slot, track, grip, name, clock, hand, onCarry, remote, joining, 
     if (!parked && !joining && remote?.grip === 'drag') {
       motion.follow(piece.position, remote.points.current, performance.now(), still);
     } else {
-      piece.position.lerp(point, still || elapsed >= 110 ? 1 : 1 - Math.exp(-dt * (dragging ? 42 : 23)));
+      piece.position.lerp(point, still || restored.current || elapsed >= 110 ? 1 : 1 - Math.exp(-dt * (dragging ? 42 : 23)));
     }
+    restored.current = false;
     if (grip === 'held') motion.publish(piece.position, pointer ?? null, performance.now());
-    piece.rotation.z = still ? 0 : side * spread * 0.065;
-    piece.rotation.y = still ? 0 : -side * spread * 0.072;
-    // Both builders keep hold through the click, then the light follows them down.
-    if (!lock || (!still && seated < 100)) {
-      const facing = -side * (1.29 + drawn * .69);
-      const yaw = dragging || remote?.grip === 'drag' ? facing : turnTo(load.yaw, facing, rise);
-      track.carry(kind, { position: piece.position, yaw }, performance.now());
-    }
+    const moving = dragging || remote?.grip === 'drag';
+    const unfold = moving ? 1 : load.unfold;
+    piece.scale.setScalar(moving ? 1 : load.scale);
+    piece.rotation.z = still ? 0 : side * spread * 0.065 * unfold;
+    piece.rotation.y = still ? 0 : turnTo(load.yaw, -side * spread * 0.072, unfold);
+    if (still && lock) return;
+    const facing = -side * (1.29 + drawn * .69);
+    const yaw = moving ? facing : turnTo(load.yaw, facing, load.rise);
+    const position = piece.position;
+    const handsFree = seated >= 100 ? watchWindow(track.base, { position, yaw }, seated)
+      : moving ? undefined : load.handsFree;
+    track.carry(kind, { position, yaw, handsFree }, performance.now());
   }, -3);
 
   return (
     <>
-      <group ref={body} position={[side * 2.6, 1.1, 5.3]}>
+      <group ref={body} position={origin ?? undefined}>
         <StudBrick kind={kind} width={2} variant={BRICK_CATALOG_BY_KIND[kind].colorVariants[0]!}
           night={lit} />
       </group>

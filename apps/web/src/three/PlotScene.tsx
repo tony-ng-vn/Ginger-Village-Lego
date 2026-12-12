@@ -28,7 +28,7 @@ import { Steam } from './Steam';
 import { chimneyVent } from './chimney';
 import { HeartWindow } from './HeartWindow';
 import type { useHeartPage } from '../lib/useHeartPage';
-import { CarriedBrick, DecorationHand, WaitingBrick, firstTouch, type Hand } from './CarriedBrick';
+import { CarriedBrick, DecorationHand, WaitingBrick, soundPickup, type Hand } from './CarriedBrick';
 import { FloorStuds, SettledStuds } from './StudParts';
 import { groupStuds } from './studGroups';
 import { BrickMesh } from './BrickMesh';
@@ -50,12 +50,12 @@ import { gridToWorldCenter, studToWorldCenter, worldToGridCell, type SceneFrame 
 export type WorkspaceToolMode = 'build' | 'remove' | 'recolor' | 'surprise' | 'ping';
 
 export interface PlotSceneProps {
-  porch?: SceneFrame;
+  space?: SceneFrame;
   hand: Hand;
   pending: React.RefObject<string>;
   step: ReturnType<typeof getBuildStep>;
   take: React.RefObject<TakeBrick>;
-  pickup: React.MutableRefObject<((piece: BlueprintTarget) => ReturnType<typeof firstTouch>) | null>;
+  pickup: React.MutableRefObject<((piece: BlueprintTarget) => void) | null>;
   heart: ReturnType<typeof useHeartPage>;
   viewerName: string;
   stage: StageNumber;
@@ -195,7 +195,7 @@ function PlotBaseplate({
 }
 
 export function PlotScene({
-  porch,
+  space,
   hand,
   step,
   take,
@@ -290,7 +290,7 @@ export function PlotScene({
   return (
     <Canvas
       onCreated={({ camera }) => {
-        pickup.current = piece => firstTouch(grips[piece.kit], piece, hand.current, camera);
+        pickup.current = piece => soundPickup(grips[piece.kit], piece, camera, false);
       }}
       shadows
       dpr={[1, 1.6]}
@@ -304,7 +304,7 @@ export function PlotScene({
         movingShadows={Boolean(heart.frame || guidedTarget || partnerCursor?.grid || activeEmotes.length || movingBricks)}
       />
       <Snowfall count={355} spreadX={33} spreadZ={30} height={22} isNight={isNight} />
-      <BookCamera porch={porch} heart={Boolean(heart.frame)} section={view.section} rear={view.rear} />
+      <BookCamera space={space} joining={heart.frame?.joining} section={view.section} rear={view.rear} />
       <WinterClearing
         tracks={grips}
         press={press}
