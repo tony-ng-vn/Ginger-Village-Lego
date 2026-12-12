@@ -45,17 +45,22 @@ export function turnTo(start: number, end: number, t: number) {
 }
 
 // The brick owns the pose. A drag, a tap and a delayed placement all use the same reach.
-export function builderAt(load: Load, base: Station): Stance {
+export function builderAt(load: Load, base: Station, row = 0): Stance {
   if (load.handsFree) return load.handsFree;
   const { position, yaw } = load;
   const height = base.size * .79;
   const offset = base.size * .88;
+  // Leave space for the wafer and the studs underneath it. The arms finish the press.
+  const support = row + .5;
+  const reach = row ? smoothstep(position.y, 2, support) : 0;
+  const standing = position.y - height;
+  const y = Math.max(0, standing, Math.min(support, standing + height * reach));
   return {
     x: position.x - Math.sin(yaw) * offset,
-    y: Math.max(0, position.y - height),
+    y,
     z: position.z - Math.cos(yaw) * offset,
     yaw,
-    bend: clamp((height - position.y) / (base.size * .48), 0, 1),
+    bend: clamp((y + height - position.y) / (row ? height : base.size * .48), 0, 1),
   };
 }
 

@@ -1,3 +1,4 @@
+import { BLUEPRINT_BY_TARGET_ID } from '@gingerbread/domain';
 import { MathUtils, Vector3 } from 'three';
 import { builderAt, delivery, liftPiece, station, walkHome, type Load, type Stance, type Station } from './builderWalk';
 
@@ -98,7 +99,8 @@ export class BuilderTrack {
     const holding = this.carrying && !this.handsFree;
     if (this.carrying) {
       this.carrying = false;
-      this.feet = builderAt(this, this.base);
+      const target = BLUEPRINT_BY_TARGET_ID[this.targetId];
+      this.feet = builderAt(this, this.base, target?.layer === 'roof' ? target.grid.y : 0);
       this.home = undefined;
       this.idleAt = undefined;
     } else if (still) {
