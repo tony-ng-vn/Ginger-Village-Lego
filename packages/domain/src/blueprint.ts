@@ -2,7 +2,6 @@ import { CLASSIC_STEPS } from './classicBook.js';
 import { BUILD_STEPS } from './studBook.js';
 import type {
   BlueprintTarget,
-  BrickKind,
   BuilderSlot,
   PlacedBrick,
   PlotMode,
@@ -11,56 +10,73 @@ import type {
   SurpriseAnchor,
 } from './types.js';
 
-export interface StageMetadata {
-  readonly stage: StageNumber;
-  readonly title: string;
-  readonly shortTitle: string;
-  readonly subtitle: string;
-}
-
-export const STAGE_METADATA: Readonly<Record<StageNumber, StageMetadata>> = {
-  1: {
-    stage: 1,
-    title: 'Foundation, Floor & Cozy Interior',
-    shortTitle: 'Foundation & Interior',
-    subtitle: 'Lay the gingerbread floor and furnish the warm hearth room together.',
-  },
-  2: {
-    stage: 2,
-    title: 'Gingerbread Walls, Windows & Door',
-    shortTitle: 'Walls & Windows',
-    subtitle: 'Raise spiced walls, glowing sugar-glass windows, and the peppermint door.',
-  },
-  3: {
-    stage: 3,
-    title: 'Roof, Chimney & Piped Icing',
-    shortTitle: 'Roof & Icing',
-    subtitle: 'Snap on the Lift-off Roof, snow-capped chimney, and royal-icing ridges.',
-  },
-  4: {
-    stage: 4,
-    title: 'Candy, Fairy Lights & Snowy Yard',
-    shortTitle: 'Yard & Lights',
-    subtitle: 'String the fairy lights and decorate the snowy yard for the Lights On finale.',
-  },
-};
-
 export const CANONICAL_BLUEPRINT: readonly BlueprintTarget[] = BUILD_STEPS.flatMap((s) => s.targets);
 
 export const CLASSIC_BLUEPRINT = CLASSIC_STEPS.flatMap((step) => step.targets);
 
+type SavedPiece = Pick<PlacedBrick, 'targetId'>;
+
+const order = CANONICAL_BLUEPRINT.map(target => target.targetId);
+const stages = new Map<StageNumber, { start: number; end: number }>();
+for (const [i, page] of BUILD_STEPS.entries()) {
+  const stage = page.targets[0]!.stage;
+  const range = stages.get(stage);
+  if (range) range.end = i + 1;
+  else stages.set(stage, { start: i, end: i + 1 });
+}
+
+// Each page in the stud book has one A and one B piece, in either save order.
+// Check the pairs before using their count. An undo can leave an earlier gap.
+function orderedPage(bricks: readonly SavedPiece[], stage: StageNumber) {
+  const range = stages.get(stage);
+  if (!range || bricks.length > order.length) return null;
+  const pairs = Math.floor(bricks.length / 2);
+  const last = bricks[2 * pairs]?.targetId;
+  if (bricks.length % 2 && last !== order[2 * pairs] && last !== order[2 * pairs + 1]) return null;
+  for (let i = 2 * pairs - 2; i >= 0; i -= 2) {
+    const a = bricks[i]!.targetId;
+    const b = bricks[i + 1]!.targetId;
+    if (a === order[i] && b === order[i + 1]) continue;
+    if (a !== order[i + 1] || b !== order[i]) return null;
+  }
+
+  const { start, end } = range;
+  const index = Math.max(start, Math.min(end, pairs));
+  const half = index === pairs && index < end ? last : undefined;
+  return { index, start, end, half };
+}
+
 // Original saves use s1_ through s4_ IDs. Keep those builds on their original book.
-function isClassic(bricks: readonly Pick<PlacedBrick, 'targetId'>[]) {
-  return bricks.some((brick) => brick.targetId && /^s[1-4]_/.test(brick.targetId));
+function indexTargets(bricks: readonly SavedPiece[]) {
+  const placed = new Set<string>();
+  let classic = false;
+  for (const { targetId } of bricks) {
+    if (targetId === null) continue;
+    if (targetId?.[0] === 's' && /^s[1-4]_/.test(targetId)) classic = true;
+    placed.add(targetId);
+  }
+  return { placed, classic };
 }
 
 // Derive the page from saved bricks so older, partially built houses and removals work too.
-export function getBuildStep(bricks: readonly Pick<PlacedBrick, 'targetId'>[], stage: StageNumber) {
-  const placed = new Set(bricks.map((b) => b.targetId));
-  const steps = isClassic(bricks) ? CLASSIC_STEPS : BUILD_STEPS;
-  const index = steps.findIndex(({ targets }) =>
-    targets.some((t) => t.stage === stage && !placed.has(t.targetId)),
-  );
+export function getBuildStep(bricks: readonly SavedPiece[], stage: StageNumber) {
+  const page = orderedPage(bricks, stage);
+  if (page) {
+    if (page.index === page.end) return null;
+    const { title, targets } = BUILD_STEPS[page.index]!;
+    const a = targets[0]!;
+    const b = targets[1]!;
+    return {
+      number: page.index + 1, total: BUILD_STEPS.length, title,
+      A: page.half === a.targetId ? null : a,
+      B: page.half === b.targetId ? null : b,
+    };
+  }
+
+  const { placed, classic } = indexTargets(bricks);
+  const steps = classic ? CLASSIC_STEPS : BUILD_STEPS;
+  const index = steps.findIndex(({ targets }) => targets[0]!.stage === stage &&
+    targets.some(t => !placed.has(t.targetId)));
   const step = steps[index];
   if (!step) return null;
 
@@ -197,22 +213,30 @@ export function getStageProgress(
   stage: StageNumber,
   mode: PlotMode,
 ): StageProgressSummary {
-  const placedTargetIds = new Set<string>();
-  for (const brick of placedBricks) {
-    if (brick.targetId !== null) {
-      placedTargetIds.add(brick.targetId);
-    }
+  const page = orderedPage(placedBricks, stage);
+  if (page) {
+    const total = page.end - page.start;
+    const pairs = page.index - page.start;
+    const a = pairs + Number(page.half !== undefined && page.half === order[page.index * 2]);
+    const b = pairs + Number(page.half !== undefined && page.half === order[page.index * 2 + 1]);
+    return {
+      stage, mode,
+      kitA: { total, placed: a, remaining: total - a },
+      kitB: { total, placed: b, remaining: total - b },
+      totalPlaced: placedBricks.length, totalTargets: order.length,
+    };
   }
 
-  const book = isClassic(placedBricks) ? CLASSIC_BLUEPRINT : CANONICAL_BLUEPRINT;
-  const stageTargets = book.filter((t) => t.stage === stage);
+  const { placed, classic } = indexTargets(placedBricks);
+  const book = classic ? CLASSIC_BLUEPRINT : CANONICAL_BLUEPRINT;
   let kitATotal = 0;
   let kitAPlaced = 0;
   let kitBTotal = 0;
   let kitBPlaced = 0;
 
-  for (const target of stageTargets) {
-    const isPlaced = placedTargetIds.has(target.targetId);
+  for (const target of book) {
+    if (target.stage !== stage) continue;
+    const isPlaced = placed.has(target.targetId);
     if (target.kit === 'A') {
       kitATotal += 1;
       if (isPlaced) kitAPlaced += 1;
@@ -235,38 +259,9 @@ export function getStageProgress(
       placed: kitBPlaced,
       remaining: kitBTotal - kitBPlaced,
     },
-    totalPlaced: placedTargetIds.size,
+    totalPlaced: placed.size,
     totalTargets: book.length,
   };
-}
-
-export function getRemainingTargetsForKit(
-  placedBricks: readonly PlacedBrick[],
-  stage: StageNumber,
-  kit: BuilderSlot,
-): readonly BlueprintTarget[] {
-  const placedTargetIds = new Set<string>();
-  for (const brick of placedBricks) {
-    if (brick.targetId !== null) {
-      placedTargetIds.add(brick.targetId);
-    }
-  }
-  const book = isClassic(placedBricks) ? CLASSIC_BLUEPRINT : CANONICAL_BLUEPRINT;
-  return book.filter(
-    (target) => target.stage === stage && target.kit === kit && !placedTargetIds.has(target.targetId),
-  );
-}
-
-export function getRemainingKitBrickCounts(
-  placedBricks: readonly PlacedBrick[],
-  stage: StageNumber,
-  kit: BuilderSlot,
-): Partial<Record<BrickKind, number>> {
-  const counts: Partial<Record<BrickKind, number>> = {};
-  for (const target of getRemainingTargetsForKit(placedBricks, stage, kit)) {
-    counts[target.brickKind] = (counts[target.brickKind] ?? 0) + 1;
-  }
-  return counts;
 }
 
 export function getAvailableSurpriseAnchors(
