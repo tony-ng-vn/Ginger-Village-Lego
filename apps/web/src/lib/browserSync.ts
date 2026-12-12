@@ -18,6 +18,7 @@ export function browserSync(
   let stopped = false;
   let timer: ReturnType<typeof setTimeout>;
   let active: AbortController | null = null;
+  let reading = false;
   let failures = 0;
   let due = Infinity;
   let paired = false;
@@ -41,6 +42,7 @@ export function browserSync(
     const timeout = setTimeout(() => controller.abort(), 12000);
     const sending = revision;
     const heartbeat = sending !== sent || Date.now() >= nextHeartbeat;
+    reading = !heartbeat;
     try {
       const result = await fetch('/api/plots/' + encodeURIComponent(pairKey) + '/sync', {
         method: 'POST',
@@ -77,6 +79,7 @@ export function browserSync(
       version = data.version;
       failures = 0;
     } catch {
+      if (controller.signal.reason === 'pickup') return;
       if (!stopped && ++failures === 2) {
         lastPresence = '';
         receive({ type: 'presence_update', cursors: {}, onlineSlots: [slot] });
@@ -84,6 +87,7 @@ export function browserSync(
     } finally {
       clearTimeout(timeout);
       active = null;
+      reading = false;
       const interval = sent !== revision || Date.now() < movingUntil ? 65 : paired ? 190 : 460;
       schedule(failures ? Math.min(8000, 500 * 2 ** failures)
         : Math.max(0, lastPoll + interval - Date.now()));
@@ -104,6 +108,10 @@ export function browserSync(
     send(message: WsClientMessage) {
       if (message.type === 'cursor_move') {
         if (JSON.stringify(cursor) === JSON.stringify(message)) return;
+        // A read has no side effects. Interrupt it once at pickup, never during a write or a drag.
+        if (reading && message.grid && (!cursor?.grid || message.targetId !== cursor.targetId)) {
+          active?.abort('pickup');
+        }
         if (message.carry?.grip === 'drag' && cursor?.targetId === message.targetId &&
             cursor.carry?.grip === 'drag') {
           // Keep tight turns that happen during an in-flight request.
