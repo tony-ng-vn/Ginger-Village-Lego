@@ -104,3 +104,22 @@ Encoded size uses the browser benchmark's gzip settings and excludes headers.
 Short full replies can compress better than small uncompressed changes at the start.
 Use the browser results for total traffic and time to play.
 The browser report records system load averages at the start and end so a busy machine is easier to spot.
+
+## Checking picture size and clarity
+
+Run `pnpm test:e2e images.spec.ts` to check cold image downloads on a laptop and a phone with two physical pixels per CSS pixel.
+These tests decode the images, measure their actual width and compare the result to the displayed width.
+They also measure the compressed image bodies that the browser requested.
+The full benchmark includes headers, backgrounds and the rest of the game.
+
+Keep the full WebP originals when replacing the title, the portraits, the invitation, a piece or a house plan.
+Run `node apps/web/scripts/size-art.mjs` to refresh the small copies.
+The December 2026 run used `cwebp` and `dwebp` 1.6.0 and `ssimulacra2` from JPEG XL 0.12.0.
+Regular builds use the committed images and need none of those tools.
+Each line reports the image name, original and smaller byte counts, then the SSIMULACRA2 score against a reference resized to the same dimensions.
+If the medium print outweighs the original, the book skips it.
+
+Check screenshots of the title, the little red hat, the snow on the invitation, the brick in the book and the gallery before accepting the change.
+Run both the Chrome and WebKit scenarios.
+A high score at the encoded size cannot tell you how the browser will resample snowflakes when the width changes again.
+In particular, a 432 pixel invitation lost detail on a 389 pixel card, so the card uses a 768 pixel copy and keeps the original for dense screens.

@@ -69,7 +69,14 @@ export function PlansPage({ onCreate }: {
                   history.replaceState(history.state, '', '/village?plans=' + item.id);
                 }}>
                 <small>{finished ? 'Built' : open ? 'Open' : String(index + 1).padStart(2, '0')}</small>
-                <img src={'/plans/' + item.id + '.webp'} width="660" height="540" alt="" />
+                <img
+                  sizes="(max-width: 740px) and (orientation: portrait) 33vw, (max-height: 540px) 25vw, min(17vw, 234px)"
+                  srcSet={`/plans/330/${item.id}.webp 330w, /plans/${item.id}.webp 660w`}
+                  src={`/plans/${item.id}.webp`}
+                  width="660"
+                  height="540"
+                  alt=""
+                />
                 <span>{item.name}</span>
               </button>
             ))}

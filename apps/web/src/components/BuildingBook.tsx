@@ -5,6 +5,7 @@ import {
   type BuilderSlot,
   type getBuildStep,
 } from '@gingerbread/domain';
+import fullPieces from '../assets/full-pieces.json';
 import type { Hand } from '../three/CarriedBrick';
 import { cottage, type HousePlan } from '../lib/housePlans';
 import { piecePuzzle, puzzleSize } from '../lib/puzzles';
@@ -62,9 +63,13 @@ export function fittingClue(step: BookProps['step'], slot: BuilderSlot) {
 }
 
 function Piece({ target }: { target: BlueprintTarget }) {
+  const file = `${target.brickKind}_${target.defaultColorVariant}.webp`;
+  const medium = fullPieces.includes(file) ? '' : `/pieces/216/${file} 216w, `;
   return (
     <img
-      src={`/pieces/${target.brickKind}_${target.defaultColorVariant}.webp`}
+      sizes="(max-height: 560px) 58px, clamp(82px, 12vh, 118px)"
+      srcSet={`/pieces/144/${file} 144w, ${medium}/pieces/${file} 288w`}
+      src={`/pieces/${file}`}
       alt={BRICK_CATALOG_BY_KIND[target.brickKind].label}
       draggable={false}
     />

@@ -196,6 +196,11 @@
 
 .take-seat .baker { margin-bottom: 4px; }
 
+@media (max-resolution: 2.2dppx) {
+  .invitation-note .baker,
+  .partner-portrait .baker { background-image: url('../assets/builders-450.webp'); }
+}
+
 .brick-button {
   --base: #811930;
   --top: #ff856c;
@@ -353,6 +358,10 @@
   margin: -21px -24px 0;
   height: clamp(98px, 19svh, 178px);
   background: url('../assets/first-light.webp') center 79% / cover;
+}
+
+@media (max-resolution: 1.9dppx) {
+  .invitation-picture { background-image: url('../assets/first-light-768.webp'); }
 }
 
 .join-note {

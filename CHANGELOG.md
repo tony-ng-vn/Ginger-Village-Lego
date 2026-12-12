@@ -1,5 +1,19 @@
 # Changelog
 
+## v0.32.6
+
+2026-12-12
+
+**Performance**
+
+- The cover, invitation and book now choose pictures that fit your screen, so you can get to the first brick with a smaller download.
+
+**Gallery**
+
+- The album loads small prints of the house plans and keeps the full pictures for close views and dense screens.
+
+---
+
 ## v0.32.5
 
 2026-12-12
