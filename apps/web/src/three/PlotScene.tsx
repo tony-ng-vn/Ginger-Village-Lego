@@ -21,6 +21,8 @@ import {
   type StageNumber,
   type SurpriseAnchor,
 } from '@gingerbread/domain';
+import { Steam } from './Steam';
+import { chimneyVent } from './chimney';
 import { HeartWindow } from './HeartWindow';
 import type { useHeartPage } from '../lib/useHeartPage';
 import { CarriedBrick, DecorationHand, firstTouch, type Hand } from './CarriedBrick';
@@ -239,6 +241,7 @@ export function PlotScene({
     [toolMode, placedBricks, justPlacedMap],
   );
 
+  const vent = useMemo(() => chimneyVent(placedBricks, justPlacedMap), [placedBricks, justPlacedMap]);
   const hearthPos = useMemo<[number, number, number] | null>(() => {
     const hearth = placedBricks.find((b) => b.brickKind === 'hearth_fireplace');
     if (!hearth) return null;
@@ -323,6 +326,9 @@ export function PlotScene({
         }}
       />
 
+      {vent && !roofLifted && (
+        <group position={vent} key={mode}><Steam /></group>
+      )}
       <SettledStuds groups={groups} lifted={roofLifted} />
       {individual.map((brick) => {
         const half = brick.brickKind === 'heart_left' || brick.brickKind === 'heart_right';

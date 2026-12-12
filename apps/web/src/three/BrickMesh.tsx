@@ -13,6 +13,7 @@ import {
 } from '@gingerbread/domain';
 import { landingFrom, type GripPose } from './handMotion';
 import { Fir } from './Fir';
+import { Steam } from './Steam';
 import { Lantern } from './Lanterns';
 import { CandyCane, Holly, SnowFriend } from './Confections';
 import { HandGrip } from './Mitten';
@@ -416,23 +417,23 @@ export function BrickMesh({
                 <meshStandardMaterial color={accent} roughness={0.85} />
               </mesh>
             ))}
-            {/* Two steaming marshmallow cocoa mugs */}
-            <mesh position={[0, 0.34, -0.38]} castShadow raycast={raycastProp}>
-              <cylinderGeometry args={[0.16, 0.14, 0.24, 8]} />
-              <meshStandardMaterial color="#d9383a" roughness={0.45} />
-            </mesh>
-            <mesh position={[0, 0.46, -0.38]} raycast={raycastProp}>
-              <cylinderGeometry args={[0.12, 0.12, 0.06, 8]} />
-              <meshStandardMaterial color="#fffaf0" roughness={0.6} />
-            </mesh>
-            <mesh position={[0, 0.34, 0.38]} castShadow raycast={raycastProp}>
-              <cylinderGeometry args={[0.16, 0.14, 0.24, 8]} />
-              <meshStandardMaterial color="#2d6a4f" roughness={0.45} />
-            </mesh>
-            <mesh position={[0, 0.46, 0.38]} raycast={raycastProp}>
-              <cylinderGeometry args={[0.12, 0.12, 0.06, 8]} />
-              <meshStandardMaterial color="#fffaf0" roughness={0.6} />
-            </mesh>
+            {[-1, 1].map(side => (
+              <group key={side} position={[0, .355, .38 * side]}>
+                <mesh castShadow raycast={raycastProp}>
+                  <cylinderGeometry args={[.177, .151, .255, 16]} />
+                  <meshStandardMaterial color={side < 0 ? '#c91634' : '#097970'} roughness={.27} />
+                </mesh>
+                <mesh position={[.157, 0, 0]} raycast={raycastProp}>
+                  <torusGeometry args={[.079, .025, 6, 12]} />
+                  <meshStandardMaterial color={side < 0 ? '#c91634' : '#097970'} />
+                </mesh>
+                <mesh position={[0, .126, 0]} raycast={raycastProp}>
+                  <cylinderGeometry args={[.141, .14, .025, 16]} />
+                  <meshStandardMaterial color="#fff3de" />
+                </mesh>
+              </group>
+            ))}
+            <group position={[0, .51, 0]}><Steam cocoa /></group>
           </>
         );
 
