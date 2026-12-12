@@ -1,8 +1,9 @@
 import { expect, it } from 'vitest';
 import {
-  BRICK_CATALOG_BY_KIND, CANONICAL_BLUEPRINT, claimBuilderSlot, createInitialPlotState, placeBrick,
-  projectPlotForBuilder, recolorBrick, removeBrick, type DomainResult, type GetPlotResponse, type PlacedBrick,
+  BRICK_CATALOG_BY_KIND, createInitialPlotState, placeBrick,
+  projectPlotForBuilder, recolorBrick, removeBrick, type GetPlotResponse, type PlacedBrick,
 } from '@gingerbread/domain';
+import { completeHouse, unwrap } from './completeHouse.js';
 import type { Env } from '../env.js';
 import { hostedRoom } from '../hostedRoom.js';
 
@@ -47,26 +48,8 @@ it('rejects a corrupt room before it can become an empty house', async () => {
   expect((await openRoom({ ...packed, placedBricks: [2] }, 'pieces-v1')).status).toBe(500);
 });
 
-function unwrap<T>(result: DomainResult<T>) {
-  if (!result.ok) throw new Error(result.error.message);
-  return result.value;
-}
-
-function completeHouse() {
-  let state = unwrap(claimBuilderSlot(createInitialPlotState({
-    plotId: 'winter', publicId: 'star', creatorNickname: 'Ruby', now,
-  }), { nickname: 'Mint', now })).state;
-  for (const t of CANONICAL_BLUEPRINT) {
-    state = unwrap(placeBrick(state, {
-      brickId: 'brk_' + t.targetId, targetId: t.targetId, brickKind: t.brickKind,
-      rotation: t.requiredRotation, grid: t.grid, actorSlot: t.kit, now,
-    })).state;
-  }
-  return state;
-}
-
 it('shrinks an old house while keeping changed colors, removals and the original replay', async () => {
-  const full = completeHouse();
+  const full = completeHouse({ plotId: 'winter', publicId: 'star', creatorNickname: 'Ruby', now });
   const [first] = full.placedBricks;
   const color = BRICK_CATALOG_BY_KIND[first!.brickKind].colorVariants.find(c => c.key !== first!.colorVariant)!.key;
   const painted = unwrap(recolorBrick(full, {

@@ -41,9 +41,7 @@ export default defineConfig({
   },
   webServer: [
     {
-      command:
-        'pnpm --filter @gingerbread/worker exec wrangler dev --port 8787 --ip 127.0.0.1 ' +
-        (hosted ? '--config wrangler.site.toml --persist-to /tmp/gingerbread-e2e-site' : '--persist-to /tmp/gingerbread-e2e-wrangler'),
+      command: 'node apps/worker/scripts/playwright.mjs',
       cwd: repoRoot,
       url: 'http://127.0.0.1:8787/api/health',
       reuseExistingServer: !process.env.CI,
