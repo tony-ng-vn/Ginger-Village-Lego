@@ -15,7 +15,6 @@ import {
   cellKey,
   getAvailableSurpriseAnchors,
   getBuildStep,
-  getRotatedFootprint,
   normalizeRotation,
   type BlueprintTarget,
   type BrickCarry,
@@ -609,14 +608,9 @@ export function PlotWorkspace({
               });
             }}
             onSeat={(brick, reducedMotion) => {
-              const { footprint } = BRICK_CATALOG_BY_KIND[brick.brickKind];
-              const partner = brick.placedBy !== plot.viewerSlot;
-              if (reducedMotion) return;
-              if (!partner && !isMuted && !isReplaying) navigator.vibrate?.(9);
-              const position = gridToWorldCenter(brick.grid, footprint, brick.rotation);
-              position[1] -= footprint.h / 2 - 0.12;
-              const { w, d } = getRotatedFootprint(footprint, brick.rotation);
-              onTriggerBurst({ kind: 'snap', position, base: { w, d } });
+              if (!reducedMotion && brick.placedBy === plot.viewerSlot && !isMuted && !isReplaying) {
+                navigator.vibrate?.(9);
+              }
             }}
             bursts={bursts}
             partnerCursor={partnerOnline && !isReplaying ? partnerCursor : null}

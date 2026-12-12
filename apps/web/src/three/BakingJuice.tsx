@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react';
+import { useMemo, useRef, type RefObject } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { burstMs, type JuiceBurst } from '../lib/bursts';
@@ -22,7 +22,13 @@ const grainPose = new THREE.Object3D();
 const grainColor = new THREE.Color();
 const ignoreRaycast = () => null;
 
-function SnapBurst({ burst }: SingleBurstProps) {
+// Mount during the approach. The mesh sets its press in the earlier frame callback.
+export function SnapBurst({ press, base, x, z }: {
+  press: RefObject<{ seated: boolean; start: number; lockMs: number }>;
+  base: { w: number; d: number };
+  x: number;
+  z: number;
+}) {
   const grainRef = useRef<THREE.InstancedMesh>(null);
   const glintRef = useRef<THREE.Mesh>(null);
   const contact = useRef<ReturnType<typeof snapContact> | null>(null);
@@ -30,14 +36,14 @@ function SnapBurst({ burst }: SingleBurstProps) {
   useFrame(({ camera }) => {
     const mesh = grainRef.current;
     const glint = glintRef.current;
-    if (!mesh || !glint) return;
+    const seat = press.current;
+    if (!mesh || !glint || !seat?.seated) return;
+    if (contact.current && !mesh.visible) return;
 
     if (!contact.current) {
       // Pick the facing stud once so a moving camera cannot drag the grains across the brick.
       contact.current = snapContact(
-        burst.base,
-        camera.position.x - burst.position[0],
-        camera.position.z - burst.position[2],
+        base, camera.position.x - x, camera.position.z - z,
       );
       const edge = contact.current.glint;
       glint.position.set(edge.x, 0, edge.z);
@@ -49,7 +55,7 @@ function SnapBurst({ burst }: SingleBurstProps) {
     }
 
     const duration = burstMs.snap / 1000;
-    const elapsed = THREE.MathUtils.clamp((performance.now() - burst.createdAt) / 1000, 0, duration);
+    const elapsed = THREE.MathUtils.clamp((performance.now() - seat.start - seat.lockMs) / 1000, 0, duration);
     const progress = elapsed / duration;
     const glintSize = 1 - THREE.MathUtils.smoothstep(progress, 0.06, 0.35);
     glint.visible = glintSize > 0;
@@ -74,7 +80,7 @@ function SnapBurst({ burst }: SingleBurstProps) {
   });
 
   return (
-    <group position={burst.position}>
+    <>
       <instancedMesh
         ref={grainRef}
         args={[snapGrainGeometry, snapGrainMaterial, snapGrainCount]}
@@ -83,7 +89,7 @@ function SnapBurst({ burst }: SingleBurstProps) {
         raycast={ignoreRaycast}
       />
       <mesh ref={glintRef} geometry={snapGlintGeometry} material={snapGlintMaterial} visible={false} raycast={ignoreRaycast} />
-    </group>
+    </>
   );
 }
 
@@ -166,9 +172,7 @@ function SingleBurst({ burst }: SingleBurstProps) {
 export function BakingJuiceLayer({ bursts }: { bursts: readonly JuiceBurst[] }) {
   return (
     <>
-      {bursts.map((burst) => burst.kind === 'snap'
-        ? <SnapBurst key={burst.id} burst={burst} />
-        : <SingleBurst key={burst.id} burst={burst} />)}
+      {bursts.map(burst => <SingleBurst key={burst.id} burst={burst} />)}
     </>
   );
 }
