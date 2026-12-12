@@ -1,7 +1,7 @@
 // Installed by the runner before the production bundle. There is no benchmark branch in the game.
-export function observe({ relay }) {
+export function observe({ relay, drag }) {
   const metrics = window.readTable = {
-    events: [], frames: [], tasks: [], heap: [], sent: 0, direct: false, lost: 0,
+    events: [], frames: [], tasks: [], heap: [], sent: 0, packets: 0, direct: false, lost: 0,
   };
   if (relay) Object.defineProperty(window, 'RTCPeerConnection', { value: undefined });
   if (window.RTCDataChannel) {
@@ -9,6 +9,7 @@ export function observe({ relay }) {
     RTCDataChannel.prototype.send = function (value) {
       const result = send.call(this, value);
       metrics.direct = true;
+      metrics.packets++;
       metrics.sent += typeof value === 'string' ? new TextEncoder().encode(value).length : value.byteLength;
       return result;
     };
@@ -33,6 +34,11 @@ export function observe({ relay }) {
     cover: '[data-testid="clearing"]', game: '[data-testid="plot-workspace"]',
     plans: '.album-index', town: '.town-map', village: '[data-testid="focused-house-title"]',
   };
+  const attributeFilter = ['data-holding', 'data-connection'];
+  if (drag) {
+    states.drag = '.hand-name[data-grip="drag"]';
+    attributeFilter.push('data-grip');
+  }
   const seen = new Set();
   new MutationObserver(() => {
     for (const [name, selector] of Object.entries(states)) {
@@ -43,7 +49,7 @@ export function observe({ relay }) {
       else seen.delete(name);
     }
   }).observe(document, { subtree: true, childList: true, attributes: true,
-    attributeFilter: ['data-holding', 'data-connection'] });
+    attributeFilter });
 
   let calls = 0;
   let triangles = 0;

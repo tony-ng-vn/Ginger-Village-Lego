@@ -49,8 +49,9 @@ function handSignals(page, peer, pick, put) {
 function summary({ settings, pages, rows }) {
   const wire = traffic(rows);
   const direct = sum(Object.values(pages).map(p => p.sent));
+  const packets = sum(Object.values(pages).map(p => p.packets ?? 0));
   const bytes = sum(rows.map(r => r.up + r.down)) + direct;
-  const result = { settings, bytes, direct, requests: rows.length, wire, scenes: {} };
+  const result = { settings, bytes, direct, packets, requests: rows.length, wire, scenes: {} };
   for (const { storage } of rows) {
     if (!storage) continue;
     result.storage ??= {};
@@ -93,6 +94,8 @@ function summary({ settings, pages, rows }) {
         - events(phone, 'click:join-claim-btn')[0]),
       missingHandSignals: 2 * settings.steps - seen.length,
       normalTurns: stats(pageDelays.filter((_, i) => i !== 90 && i !== 114)),
+      remoteDrag: settings.drag ? stats(pairs.flatMap(([p, q]) =>
+        matchingEvents(p, pick, 'drag', q).map(({ time, end }) => end - time))) : undefined,
       pickupToLift: stats(pairs.flatMap(([p]) => durations(p, pick, 'end:pick'))),
       pickupToTarget: stats(pairs.flatMap(([p]) => durations(p, pick, 'place'))),
       pickupToPartner: stats(seen.map(signal => signal.delay)),
