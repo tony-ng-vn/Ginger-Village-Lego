@@ -31,7 +31,7 @@ import { clueSignal } from '../lib/puzzles';
 import { recordFinish } from '../lib/album';
 import { cottage, planForRoom } from '../lib/housePlans';
 import type { MovingBricks } from '../lib/brickFeedback';
-import { RoomUpdates } from '../lib/roomUpdates';
+import { latestView, RoomUpdates } from '../lib/roomUpdates';
 import { RoomClock } from '../lib/roomClock';
 import { usePartnerHand } from '../lib/usePartnerHand';
 import { browserSync } from '../lib/browserSync';
@@ -351,16 +351,16 @@ export function PlotPage({
     const receive = (msg: WsServerMessage) => {
       if (msg.type === 'snapshot') {
         setReconnecting(false);
-        setPlot((prev) => prev && prev.latestSeq > msg.plot.latestSeq ? prev : msg.plot);
+        setPlot((prev) => latestView(prev, msg.plot));
         setOnlineSlots(msg.onlineSlots);
       } else if (msg.type === 'event_applied') {
-        setPlot((prev) => prev && prev.latestSeq > msg.plot.latestSeq ? prev : msg.plot);
+        setPlot((prev) => latestView(prev, msg.plot));
         deliver(msg.events, msg.plot);
         if (msg.events.some(ev => ev.actorSlot !== viewerSlot &&
           (ev.kind === 'surprise_placed' || ev.kind === 'surprise_unwrapped'))) {
           cozyAudio.playUnwrapSparkle();
         }
-        void ackReplay(pairKey, viewerSlot, msg.plot.latestSeq).catch(() => {});
+        if (msg.events.length) void ackReplay(pairKey, viewerSlot, msg.plot.latestSeq).catch(() => {});
       } else if (msg.type === 'presence_update') {
         setOnlineSlots(previous => previous.join() === msg.onlineSlots.join() ? previous : msg.onlineSlots);
         const partnerSlot: BuilderSlot = viewerSlot === 'A' ? 'B' : 'A';
@@ -496,7 +496,7 @@ export function PlotPage({
         const res = await executePlotCommand(pairKey, viewerSlot, command, plotRef.current);
         // A guided placement already sends an empty hand on success.
         if (command.type !== 'place_brick' || !command.targetId) notifyPeer.current?.();
-        setPlot((prev) => prev && prev.latestSeq > res.plot.latestSeq ? prev : res.plot);
+        setPlot((prev) => latestView(prev, res.plot));
         deliver(res.emittedEvents, res.plot, sent);
         return { ok: true };
       } catch (err) {
@@ -509,7 +509,7 @@ export function PlotPage({
           const saved = room?.plot;
           const brick = saved?.placedBricks.find(matches);
           if (saved && brick) {
-            setPlot(prev => prev && prev.latestSeq > saved.latestSeq ? prev : saved);
+            setPlot(prev => latestView(prev, saved));
             deliverBrick(brick, saved);
             if (!command.targetId) notifyPeer.current?.();
             return { ok: true };
@@ -550,7 +550,7 @@ export function PlotPage({
       if (!viewerSlot) return;
       const res = await publishPlot(pairKey, viewerSlot, nextPublished);
       notifyPeer.current?.();
-      setPlot((prev) => prev && prev.latestSeq > res.plot.latestSeq ? prev : res.plot);
+      setPlot((prev) => latestView(prev, res.plot));
     },
     [pairKey, viewerSlot],
   );

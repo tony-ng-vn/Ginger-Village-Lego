@@ -1,5 +1,14 @@
 import { applyRoomChanges, type BuilderPlotView, type WsServerMessage } from '@gingerbread/domain';
 
+// Some changes, such as a title edit, do not advance the event sequence.
+export function latestView(current: BuilderPlotView | null, incoming: BuilderPlotView) {
+  if (!current || current.latestSeq < incoming.latestSeq) return incoming;
+  if (current.latestSeq > incoming.latestSeq) return current;
+  if (current.revision !== undefined && incoming.revision !== undefined &&
+      current.revision >= incoming.revision) return current;
+  return incoming;
+}
+
 // A command reply can arrive before a poll started earlier. Each connection
 // needs its own base, independent of the newest view already on screen.
 export class RoomUpdates {
