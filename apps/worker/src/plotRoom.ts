@@ -425,8 +425,7 @@ export class PlotRoom implements DurableObject {
   private async executeCommand(
     slot: BuilderSlot,
     rawCommand: unknown,
-    senderWs?: WebSocket,
-    requestId?: string,
+    delivery: { senderWs?: WebSocket; requestId?: string; seenSeq?: unknown; after?: unknown },
   ): Promise<
     | { ok: true; state: PlotState; emittedEvents: readonly PlotEvent[] }
     | { ok: false; status: number; code: ApiErrorCode; message: string }
@@ -466,9 +465,13 @@ export class PlotRoom implements DurableObject {
 
     // Only the author knows the move at save time. A connected partner can
     // still lose the broadcast or close the tab before finishing a replay.
-    if (state.builders[slot].lastSeenSeq >= prevLatestSeq) {
-      nextState = acknowledgeReplay(nextState, slot, nextState.latestSeq, now);
+    let seen = state.builders[slot].lastSeenSeq;
+    const { seenSeq, after } = delivery;
+    if (typeof seenSeq === 'number' && Number.isSafeInteger(seenSeq) &&
+        typeof after === 'number' && Number.isSafeInteger(after) && seenSeq <= after && after <= prevLatestSeq) {
+      seen = Math.max(seen, seenSeq);
     }
+    nextState = acknowledgeReplay(nextState, slot, seen === prevLatestSeq ? nextState.latestSeq : seen, now);
 
     nextState = await this.saveState(nextState);
 
@@ -476,7 +479,7 @@ export class PlotRoom implements DurableObject {
       await syncPublicHouseFromPlotState(this.env.VILLAGE_DB, nextState);
     }
 
-    this.broadcastEventApplied(nextState, emittedEvents, senderWs, requestId);
+    this.broadcastEventApplied(nextState, emittedEvents, delivery.senderWs, delivery.requestId);
 
     return { ok: true, state: nextState, emittedEvents };
   }
@@ -643,7 +646,7 @@ export class PlotRoom implements DurableObject {
           return internalError(400, 'BAD_REQUEST', 'Valid Builder slot ("A" or "B") is required.');
         }
 
-        const result = await this.executeCommand(slot, body.command);
+        const result = await this.executeCommand(slot, body.command, { seenSeq: body.seenSeq, after: body.after });
         if (!result.ok) {
           return internalError(result.status, result.code, result.message);
         }
@@ -986,7 +989,7 @@ export class PlotRoom implements DurableObject {
 
       case 'command': {
         const requestId = typeof msg.requestId === 'string' ? msg.requestId : undefined;
-        const result = await this.executeCommand(boundSlot, msg.command, ws, requestId);
+        const result = await this.executeCommand(boundSlot, msg.command, { senderWs: ws, requestId });
         if (!result.ok) {
           this.sendWs(ws, {
             type: 'error',

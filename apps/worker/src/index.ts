@@ -507,7 +507,7 @@ export default {
           const doRes = await stub.fetch('https://plot-room.internal/internal/commands', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ slot, command: body.command, after: body.after }),
+            body: JSON.stringify({ slot, command: body.command, after: body.after, seenSeq: body.seenSeq }),
           });
           return forwardDoJsonResponse(request, env, doRes, true);
         }
