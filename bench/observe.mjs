@@ -6,7 +6,24 @@ export function observe({ relay, drag }) {
   if (relay) Object.defineProperty(window, 'RTCPeerConnection', { value: undefined });
   if (window.RTCDataChannel) {
     const send = RTCDataChannel.prototype.send;
+    let sending = false;
+    let receiving = false;
+    const observed = new WeakSet();
+    const dragging = value => typeof value === 'string' && value.includes('"drag"');
     RTCDataChannel.prototype.send = function (value) {
+      if (drag) {
+        if (!observed.has(this)) {
+          observed.add(this);
+          this.addEventListener('message', ({ data }) => {
+            const moving = dragging(data);
+            if (moving && !receiving) mark('received');
+            receiving = moving;
+          });
+        }
+        const moving = dragging(value);
+        if (moving && !sending) mark('sent');
+        sending = moving;
+      }
       const result = send.call(this, value);
       metrics.direct = true;
       metrics.packets++;

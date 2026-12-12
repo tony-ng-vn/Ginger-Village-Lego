@@ -46,6 +46,17 @@ function handSignals(page, peer, pick, put) {
   });
 }
 
+function dragTiming(sender, receiver) {
+  const elapsed = (start, from, finish, to) =>
+    stats(matchingEvents(start, from, to, finish).map(({ time, end }) => end - time));
+  return {
+    toSend: elapsed(sender, 'move', sender, 'sent'),
+    delivery: elapsed(sender, 'sent', receiver, 'received'),
+    toLabel: elapsed(receiver, 'received', receiver, 'drag'),
+    total: elapsed(sender, 'move', receiver, 'drag'),
+  };
+}
+
 function summary({ settings, pages, rows }) {
   const wire = traffic(rows);
   const direct = sum(Object.values(pages).map(p => p.sent));
@@ -96,6 +107,9 @@ function summary({ settings, pages, rows }) {
       normalTurns: stats(pageDelays.filter((_, i) => i !== 90 && i !== 114)),
       remoteDrag: settings.drag ? stats(pairs.flatMap(([p, q]) =>
         matchingEvents(p, 'move', 'drag', q).map(({ time, end }) => end - time))) : undefined,
+      dragByDevice: settings.drag && settings.mode === 'hosted' ? {
+        mouse: dragTiming(laptop, phone), touch: dragTiming(phone, laptop),
+      } : undefined,
       pickupToLift: stats(pairs.flatMap(([p]) => durations(p, pick, 'end:pick'))),
       pickupToTarget: stats(pairs.flatMap(([p]) => durations(p, pick, 'place'))),
       pickupToPartner: stats(seen.map(signal => signal.delay)),
