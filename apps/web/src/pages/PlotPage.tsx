@@ -153,11 +153,13 @@ export function PlotPage({
   }, []);
 
   useEffect(() => {
+    const previous = document.title;
     if (plot?.title) {
       document.title = `${plot.title} / Private Plot | Gingerbread Village`;
     } else {
       document.title = 'Private Plot | Gingerbread Village';
     }
+    return () => { document.title = previous; };
   }, [plot?.title]);
 
   const loadPlotForSlot = useCallback(async (slot: BuilderSlot) => {
