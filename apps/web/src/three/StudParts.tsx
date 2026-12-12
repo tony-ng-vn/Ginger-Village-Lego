@@ -8,10 +8,11 @@ import {
   type BrickKind, type ColorVariantSpec,
 } from '@gingerbread/domain';
 import { glowMap } from './Lanterns';
+import { brickMold, studKnob, studMaterials } from './brickMold';
 import { DoorPosts } from './Confections';
 import { useReducedMotion } from '../lib/useReducedMotion';
 import { biscuit } from './miniatures';
-import { hasPiping, type StudGroup } from './studGroups';
+import { studFinish, type StudGroup } from './studGroups';
 import { gridToWorldCenter, rotationToRadians } from './coords';
 
 // Share the same lift and fade for both individual decorations and whole roof courses.
@@ -60,73 +61,14 @@ function StudBatch({ group, lifted }: { group: StudGroup; lifted: boolean }) {
 
   return (
     <instancedMesh ref={ref} castShadow receiveShadow
-      args={[mold(group.width, group.studs, group.piped), undefined, group.bricks.length]}>
-      <meshStandardMaterial vertexColors map={biscuit} bumpMap={biscuit} bumpScale={.022} roughness={.39} />
+      args={[brickMold(group.width, group.studs, group.finish), undefined, group.bricks.length]}>
+      <meshStandardMaterial {...studMaterials[group.finish]} />
     </instancedMesh>
   );
 }
 
 export function SettledStuds({ groups, lifted = false }: { groups: StudGroup[]; lifted?: boolean }) {
   return groups.map(group => <StudBatch key={group.key} group={group} lifted={lifted && group.roof} />);
-}
-
-// The held piece and the settled course share the same mold.
-const molds = new Map<string, THREE.BufferGeometry>();
-function mold(width: number, studs: boolean, piped: boolean) {
-  const key = [width, studs, piped].join('/');
-  const existing = molds.get(key);
-  if (existing) return existing;
-  const body = new RoundedBoxGeometry(width - .025, .99, .975, 1, piped ? .128 : .084);
-  const blocks: THREE.BufferGeometry[] = [body];
-  for (let i = 0; studs && i < width; i++) {
-    const center = i - (width - 1) / 2;
-    const stud = new THREE.LatheGeometry([
-      new THREE.Vector2(0.41, 0.498), new THREE.Vector2(0.32, 0.499),
-      new THREE.Vector2(0.302, 0.506), new THREE.Vector2(0.298, 0.521),
-      new THREE.Vector2(0.298, 0.653), new THREE.Vector2(0.276, 0.674),
-      new THREE.Vector2(0, 0.674),
-    ], 16);
-    blocks.push(stud.toNonIndexed().translate(center, 0, 0));
-  }
-  const startIcing = blocks.reduce((sum, part) => sum + part.getAttribute('position').count, 0);
-  if (piped) {
-    blocks.push(new RoundedBoxGeometry(width + .094, .27, 1.09, 1, .132).translate(0, .368, 0));
-    // Shallow drips on the sides leave the clutch and the top of each stud clear.
-    const drip = new THREE.SphereGeometry(1, 8, 6).toNonIndexed();
-    for (const side of [-1, 1]) {
-      for (let i = 0; i < width * 3; i++) {
-        const x = (i + .5) / 3 - width / 2;
-        const length = [.176, .33, .22, .162, .207, .267][i]!;
-        blocks.push(drip.clone().scale(.153, length, .086).translate(x, .31, side * .465));
-      }
-      for (const z of [-.19, .19]) {
-        blocks.push(drip.clone().scale(.11, .285 - z * .49, .169)
-          .translate(side * (width / 2 - .04), .275, z));
-      }
-    }
-  }
-  const geometry = mergeGeometries(blocks);
-  // Bake the faint contact ring and the brighter molded lip into each shared shape.
-  const points = geometry.getAttribute('position');
-  const tint = new THREE.BufferAttribute(new Float32Array(points.count * 3), 3);
-  for (let i = 0; i < points.count; i++) {
-    const y = points.getY(i);
-    let light = 1;
-    if (i >= startIcing) {
-      light = 1.15;
-    } else if (i < body.getAttribute('position').count) {
-      light = y < -0.47 ? 0.66 : y < 0 ? 0.87 : y > 0.47 ? 1.04 : 1;
-    } else if (y < 0.52) {
-      light = y < 0.4985 ? 1.04 : 0.59;
-    } else if (y > 0.65) {
-      light = y < 0.67 ? 1.25 : 1.06;
-    }
-    const baked = !piped && y < -.42;
-    tint.setXYZ(i, light * 1.09, light * (baked ? .73 : 1.075), light * (baked ? .61 : 1.05));
-  }
-  geometry.setAttribute('color', tint);
-  molds.set(key, geometry);
-  return geometry;
 }
 
 // Each pane has a straight edge at the seam so either half fits first.
@@ -228,10 +170,11 @@ export function StudBrick({ kind, width, variant, night }: {
 }) {
   const glass = kind === 'sugar_pane';
   const door = kind === 'door_panel' || kind === 'door_latch';
+  const finish = studFinish(kind);
   return (
     <>
-      <mesh castShadow receiveShadow geometry={mold(width, true, hasPiping(kind))}>
-        <meshStandardMaterial color={glass ? '#fff7da' : variant.primaryHex} vertexColors map={biscuit} bumpMap={biscuit} bumpScale={.022} roughness={.39} />
+      <mesh castShadow receiveShadow geometry={brickMold(width, true, finish)}>
+        <meshStandardMaterial {...studMaterials[finish]} color={glass ? '#fff7da' : variant.primaryHex} />
       </mesh>
       {(kind === 'heart_left' || kind === 'heart_right') && (
         <HalfWindow left={kind === 'heart_left'} night={night} />
@@ -278,19 +221,7 @@ export function LightStrip({ variant, night }: { variant: ColorVariantSpec; nigh
   );
 }
 
-// Bake a little occlusion at the base of each stud and a highlight along its lip.
-const stud = new THREE.LatheGeometry([
-  new THREE.Vector2(.46, .006), new THREE.Vector2(.315, .007),
-  new THREE.Vector2(.3, .018), new THREE.Vector2(.3, .145),
-  new THREE.Vector2(.277, .166), new THREE.Vector2(0, .166),
-], 20);
-const points = stud.getAttribute('position');
-const tints = new THREE.BufferAttribute(new Float32Array(points.count * 3), 3);
-for (let i = 0; i < points.count; i++) {
-  const shade = [1, .59, .66, .9, 1.17, 1][i % 6]!;
-  tints.setXYZ(i, shade, shade, shade);
-}
-stud.setAttribute('color', tints);
+const stud = studKnob(.166);
 const sockets = mergeGeometries(Array.from({ length: 64 }, (_, index) =>
   stud.clone().translate(index % 8 - 3.5, 0, Math.floor(index / 8) - 3.5),
 ));

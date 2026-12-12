@@ -6,8 +6,21 @@ const plain = new Set<BrickKind>([
   'butter_brick', 'biscuit_square', 'icing_square', 'icing_brick', 'candy_square', 'roof_beam',
 ]);
 
-export function hasPiping(kind: BrickKind) {
-  return kind === 'icing_brick' || kind === 'icing_square';
+export type StudFinish = 'biscuit' | 'icing' | 'candy';
+
+export function studFinish(kind: BrickKind): StudFinish {
+  switch (kind) {
+    case 'icing_brick':
+    case 'icing_square':
+      return 'icing';
+    case 'candy_square':
+    case 'door_panel':
+    case 'door_latch':
+    case 'sugar_pane':
+      return 'candy';
+    default:
+      return 'biscuit';
+  }
 }
 
 export function hasStuds(kind: BrickKind) {
@@ -20,7 +33,7 @@ export type StudGroup = {
   width: number;
   roof: boolean;
   studs: boolean;
-  piped: boolean;
+  finish: StudFinish;
   bricks: PlacedBrick[];
 };
 
@@ -46,9 +59,9 @@ export function groupStuds(bricks: readonly PlacedBrick[], active: Readonly<Reco
     // Studs below a removable roof must reappear when the roof lifts.
     const studs = getOccupiedCells(above, footprint, brick.rotation).some(key => occupied.get(key) !== roof);
     const width = footprint.w;
-    const piped = hasPiping(brick.brickKind);
-    const key = [width, roof, studs, piped].join('/');
-    const group = groups.get(key) ?? { key, width, roof, studs, piped, bricks: [] as PlacedBrick[] };
+    const finish = studFinish(brick.brickKind);
+    const key = [width, roof, studs, finish].join('/');
+    const group = groups.get(key) ?? { key, width, roof, studs, finish, bricks: [] as PlacedBrick[] };
     group.bricks.push(brick);
     groups.set(key, group);
   }

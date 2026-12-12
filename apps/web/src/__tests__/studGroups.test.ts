@@ -11,7 +11,8 @@ describe('settled studded bricks', () => {
     expect(individual).toContain(pressing);
     expect(individual.some(b => b.brickKind === 'heart_left')).toBe(true);
     expect(grouped.length).toBeGreaterThan(170);
-    expect(groups.length).toBeLessThanOrEqual(12);
+    // The candy finish adds one batch to this cottage.
+    expect(groups.length).toBeLessThanOrEqual(13);
     expect(new Set([...grouped, ...individual])).toEqual(new Set(bricks));
     expect(grouped.length + individual.length).toBe(bricks.length);
     for (const group of groups) {
@@ -34,7 +35,7 @@ describe('settled studded bricks', () => {
 
   it('keeps the piped roof trim out of the plain biscuit batches even at the same width', () => {
     const { groups } = groupStuds(bricks);
-    const trim = groups.filter(group => group.piped).flatMap(group => group.bricks);
+    const trim = groups.filter(group => group.finish === 'icing').flatMap(group => group.bricks);
     expect(trim.length).toBeGreaterThan(0);
     expect(trim).toEqual(expect.arrayContaining(bricks.filter(b => b.brickKind === 'icing_brick')));
     expect(trim.every(b => b.brickKind === 'icing_square' || b.brickKind === 'icing_brick')).toBe(true);
