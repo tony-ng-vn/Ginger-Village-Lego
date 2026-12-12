@@ -12,7 +12,7 @@ import '../styles/decoration.css';
 type Tool = 'build' | 'recolor' | 'remove';
 
 export interface DecorationDrag {
-  move: (x: number, y: number) => void;
+  move: (x: number, y: number, bookTop: number) => void;
   drop: (x: number, y: number) => void;
   cancel: () => void;
 }
@@ -47,7 +47,8 @@ function tilePosition(kind: BrickKind, color: string) {
 }
 
 export function DecorationBook({ drag, kind, color, rotation, tool, onChoose, onColor, onRotate, onTool, onDone }: Props) {
-  const press = useRef<{ id: number; x: number; y: number } | null>(null);
+  const book = useRef<HTMLElement>(null);
+  const press = useRef<{ id: number; x: number; y: number; top: number } | null>(null);
   const lifted = useRef(false);
   useEffect(() => {
     function stop() {
@@ -75,7 +76,7 @@ export function DecorationBook({ drag, kind, color, rotation, tool, onChoose, on
   }
 
   return (
-    <section className="book decoration-book hud-interactive" aria-label="Decorate together">
+    <section ref={book} className="book decoration-book hud-interactive" aria-label="Decorate together">
       <div className="leaf decoration-details">
         <div aria-live="polite">
           <h2>{tool === 'remove' ? 'Tap a decoration to put it away.' :
@@ -128,8 +129,11 @@ export function DecorationBook({ drag, kind, color, rotation, tool, onChoose, on
                 onPointerDown={event => {
                   if (!event.isPrimary || event.button !== 0) return;
                   lifted.current = false;
-                  if (tool !== 'build') return;
-                  press.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
+                  if (tool !== 'build' || !book.current) return;
+                  press.current = {
+                    id: event.pointerId, x: event.clientX, y: event.clientY,
+                    top: book.current.getBoundingClientRect().top,
+                  };
                   event.currentTarget.setPointerCapture(event.pointerId);
                 }}
                 onPointerMove={event => {
@@ -141,12 +145,15 @@ export function DecorationBook({ drag, kind, color, rotation, tool, onChoose, on
                     lifted.current = true;
                     pick(brickKind);
                   }
-                  drag.current?.move(event.clientX, event.clientY);
+                  drag.current?.move(event.clientX, event.clientY, start.top);
                 }}
                 onPointerUp={event => {
-                  if (press.current?.id !== event.pointerId) return;
+                  const start = press.current;
+                  if (start?.id !== event.pointerId) return;
                   press.current = null;
-                  if (lifted.current) drag.current?.drop(event.clientX, event.clientY);
+                  if (!lifted.current) return;
+                  if (event.clientY >= start.top) drag.current?.cancel();
+                  else drag.current?.drop(event.clientX, event.clientY);
                 }}
                 onLostPointerCapture={event => {
                   if (press.current?.id !== event.pointerId) return;
