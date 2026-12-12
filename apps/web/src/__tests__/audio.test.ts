@@ -164,7 +164,8 @@ describe('brick cue playback', () => {
     }
 
     const raw = recordedBank();
-    const samples = ctx.createBufferSource.mock.results[0]?.value.buffer?.getChannelData();
+    const first = ctx.createBufferSource.mock.results[0];
+    const samples = first?.type === 'return' ? first.value.buffer?.getChannelData() : undefined;
     const frameAt = (seconds: number) => Math.round(seconds * raw.sampleRate);
     const attack = peak(samples!.subarray(frameAt(0.14), frameAt(0.15)));
     const original = peak(raw.getChannelData().subarray(frameAt(0.14), frameAt(0.15)));

@@ -1,5 +1,6 @@
 import bankUrl from '../assets/brick-foley.wav?url';
 import { recordedTake, type Contact } from './brickFeedback';
+import { shapeBrickFoley } from './brickFoley';
 
 function savedMute() {
   try {
@@ -104,7 +105,9 @@ class CozyAudioEngine {
       const response = await fetch(bankUrl);
       if (!response.ok) return;
       const data = await response.arrayBuffer();
-      this.recordings = await decoder.decodeAudioData(data);
+      const bank = await decoder.decodeAudioData(data);
+      shapeBrickFoley(bank.getChannelData(0), bank.sampleRate);
+      this.recordings = bank;
       this.playWaitingPickup();
     } catch {
       // A missing sound must never interrupt a move or play late over the next one.
