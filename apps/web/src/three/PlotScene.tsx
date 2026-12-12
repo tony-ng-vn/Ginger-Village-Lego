@@ -1,4 +1,5 @@
-import type { TakeBrick } from '../components/BuildingBook';
+import { createTargetPicker } from './targetPicker';
+import type { FitAt, TakeBrick } from '../components/BuildingBook';
 import type { MovingBricks } from '../lib/brickFeedback';
 import type { PartnerHand } from '../lib/usePartnerHand';
 import type { DecorationDrag } from '../components/DecorationBook';
@@ -63,6 +64,7 @@ export interface PlotSceneProps {
   pending: React.RefObject<string>;
   step: ReturnType<typeof getBuildStep>;
   take: React.RefObject<TakeBrick>;
+  fit: React.MutableRefObject<FitAt | null>;
   pickup: React.MutableRefObject<((piece: BlueprintTarget) => void) | null>;
   heart: ReturnType<typeof useHeartPage>;
   viewerName: string;
@@ -268,6 +270,7 @@ export function PlotScene({
   hand,
   step,
   take,
+  fit,
   pickup,
   pending,
   heart,
@@ -360,7 +363,12 @@ export function PlotScene({
 
   return (
     <Canvas
-      onCreated={({ camera }) => {
+      onCreated={({ camera, get }) => {
+        const pick = createTargetPicker();
+        fit.current = (x, y, own, other, aligned) => {
+          const state = get();
+          return pick(x, y, state.camera, state.size, own, other, aligned);
+        };
         pickup.current = piece => soundPickup(grips[piece.kit], piece, camera, false);
       }}
       shadows
@@ -590,6 +598,7 @@ function Placement({
   isNight: boolean;
   onPlace: (target: BlueprintTarget) => void;
 }) {
+  const spot = useRef<HTMLButtonElement>(null);
   const def = BRICK_CATALOG_BY_KIND[target.brickKind];
   const center = gridToWorldCenter(target.grid, def.footprint, target.requiredRotation);
   return (
@@ -602,6 +611,7 @@ function Placement({
         layer={target.layer}
         isNight={isNight}
         ghostMode="own"
+        aligned={() => spot.current?.dataset.aligned === 'true'}
         onClick={(event) => {
           event.stopPropagation();
           if (event.delta < tapDistance) onPlace(target);
@@ -610,6 +620,7 @@ function Placement({
       <Html center position={center} zIndexRange={partner ? [3, 2] : [5, 4]}>
         <button
           type="button"
+          ref={spot}
           className="place-spot"
           aria-label={`Space for ${def.label}`}
           data-fit={target.targetId}

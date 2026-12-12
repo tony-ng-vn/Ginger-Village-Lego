@@ -257,6 +257,35 @@ test.describe('Gingerbread Village End-to-End Journeys', () => {
     await expect(page.getByTestId('waiting')).toBeVisible();
   });
 
+  test('dragging to the outer stud of a wide footprint places the brick once', async ({ page }) => {
+    await page.setViewportSize({ width: 1680, height: 1080 });
+    await page.goto('/');
+    await page.getByTestId('start-house-btn').click();
+    await page.getByTestId('create-nickname-input').fill('June');
+    await page.getByTestId('create-plot-submit').click();
+    await page.getByRole('button', { name: 'Close' }).click();
+
+    const moves: string[] = [];
+    page.on('request', req => {
+      if (req.url().endsWith('/commands')) moves.push(req.postDataJSON().command.type);
+    });
+    await page.getByTestId('pick-brick').hover();
+    await page.mouse.down();
+    const spot = page.getByTestId('place-brick');
+    await expect(spot).toBeVisible();
+    const rect = (await spot.boundingBox())!;
+    const x = rect.x + rect.width / 2;
+    const y = rect.y + rect.height / 2;
+    await page.mouse.move(x + 120, y, { steps: 7 });
+    await expect(spot).not.toHaveAttribute('data-aligned', 'true');
+    // The projected two-stud brick is about 135 pixels wide at this size.
+    await page.mouse.move(x + 49, y, { steps: 5 });
+    await expect(spot).toHaveAttribute('data-aligned', 'true', { timeout: 2000 });
+    await page.mouse.up();
+    await expect(page.getByTestId('waiting')).toBeVisible();
+    expect(moves).toEqual(['place_brick']);
+  });
+
   test('3. Two-Builder Pair Journey: Live Sync, Async Replay, Wrapped Photo Surprise, Anti-Spoiler & Village Non-Leakage', async ({
     browser,
   }) => {

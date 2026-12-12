@@ -6,7 +6,7 @@ import type { MovingBricks } from '../lib/brickFeedback';
 import type { PartnerHand } from '../lib/usePartnerHand';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { DecorationBook, type DecorationDrag } from './DecorationBook';
-import { BuildingBook, fittingClue, type TakeBrick } from './BuildingBook';
+import { BuildingBook, fittingClue, type FitAt, type TakeBrick } from './BuildingBook';
 import { BuilderPortrait } from './BuilderPortrait';
 import {
   BRICK_CATALOG_BY_KIND,
@@ -134,6 +134,7 @@ export function PlotWorkspace({
   const [postcard, setPostcard] = useState<PostcardPrinter | null>(null);
   const decorationDrag = useRef<DecorationDrag>(null);
   const take = useRef<TakeBrick>(null);
+  const fit = useRef<FitAt | null>(null);
   const pickup = useRef<((piece: BlueprintTarget) => void) | null>(null);
   const sharePiece = (piece: BlueprintTarget, carry: BrickCarry) => {
     onCursorMove?.({
@@ -577,6 +578,7 @@ export function PlotWorkspace({
             pickup={pickup}
             pending={pending}
             decorationDrag={decorationDrag}
+            fit={fit}
             take={take}
             step={step}
             stage={plot.stage}
@@ -873,6 +875,7 @@ export function PlotWorkspace({
           </section>
         ) : step && toolMode === 'build' ? (
           <BuildingBook
+            fit={fit}
             take={take}
             firstFire={firstFire.announce && step.number === 18}
             heart={Boolean(heart.frame)}
