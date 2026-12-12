@@ -164,3 +164,44 @@ it.each([
     sync.close();
   }
 });
+
+it('keeps the old pose until both ends agree, then round trips a drag and release in half the bytes', async () => {
+  const receive = vi.fn<(message: WsServerMessage) => void>();
+  const { sync, stream } = await openHandLink(receive);
+  try {
+    const getPacket = () => stream.send.mock.calls.at(-1)![0];
+    const cursor = {
+      type: 'cursor_move', slot: 'A', brickKind: 'butter_brick', rotation: 90,
+      grid: { x: 5, y: 1, z: 4 }, targetId: 'brick-1', colorVariant: 'peppermint_red',
+      carry: { grip: 'held', points: [] },
+    } as const;
+    stream.onmessage({ data: 'null' });
+    sync.send(cursor);
+    expect(JSON.parse(getPacket())).toEqual(cursor);
+    expect(stream.send).toHaveBeenCalledWith('hands/1');
+    stream.onmessage({ data: 'hands/1' });
+    for (const carry of [
+      { grip: 'drag', points: [[1.125, -2.35, 3], [5, 1, 3]] }, { grip: 'aligned', points: [] },
+    ] as const) {
+      const next = { ...cursor, carry };
+      sync.send(next);
+      expect(getPacket().length).toBeLessThan(JSON.stringify(next).length / 2);
+      stream.onmessage({ data: getPacket() });
+      expect(receive).toHaveBeenLastCalledWith(expect.objectContaining({
+        type: 'presence_update', cursors: { B: expect.objectContaining({
+          slot: 'B', grid: next.grid, brickKind: next.brickKind, rotation: next.rotation,
+          targetId: next.targetId, colorVariant: next.colorVariant, carry,
+        }) },
+      }));
+    }
+    stream.onmessage({ data: JSON.stringify(['h', 5, 1, 4, 45, 'unknown', 'bad', 'drag', [[99, 1, 3]], null]) });
+    const last = receive.mock.calls.at(-1)![0];
+    expect(last).toMatchObject({ type: 'presence_update', cursors: { B: { brickKind: null, rotation: 0 } } });
+    if (last.type === 'presence_update') expect(last.cursors.B?.carry).toBeUndefined();
+    sync.send({ ...cursor, grid: null, targetId: null, brickKind: null, carry: undefined });
+    stream.onmessage({ data: getPacket() });
+    expect(receive).toHaveBeenLastCalledWith(expect.objectContaining({ cursors: {} }));
+  } finally {
+    sync.close();
+  }
+});
