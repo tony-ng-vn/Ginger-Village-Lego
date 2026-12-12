@@ -234,6 +234,7 @@
 }
 
 .action {
+  touch-action: none;
   background: linear-gradient(90deg, #e0c49f, #fdf1d6 7%, #fff9e9 18%, #fffaf0);
   border-radius: 14px 10px 8px 3px;
   text-align: center;
@@ -296,6 +297,19 @@
 
 .pickup:hover img {
   transform: translateY(-5px) rotate(-4deg);
+}
+
+.action .carried {
+  position: fixed;
+  z-index: 5;
+  transform: translate(-50%, -80%);
+  pointer-events: none;
+}
+
+.action .carried img {
+  width: 98px;
+  height: 86px;
+  filter: drop-shadow(0 12px 7px #53342070);
 }
 
 .holding img {

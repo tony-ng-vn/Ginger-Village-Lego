@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, ChevronUp, Palette, RotateCw, Trash2 } from 'lucide-react';
-import { BuildingBook } from './BuildingBook';
+import { BuildingBook, fittingClue } from './BuildingBook';
 import {
   BRICK_CATALOG,
   BRICK_CATALOG_BY_KIND,
@@ -165,6 +165,7 @@ export function PlotWorkspace({
   const partner = plot.builders[partnerSlot]?.nickname;
   const partnerName = partner ?? 'Your partner';
   const mine = step?.[plot.viewerSlot];
+  const clue = step && fittingClue(step, plot.viewerSlot);
   const held = mine && heldId === mine.targetId && !isReplaying && toolMode === 'build' ? mine : null;
 
   useEffect(() => {
@@ -528,6 +529,8 @@ export function PlotWorkspace({
             placedBricks={displayedBricks}
             surprises={plot.surprises}
             guidedTarget={held}
+            partnerFit={held && clue && step ? step[partnerSlot] : null}
+            onWrongFit={() => showToast(`That space fits ${partnerName}'s piece. ${clue}`)}
             rear={mine?.targetId === 's4_eaves_lights_back' || mine?.targetId === 's3_gable_back'}
             paired={Boolean(partner)}
             selectedBrickKind={customizing ? selectedBrickKind : null}
@@ -774,7 +777,8 @@ export function PlotWorkspace({
             <h2>
               Welcome home, {plot.builders.A?.nickname} and {plot.builders.B?.nickname}.
             </h2>
-            <p>You each placed 22 pieces. The last two lit up the house.</p>
+            <p>You each placed 22 pieces.
+              The last two lit up the house.</p>
             <button
               className="invite"
               onClick={() => {

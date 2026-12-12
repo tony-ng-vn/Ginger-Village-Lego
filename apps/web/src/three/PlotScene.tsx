@@ -65,6 +65,8 @@ export interface PlotSceneProps {
   onDropSpotPing: (grid: GridCoord, targetId: string | null) => void;
   onCursorMove?: (grid: GridCoord | null, targetId: string | null) => void;
   guidedTarget: BlueprintTarget | null;
+  partnerFit: BlueprintTarget | null;
+  onWrongFit: () => void;
   rear: boolean;
   paired: boolean;
 }
@@ -189,6 +191,8 @@ export function PlotScene({
   onDropSpotPing,
   onCursorMove,
   guidedTarget,
+  partnerFit,
+  onWrongFit,
   rear,
   paired,
 }: PlotSceneProps) {
@@ -308,6 +312,15 @@ export function PlotScene({
         );
       })}
 
+      {partnerFit && (
+        <Placement
+          key={partnerFit.targetId}
+          target={partnerFit}
+          isNight={isNight}
+          onPlace={onWrongFit}
+          partner
+        />
+      )}
       {guidedTarget && (
         <Placement
           key={guidedTarget.targetId}
@@ -368,7 +381,9 @@ function Placement({
   target,
   isNight,
   onPlace,
+  partner = false,
 }: {
+  partner?: boolean;
   target: BlueprintTarget;
   isNight: boolean;
   onPlace: (target: BlueprintTarget) => void;
@@ -390,14 +405,15 @@ function Placement({
           if (event.delta < 7) onPlace(target);
         }}
       />
-      <Html center position={center} zIndexRange={[5, 1]}>
+      <Html center position={center} zIndexRange={partner ? [3, 2] : [5, 4]}>
         <button
           type="button"
           className="place-spot"
-          aria-label={`Place ${def.label} here`}
-          data-testid="place-brick"
+          aria-label={`Space for ${def.label}`}
+          data-fit={target.targetId}
+          data-testid={partner ? 'partner-fit' : 'place-brick'}
           onClick={() => onPlace(target)}
-          autoFocus
+          autoFocus={!partner}
         />
       </Html>
     </>
