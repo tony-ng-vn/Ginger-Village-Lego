@@ -228,3 +228,27 @@ The initial response still includes 20 homes.
 
 Eight fixed day and night PNGs matched byte for byte across the empty and mixed streets.
 Moving snow and the camera made unrestricted recordings differ between runs.
+
+### Finding the next pair
+
+Run `node bench/book.mjs bench-results/book.json` at ba54646 and again on the current checkout.
+The script compares the page and both progress counters for 115,740 states including legacy saves, mixed pair order, duplicate targets and every single removal from every prefix.
+Compare the checksum and SHA-256 digest as well as timings.
+Both versions produced `90445988edf8b17d1c8ebcb470c182d7568b8c9c4a96c4bf2d94945b574b60fe`.
+
+These are median thread CPU microseconds on the M4 Pro, seven batches after two warmups.
+The freshly copied arrays and JSON round trips exercise different string representations.
+The 50 complete books per batch alternate which partner starts each pair.
+
+| Work | Before | After |
+| --- | ---: | ---: |
+| Next page, fresh array near the end | 7.313 | 0.366 |
+| Both progress counters | 5.450 | 0.359 |
+| Next page after restoring JSON | 6.270 | 0.996 |
+| Next page after an undo | 5.707 | 3.127 |
+| Apply a placement and project one view | 16.857 | 6.628 |
+| Apply 230 moves to finish a house | 1827.260 | 279.840 |
+
+The book checks each pair in either order before using the number of pairs as the page.
+A missing earlier brick, decoration or classic house still uses the full lookup.
+Room storage, rendering and partner latency are outside these timings.
