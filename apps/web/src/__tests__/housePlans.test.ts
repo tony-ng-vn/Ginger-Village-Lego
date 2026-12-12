@@ -1,8 +1,9 @@
 import { expect, it } from 'vitest';
 import {
   BRICK_CATALOG_BY_KIND, CANONICAL_BLUEPRINT, getOccupiedCells, isWithinPlotBounds,
+  claimBuilderSlot, createInitialPlotState, placeBrick,
 } from '@gingerbread/domain';
-import { housePlans, planBook, planForRoom, planStamp, displayBricks } from '../lib/housePlans';
+import { housePlans, planBook, planForRoom, planStamp, displayBricks, planStep, roomColor, roomPlacement } from '../lib/housePlans';
 
 it('keeps the original book and gives each of the next twenty houses a different roof', () => {
   expect(housePlans).toHaveLength(21);
@@ -61,4 +62,42 @@ it('restores a room and its published house without depending on the invitation 
   }
   expect(planForRoom([], 'chalet')).toBe(housePlans[1]);
   expect(planForRoom([], 'missing')).toBe(housePlans[0]);
+});
+
+it('finishes the twenty new books in real rooms, including both orders on a page', () => {
+  const now = '2026-12-12T16:00:00Z';
+  for (const p of housePlans.slice(1)) {
+    const room = createInitialPlotState({ plotId: 'room', publicId: 'public', creatorNickname: 'Mia', now });
+    const pair = claimBuilderSlot(room, { slot: 'B', nickname: 'Noah', now });
+    if (!pair.ok) throw new Error(pair.error.message);
+    let current = pair.value.state;
+    for (let i = 0; i < 230; i++) {
+      const slot = i % 4 === 1 || i % 4 === 2 ? 'A' : 'B';
+      const step = planStep(p, current.placedBricks, current.stage)!;
+      const piece = step[slot]!;
+      const command = roomPlacement(p, piece, 'brk_' + i);
+      const result = placeBrick(current, { ...command, actorSlot: slot, now });
+      if (!result.ok) throw new Error(p.id + ' ' + result.error.message);
+      current = result.value.state;
+      const [seen] = displayBricks(p, current.placedBricks.slice(-1));
+      if (seen!.brickKind !== piece.brickKind || seen!.colorVariant !== piece.defaultColorVariant ||
+        seen!.grid.x !== piece.grid.x || seen!.grid.y !== piece.grid.y || seen!.grid.z !== piece.grid.z) {
+        throw new Error(p.id + ' changed a brick on reload, step ' + step.number);
+      }
+    }
+    expect(current.lightsOnFinaleTriggered).toBe(true);
+    expect(planForRoom(current.placedBricks)).toBe(p);
+  }
+});
+
+it('can repaint a projected brick even when the saved part has a different finish', () => {
+  const plan = housePlans[1]!;
+  const pane = planBook(plan).find(p => p.brickKind === 'sugar_pane' && p.grid.y === 5)!;
+  for (const color of BRICK_CATALOG_BY_KIND.sugar_pane.colorVariants) {
+    const stored = roomPlacement(plan, pane, 'brk_1');
+    const colorVariant = roomColor(plan, pane.targetId, color.key);
+    expect(BRICK_CATALOG_BY_KIND[stored.brickKind].colorVariants.some(v => v.key === colorVariant)).toBe(true);
+    const [shown] = displayBricks(plan, [{ ...stored, placedAtSeq: 1, placedBy: pane.kit, colorVariant }]);
+    expect(shown?.colorVariant).toBe(color.key);
+  }
 });
