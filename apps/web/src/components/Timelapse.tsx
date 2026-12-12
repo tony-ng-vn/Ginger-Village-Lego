@@ -6,7 +6,9 @@ import '../styles/film.css';
 
 function videoFormat() {
   if (typeof MediaRecorder === 'undefined' || !HTMLCanvasElement.prototype.captureStream) return;
-  return ['video/mp4', 'video/webm;codecs=vp8', 'video/webm'].find(type => MediaRecorder.isTypeSupported(type));
+  // Some browsers default to VP9 even inside MP4. Prefer a phone-friendly H.264 movie.
+  return ['video/mp4;codecs=avc3.4d002a', 'video/mp4;codecs=avc1.4d002a', 'video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp8', 'video/webm']
+    .find(type => MediaRecorder.isTypeSupported(type));
 }
 
 function stop(recorder?: MediaRecorder) {
