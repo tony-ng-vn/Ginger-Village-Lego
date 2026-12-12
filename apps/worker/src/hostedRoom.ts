@@ -4,6 +4,7 @@ import {
 } from '@gingerbread/domain';
 import type { Env } from './env.js';
 import { errorResponse, jsonResponse } from './errors.js';
+import { ownsSeat, privateRoom, type RoomState } from './builderKeys.js';
 import { PlotRoom } from './plotRoom.js';
 import { encodeRoom, readRoom, roomFormat } from './roomStorage.js';
 
@@ -29,10 +30,17 @@ export function hostedRoom(env: Env, id: string) {
               version = object?.etag;
               return object ? readRoom(object) : undefined;
             },
-            async put(_, state) {
+            async put(_, state: RoomState) {
               const saved = await bucket.put(key, await encodeRoom(state), {
                 onlyIf: version ? { etagMatches: version } : { etagDoesNotMatch: '*' },
-                customMetadata: { format: roomFormat, paired: state.builders.B ? 'yes' : 'no' },
+                customMetadata: {
+                  format: roomFormat, paired: state.builders.B ? 'yes' : 'no',
+                  // Conditional reads have metadata, but no body to check the seat against.
+                  ...(state.seatKeys && {
+                    A: state.seatKeys.A?.devices.join(',') ?? '',
+                    B: state.seatKeys.B?.devices.join(',') ?? '',
+                  }),
+                },
               });
               if (!saved) {
                 conflict = true;
@@ -91,7 +99,7 @@ function readHand(slot: BuilderSlot, value: unknown): Hand {
   return hand;
 }
 
-export async function syncBrowser(request: Request, env: Env, id: string) {
+export async function syncBrowser(request: Request, env: Env, id: string, proof: string | null) {
   const body = await request.json<{
     slot: BuilderSlot; after: number; changes?: boolean; revision?: number;
     session?: string; direct?: string; version?: string; heartbeat?: boolean; hand?: unknown;
@@ -112,7 +120,8 @@ export async function syncBrowser(request: Request, env: Env, id: string) {
       'SELECT hand_json FROM private_hands WHERE plot_id = ? AND slot = ? AND updated_ms > ?',
     ).bind(id, other, Date.now() - 18000).first<{ hand_json: string }>(),
   ]);
-  if (!room || (slot === 'B' && room.customMetadata?.paired !== 'yes')) {
+  if (!room || (privateRoom(id) && !ownsSeat(room.customMetadata?.[slot]?.split(','), proof)) ||
+      (slot === 'B' && room.customMetadata?.paired !== 'yes')) {
     return errorResponse(request, env, 403, 'UNAUTHORIZED', 'Join the house first.', privacy);
   }
 

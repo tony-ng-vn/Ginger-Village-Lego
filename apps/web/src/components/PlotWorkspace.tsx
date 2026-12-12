@@ -85,6 +85,7 @@ export interface PlotWorkspaceProps {
   canRewatchReplay?: boolean;
   onSkipReplay?: () => void;
   onRewatchReplay?: () => void;
+  onBuilderOptions?: { label: string; open: () => void };
   onOpenShareModal?: () => void;
   onExecuteCommand: (command: BrowserCommand) => Promise<{ ok: boolean; errorMessage?: string }>;
   onUploadPhoto?: (blob: Blob) => Promise<string>;
@@ -121,6 +122,7 @@ export function PlotWorkspace({
   onSkipReplay,
   onRewatchReplay,
   onOpenShareModal,
+  onBuilderOptions,
   onExecuteCommand,
   onUploadPhoto,
   onLoadPhotoUrl,
@@ -702,7 +704,7 @@ export function PlotWorkspace({
                       onOpenShareModal?.();
                     }}
                   >
-                    Private link
+                    House invitation
                   </button>
                   {welcoming && !roofLifted && (
                     <button
@@ -848,6 +850,12 @@ export function PlotWorkspace({
                     {isNight ? 'Dusk' : 'Night'}
                   </button>
                   <button onClick={onToggleMute}>{isMuted ? 'Turn sound on' : 'Mute sound'}</button>
+                  {onBuilderOptions && (
+                    <button onClick={() => {
+                      setMenuOpen(false);
+                      onBuilderOptions.open();
+                    }}>{onBuilderOptions.label}</button>
+                  )}
                   <button onClick={onNavigateVillage}>Back to clearing</button>
                 </div>
               </>

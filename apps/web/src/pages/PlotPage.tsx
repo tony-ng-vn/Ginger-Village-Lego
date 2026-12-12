@@ -21,6 +21,7 @@ import {
   executePlotCommand,
   fetchSurprisePhotoObjectUrl,
   getPlot,
+  forgetBuilderSlot,
   getPlotWebSocketUrl,
   loadBuilderSlot,
   publishPlot,
@@ -28,6 +29,7 @@ import {
   uploadSurprisePhoto,
 } from '../lib/api';
 import { clueSignal } from '../lib/puzzles';
+import { rememberBook, forgetBook } from '../lib/recentHouse';
 import { recordFinish } from '../lib/album';
 import { cottage, planForRoom } from '../lib/housePlans';
 import type { MovingBricks } from '../lib/brickFeedback';
@@ -38,6 +40,7 @@ import { usePartnerHand } from '../lib/usePartnerHand';
 import { browserSync } from '../lib/browserSync';
 import { cozyAudio } from '../lib/audio';
 import {
+  BuilderKeyModal,
   ChooseBuilderModal,
   JoinPartnerModal,
   SharePairLinkModal,
@@ -52,19 +55,23 @@ interface PlotPageProps {
   onOpenTown?: (path: string) => void;
   pairKey: string;
   initialPlot?: BuilderPlotView;
+  initialPersonal?: boolean;
   isMuted: boolean;
   onToggleMute: () => void;
   onNavigateVillage: () => void;
   onLeaveHouse: () => void;
+  onReopen: () => void;
 }
 
 export function PlotPage({
   pairKey,
   initialPlot,
+  initialPersonal,
   isMuted,
   onToggleMute,
   onNavigateVillage,
   onLeaveHouse,
+  onReopen,
   onOpenTown,
 }: PlotPageProps) {
   // A returning player can tap a piece immediately, with no cover gesture.
@@ -72,11 +79,13 @@ export function PlotPage({
 
   const [plotMeta, setPlotMeta] = useState<GetPlotResponse | null>(null);
   const [plot, setPlot] = useState<BuilderPlotView | null>(initialPlot ?? null);
+  const personal = initialPersonal ?? plotMeta?.personal ?? false;
   const viewerSlot = plot?.viewerSlot ?? null;
   const [joining, setJoining] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [loadError, setLoadError] = useState<'link' | 'connection' | null>(null);
 
+  const [showKey, setShowKey] = useState(false);
   const [showShareModal, setShowShareModal] = useState(Boolean(initialPlot));
 
   const notifyPeer = useRef<ReturnType<typeof browserSync>['notify'] | null>(null);
@@ -184,7 +193,7 @@ export function PlotPage({
     setJoining(true);
     try {
       const claimed = await claimPlotSlot(pairKey, { slot: 'B', nickname });
-      saveBuilderSlot(claimed.plot.plotId, claimed.slot);
+      if (!personal) saveBuilderSlot(claimed.plot.plotId, claimed.slot);
       setPlot(claimed.plot);
     } catch (error) {
       const conflict = error instanceof ApiClientError && error.status === 409;
@@ -193,7 +202,10 @@ export function PlotPage({
       // another attempt, but never infer identity from a rejected claim.
       const meta = await getPlot(pairKey);
       if (!meta.builders.B) throw error;
-      if (conflict || meta.builders.B.nickname !== nickname) setPlotMeta(meta);
+      if (meta.personal) {
+        setPlotMeta(meta);
+        if (meta.plot) setPlot(meta.plot);
+      } else if (conflict || meta.builders.B.nickname !== nickname) setPlotMeta(meta);
       else await loadPlotForSlot('B');
     } finally {
       setJoining(false);
@@ -218,7 +230,8 @@ export function PlotPage({
       try {
         const meta = await getPlot(pairKey);
         if (!active) return;
-        const saved = loadBuilderSlot(meta.plotId);
+        if (meta.personal && !meta.plot) forgetBook(pairKey);
+        const saved = !meta.personal && loadBuilderSlot(meta.plotId);
         // Wait for the remembered seat before offering the other builder's place.
         const room = saved && meta.builders[saved] ? await getPlot(pairKey, saved) : meta;
         if (!active) return;
@@ -236,7 +249,7 @@ export function PlotPage({
 
   const choosing = !viewerSlot && !joining && !!plotMeta;
   useEffect(() => {
-    if (!choosing) return;
+    if (!choosing || personal) return;
     let active = true;
     let timer: ReturnType<typeof setTimeout>;
     async function refresh() {
@@ -251,7 +264,7 @@ export function PlotPage({
       active = false;
       clearTimeout(timer);
     };
-  }, [choosing, pairKey]);
+  }, [choosing, pairKey, personal]);
 
   const receipts = useMemo(() => viewerSlot && new ReplayReceipts(
     async seq => (await ackReplay(pairKey, viewerSlot, seq)).lastSeenSeq,
@@ -598,6 +611,11 @@ export function PlotPage({
     [pairKey, plan],
   );
 
+  const paired = personal && !!plot?.builders.B;
+  useEffect(() => {
+    if (paired) rememberBook(pairUrl);
+  }, [paired, pairUrl]);
+
   if (loadError) {
     return <InvitationHelp onBack={onNavigateVillage} onRetry={loadError === 'connection' ? retry : undefined} />;
   }
@@ -611,11 +629,22 @@ export function PlotPage({
           slotAName={plotMeta.builders.A.nickname}
           houseTitle={plotMeta.title}
           onClaimB={joinHouse}
-          onSelectExistingA={() => loadPlotForSlot('A')}
+          onBack={onNavigateVillage}
+          onSelectExistingA={personal ? undefined : () => loadPlotForSlot('A')}
         />
       );
     }
 
+    if (personal) {
+      return (
+        <Arrival title={plotMeta.title} instruction="Both builders have joined.">
+          <div className="invitation-note join-note">
+            <p>Open this invitation on the phone or computer you used before, or use your private builder link.</p>
+            <button className="brick-button" onClick={onNavigateVillage}>Back to clearing</button>
+          </div>
+        </Arrival>
+      );
+    }
     if (plotMeta.builders.A && plotMeta.builders.B) {
       return (
         <ChooseBuilderModal
@@ -682,15 +711,31 @@ export function PlotPage({
           sendLive({ type: 'emote', slot: viewerSlot, emote });
         }}
         onCursorMove={handleCursorMove}
+        onBuilderOptions={personal ? { label: 'My builder key', open: () => setShowKey(true) } : {
+          label: 'Change builder',
+          open() {
+            forgetBuilderSlot(plot.plotId);
+            onReopen();
+          },
+        }}
         onNavigateVillage={onLeaveHouse}
         justPlacedMap={justPlacedMap}
         bursts={bursts}
         onTriggerBurst={addBurst}
       />
 
+      {showKey && (
+        <BuilderKeyModal pairKey={pairKey} pairUrl={pairUrl} slot={viewerSlot}
+          name={plot.builders[viewerSlot]!.nickname} onClose={() => setShowKey(false)} onLeave={() => {
+            forgetBook(pairKey);
+            onReopen();
+          }} />
+      )}
+
       {showShareModal && (
         <SharePairLinkModal
           pairUrl={pairUrl}
+          personal={personal}
           partnerJoined={partnerJoined}
           onClose={() => setShowShareModal(false)}
         />

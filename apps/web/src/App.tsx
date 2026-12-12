@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import { readPairKey, type BuilderPlotView } from '@gingerbread/domain';
 import { createPlot, saveBuilderSlot } from './lib/api';
+import { RestoreBuilder } from './components/PairOnboardingOverlay';
 import { InvitationHelp } from './components/Arrival';
+import { recentBook } from './lib/recentHouse';
 import { cozyAudio } from './lib/audio';
 import { TownPage } from './pages/TownPage';
 import { PlansPage } from './pages/PlansPage';
@@ -16,7 +18,8 @@ type RouteState =
   | { kind: 'village' }
   | { kind: 'broken' }
   | { kind: 'clearing' }
-  | { kind: 'plot'; pairKey: string; initialPlot?: BuilderPlotView };
+  | { kind: 'restore'; pairKey: string; token: string }
+  | { kind: 'plot'; pairKey: string; initialPlot?: BuilderPlotView; personal?: boolean };
 
 function parsePathname(pathname: string): RouteState {
   const clean = pathname.replace(/\/+$/, '') || '/';
@@ -27,6 +30,8 @@ function parsePathname(pathname: string): RouteState {
   }
   if (clean === '/plot' || clean.startsWith('/plot/')) {
     const pairKey = readPairKey(clean.slice(6));
+    const token = /^#key=([a-zA-Z0-9_-]{32})$/.exec(window.location.hash)?.[1];
+    if (pairKey && token) return { kind: 'restore', pairKey, token };
     return pairKey ? { kind: 'plot', pairKey } : { kind: 'broken' };
   }
   return { kind: 'clearing' };
@@ -34,8 +39,16 @@ function parsePathname(pathname: string): RouteState {
 
 export function App() {
   const [route, setRoute] = useState<RouteState>(() => parsePathname(window.location.pathname));
+  const [visit, setVisit] = useState(0);
   const [isNight, setIsNight] = useState(false);
   const [isMuted, setIsMuted] = useState(() => cozyAudio.isMuted());
+
+  // A private link is for a deliberate transfer. Never put the token in an invitation or the back stack.
+  useLayoutEffect(() => {
+    if (window.location.hash.startsWith('#key=')) {
+      history.replaceState(history.state, '', location.pathname + location.search);
+    }
+  }, [route]);
 
   useEffect(() => {
     const onPopState = () => {
@@ -65,11 +78,11 @@ export function App() {
   }, [navigate]);
 
   const createHouse = useCallback(async (nickname: string, title?: string, plan: HousePlan = cottage) => {
-    const { plot, pairKey, slot } = await createPlot(nickname, title);
-    saveBuilderSlot(plot.plotId, slot);
+    const { plot, pairKey, slot, personal } = await createPlot(nickname, title);
+    if (!personal) saveBuilderSlot(plot.plotId, slot);
     // Only the creator has this first view. The invitation URL carries no seat.
     const query = plan === cottage ? '' : '?plan=' + plan.id;
-    navigate('/plot/' + encodeURIComponent(pairKey) + query, { kind: 'plot', pairKey, initialPlot: plot });
+    navigate('/plot/' + encodeURIComponent(pairKey) + query, { kind: 'plot', pairKey, initialPlot: plot, personal });
   }, [navigate]);
 
   if (route.kind === 'town') {
@@ -85,18 +98,30 @@ export function App() {
   }
 
   if (route.kind === 'clearing') {
-    // The invitation stays on the previous history entry. Only mark the way back.
-    const canResume = window.history.state?.fromBook === true && window.history.length > 1;
-    return <ClearingPage onCreate={createHouse} onResume={canResume ? () => window.history.back() : undefined} />;
+    const previous = window.history.state?.fromBook === true && window.history.length > 1;
+    const recent = !previous && recentBook();
+    const resume = previous ? () => window.history.back()
+      : recent ? () => navigate(recent, parsePathname(recent.split('?')[0]!)) : undefined;
+    return <ClearingPage onCreate={createHouse} onResume={resume} />;
+  }
+
+  if (route.kind === 'restore') {
+    return <RestoreBuilder pairKey={route.pairKey} token={route.token}
+      onOpen={() => setRoute({ kind: 'plot', pairKey: route.pairKey })} />;
   }
 
   if (route.kind === 'plot') {
     return (
       <PlotPage
-        key={route.pairKey}
+        key={route.pairKey + ':' + visit}
+        onReopen={() => {
+          setVisit(v => v + 1);
+          setRoute({ kind: 'plot', pairKey: route.pairKey });
+        }}
         onOpenTown={path => navigate(path, { kind: 'town' })}
         pairKey={route.pairKey}
         initialPlot={route.initialPlot}
+        initialPersonal={route.personal}
         isMuted={isMuted}
         onToggleMute={handleToggleMute}
         onNavigateVillage={handleNavigateVillage}

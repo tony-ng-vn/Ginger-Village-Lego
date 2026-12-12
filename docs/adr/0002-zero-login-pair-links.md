@@ -1,5 +1,7 @@
 # Zero-login Pair Links instead of user accounts
 
+[ADR 0007](0007-builder-keys.md) replaces seat selection for new browser houses.
+
 **Builders** create and return to a **Plot** through a private **Pair Link** with a chosen nickname rather than signing up for an account. Visitors land directly in the snowy **Village** and can start a **House** or join a partner in seconds from any desktop or mobile browser.
 
 ## Considered Options

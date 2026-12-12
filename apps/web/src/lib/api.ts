@@ -105,7 +105,7 @@ export async function createPlot(
   const res = await fetch('/api/plots', {
     method: 'POST',
     headers: jsonHeaders,
-    body: JSON.stringify({ nickname, ...(title ? { title } : {}) }),
+    body: JSON.stringify({ nickname, personal: true, ...(title ? { title } : {}) }),
   });
   return parseResponse<CreatePlotResponse>(res);
 }
@@ -141,6 +141,24 @@ export function claimPlotSlot(
     headers: jsonHeaders,
     body: JSON.stringify(payload),
   });
+}
+
+function builderAccess<T>(pairKey: string, action: 'restore' | 'key' | 'leave', data: object) {
+  return roomRequest<T>('/api/plots/' + encodeURIComponent(pairKey) + '/' + action, {
+    method: 'POST', headers: jsonHeaders, body: JSON.stringify(data),
+  });
+}
+
+export function restoreBuilder(pairKey: string, token: string) {
+  return builderAccess(pairKey, 'restore', { token });
+}
+
+export function makeBuilderKey(pairKey: string, slot: BuilderSlot) {
+  return builderAccess<{ token: string }>(pairKey, 'key', { slot });
+}
+
+export function forgetDevice(pairKey: string, slot: BuilderSlot) {
+  return builderAccess(pairKey, 'leave', { slot });
 }
 
 // Both builders use the time assigned by the room when a brick is saved.
@@ -254,6 +272,14 @@ export function saveBuilderSlot(plotId: string, slot: BuilderSlot): void {
     localStorage.setItem(`${SLOT_STORAGE_PREFIX}${plotId}`, JSON.stringify({ plotId, slot }));
   } catch {
     // Ignore storage quota / private browsing errors
+  }
+}
+
+export function forgetBuilderSlot(plotId: string) {
+  try {
+    localStorage.removeItem(SLOT_STORAGE_PREFIX + plotId);
+  } catch {
+    // This browser never saved a seat.
   }
 }
 

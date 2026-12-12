@@ -165,7 +165,8 @@ async function build() {
   table.phase('settle');
   await delay(2300);
   table.phase('verify');
-  const snapshot = await fetch(table.url + '/api/plots/' + new URL(invite).pathname.split('/').pop() + '?slot=A');
+  const snapshot = await left.request.get(table.url + '/api/plots/' + new URL(invite).pathname.split('/').pop() + '?slot=A');
+  assert.equal(snapshot.status(), 200);
   const { plot } = await snapshot.json();
   assert.equal(plot.placedBricks.length, scenario === 'idle' ? 0 : 2 * steps);
   if (steps === 115 && scenario === 'build') assert(plot.lightsOnFinaleTriggered);

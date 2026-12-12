@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type FormEvent } from 'react';
+import { ApiClientError, forgetDevice, makeBuilderKey, restoreBuilder } from '../lib/api';
 import { Arrival } from './Arrival';
 import { BuilderPortrait } from './BuilderPortrait';
 import {
@@ -11,7 +12,8 @@ interface JoinPartnerModalProps {
   slotAName: string;
   houseTitle: string;
   onClaimB: (nickname: string) => Promise<void>;
-  onSelectExistingA: () => Promise<void>;
+  onBack: () => void;
+  onSelectExistingA?: () => Promise<void>;
 }
 
 export function JoinPartnerModal({
@@ -19,6 +21,7 @@ export function JoinPartnerModal({
   houseTitle,
   onClaimB,
   onSelectExistingA,
+  onBack,
 }: JoinPartnerModalProps) {
   const [nickname, setNickname] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -44,7 +47,7 @@ export function JoinPartnerModal({
   async function resume() {
     setSubmitting(true);
     try {
-      await onSelectExistingA();
+      await onSelectExistingA?.();
     } catch {
       setSubmitting(false);
       setError('Could not open your house. Please try again.');
@@ -62,8 +65,11 @@ export function JoinPartnerModal({
         {error && <p role="alert" className="error-text">{error}</p>}
         <button type="submit" className="brick-button" data-seat="B" data-testid="join-claim-btn"
           disabled={submitting} aria-busy={submitting}>{submitting ? 'Opening the book...' : 'Build together'}</button>
-        <button type="button" className="text-link" data-testid="resume-slot-a-btn"
-          onClick={resume} disabled={submitting}>I&apos;m {slotAName}</button>
+        {onSelectExistingA && (
+          <button type="button" className="text-link" data-testid="resume-slot-a-btn"
+            onClick={resume} disabled={submitting}>Return as {slotAName} on this older invitation</button>
+        )}
+        <button type="button" className="text-link" onClick={onBack} disabled={submitting}>Back to clearing</button>
       </form>
     </Arrival>
   );
@@ -112,26 +118,34 @@ export function ChooseBuilderModal({ houseTitle, builderA, builderB, online, onC
   );
 }
 
-interface SharePairLinkModalProps {
-  pairUrl: string;
-  partnerJoined: boolean;
+function PaperDialog({ label, onClose, children }: {
+  label: string;
   onClose: () => void;
-}
-
-export function SharePairLinkModal({
-  pairUrl,
-  partnerJoined,
-  onClose,
-}: SharePairLinkModalProps) {
+  children: ReactNode;
+}) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const input = useRef<HTMLInputElement>(null);
-  const [notice, setNotice] = useState<'copied' | 'manual' | null>(null);
-
   useLayoutEffect(() => {
     const node = dialog.current!;
     node.showModal();
     return () => node.close();
   }, []);
+
+  return (
+    <dialog ref={dialog} className="invitation-dialog" aria-label={label}
+      onCancel={event => {
+        event.preventDefault();
+        onClose();
+      }}>
+      <div className="invitation-note">
+        {children}
+      </div>
+    </dialog>
+  );
+}
+
+function useCopyLink(pairUrl: string) {
+  const input = useRef<HTMLInputElement>(null);
+  const [notice, setNotice] = useState<'copied' | 'manual' | null>(null);
 
   useEffect(() => {
     if (notice !== 'copied') return;
@@ -162,57 +176,177 @@ export function SharePairLinkModal({
     setNotice('copied');
   }
 
+  function copyManually() {
+    selectLink();
+    setNotice('manual');
+  }
+
+  return { input, handleCopy, notice, copyManually };
+}
+
+interface SharePairLinkModalProps {
+  personal: boolean;
+  pairUrl: string;
+  partnerJoined: boolean;
+  onClose: () => void;
+}
+
+export function SharePairLinkModal({
+  pairUrl,
+  personal,
+  partnerJoined,
+  onClose,
+}: SharePairLinkModalProps) {
+  const { input, handleCopy, notice, copyManually } = useCopyLink(pairUrl);
+
   async function handleShare() {
     try {
       await navigator.share({
         title: 'Build a Gingerbread House with me!',
-        text: 'I have half the pieces. Will you build the other half?',
+        text: partnerJoined ? 'Here is our house.' : 'I have half the pieces. Will you build the other half?',
         url: pairUrl,
       });
     } catch (error) {
       if (error instanceof DOMException && error.name === 'AbortError') return;
-      selectLink();
-      setNotice('manual');
+      copyManually();
     }
   }
 
   return (
-    <dialog ref={dialog} className="invitation-dialog" aria-label="Share Pair Link"
-      onCancel={event => {
-        event.preventDefault();
-        onClose();
-      }}>
-      <div className="invitation-note">
-        <div className="invitation-picture" aria-hidden="true" />
-        <h2>{partnerJoined ? 'Your house key' : 'A seat for two'}</h2>
-        <p role="status">
-          {notice === 'manual' ? 'Copy the selected link and send it to your partner.' :
-            partnerJoined ? 'Keep this link to come back to your house.' :
-            'Send this link to your partner. You each have half the pieces.'}
-        </p>
-        <input
-          ref={input}
-          className="cozy-input"
-          type="text"
-          aria-label="Invitation link"
-          readOnly
-          value={pairUrl}
-          data-testid="pair-link-input"
-          onFocus={(e) => e.currentTarget.select()}
-        />
+    <PaperDialog label="Share Pair Link" onClose={onClose}>
+      <div className="invitation-picture" aria-hidden="true" />
+      <h2>{partnerJoined ? 'Your house' : 'A seat for two'}</h2>
+      <p role="status">
+        {notice === 'manual' ? 'Copy the selected link and send it to your partner.' :
+          partnerJoined ? 'Keep this link to come back to your house.' :
+          'Send this link to your partner. You each have half the pieces.'}
+      </p>
+      <input
+        ref={input}
+        className="cozy-input"
+        type="text"
+        aria-label="Invitation link"
+        readOnly
+        value={pairUrl}
+        data-testid="pair-link-input"
+        onFocus={(e) => e.currentTarget.select()}
+      />
 
-        <div className="invitation-actions">
-          {typeof navigator.share === 'function' && (
-            <button type="button" className="brick-button" data-seat="B" onClick={handleShare}>Share</button>
-          )}
-          <button type="button" className="brick-button" data-testid="pair-link-copy-btn" onClick={handleCopy}
-            autoFocus aria-live="polite">
-            {notice === 'copied' ? 'Copied' : 'Copy invitation'}
-          </button>
-        </div>
-        <small>Anyone with the link can join as either builder.</small>
-        <button type="button" className="text-link" onClick={onClose} aria-label="Close">Back to the book</button>
+      <div className="invitation-actions">
+        {typeof navigator.share === 'function' && (
+          <button type="button" className="brick-button" data-seat="B" onClick={handleShare}>Share</button>
+        )}
+        <button type="button" className="brick-button" data-testid="pair-link-copy-btn" onClick={handleCopy}
+          autoFocus aria-live="polite">
+          {notice === 'copied' ? 'Copied' : 'Copy invitation'}
+        </button>
       </div>
-    </dialog>
+      <small>{personal
+        ? partnerJoined ? 'Only your saved devices can return. Use My builder key to switch devices.'
+          : 'The first person to join takes the other seat. Your own seat stays on this device.'
+        : 'Anyone with this older link can return as either builder.'}</small>
+      <button type="button" className="text-link" onClick={onClose} aria-label="Close">Back to the book</button>
+    </PaperDialog>
+  );
+}
+
+interface BuilderKeyModalProps {
+  pairKey: string;
+  pairUrl: string;
+  name: string;
+  slot: BuilderSlot;
+  onClose: () => void;
+  onLeave: () => void;
+}
+
+export function BuilderKeyModal({ pairKey, pairUrl, name, slot, onClose, onLeave }: BuilderKeyModalProps) {
+  const [key, setKey] = useState('');
+  const [leaving, setLeaving] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(false);
+  const { input, handleCopy, notice } = useCopyLink(key);
+
+  async function update(action: 'leave' | 'key') {
+    setBusy(true);
+    setError(false);
+    try {
+      if (action === 'leave') {
+        await forgetDevice(pairKey, slot);
+        onLeave();
+      } else {
+        const { token } = await makeBuilderKey(pairKey, slot);
+        setKey(pairUrl + '#key=' + token);
+      }
+    } catch {
+      setError(true);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <PaperDialog label="My builder key" onClose={onClose}>
+      <BuilderPortrait slot={slot} />
+      <h2>{leaving ? 'Change builder?' : 'Your seat, ' + name}</h2>
+      {leaving ? (
+        <p>Your seat stays saved. Keep a private link before signing out of your only device.</p>
+      ) : !key && <p>This device remembers you. Save a link to return on another device.</p>}
+      {key ? (
+        <>
+          <small>Keep this one-use link private. It opens your seat on another device.</small>
+          <input className="cozy-input" ref={input} readOnly aria-label="Your one-use link"
+            onFocus={event => event.currentTarget.select()} value={key} />
+          <button className="brick-button" data-seat={slot} onClick={handleCopy} aria-live="polite">
+            {notice === 'copied' ? 'Copied' : 'Copy my private link'}
+          </button>
+          {notice === 'manual' && <p role="status">Copy the selected link and keep it private.</p>}
+        </>
+      ) : (
+        <>
+          <button className="brick-button" data-seat={slot} disabled={busy} onClick={() => update('key')}>
+            Make a private link
+          </button>
+          <small>A new link replaces your last unused one.</small>
+        </>
+      )}
+      {error && <p className="error-text" role="alert">Could not update this device. Please try again.</p>}
+      <button className="text-link" disabled={busy} onClick={() => leaving ? update('leave') : setLeaving(true)}>
+        {leaving ? 'Forget me here' : 'Change builder'}
+      </button>
+      <button className="text-link" onClick={onClose} disabled={busy}>Back to the book</button>
+    </PaperDialog>
+  );
+}
+
+export function RestoreBuilder({ pairKey, token, onOpen }: {
+  pairKey: string;
+  token: string;
+  onOpen: () => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  async function useKey() {
+    setBusy(true);
+    setError('');
+    try {
+      await restoreBuilder(pairKey, token);
+      onOpen();
+    } catch (e) {
+      setError(e instanceof ApiClientError && e.status === 403
+        ? 'This link no longer works. Make a fresh one on your other device.'
+        : 'Could not confirm the transfer. Open the invitation to check your seat.');
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Arrival title="Welcome home" instruction="Your private builder key">
+      <div className="invitation-note join-note">
+        <p>Use this one-time link on your own device. If a friend sent it, ask for the invitation instead.</p>
+        {error && <p role="alert" className="error-text">{error}</p>}
+        <button className="brick-button" disabled={busy} onClick={useKey}>Use my key</button>
+        <button className="text-link" disabled={busy} onClick={onOpen}>Open invitation</button>
+      </div>
+    </Arrival>
   );
 }
