@@ -129,7 +129,7 @@ export function BookCamera({ section, rear = false, heart = false }: { section: 
   useLayoutEffect(() => {
     if (!(camera instanceof THREE.PerspectiveCamera)) return;
     const pitch = section === 1 ? .715 : section === 2 ? .648 : section === 3 ? .54 : .375;
-    const yaw = (section === 1 ? .048 : section === 2 ? .22 : .35) + (rear ? Math.PI : 0);
+    const yaw = (section === 1 ? .048 : section === 2 ? .137 : .313) + (rear ? Math.PI : 0);
     camera.position.setFromSphericalCoords(distance, Math.PI / 2 - pitch, yaw);
     camera.position.y += height;
     camera.setViewOffset(

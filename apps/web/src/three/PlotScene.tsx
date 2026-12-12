@@ -338,7 +338,7 @@ export function PlotScene({
             rotation={brick.rotation}
             colorVariant={brick.colorVariant}
             layer={brick.layer}
-            isNight={half || pane ? windowLit : isNight}
+            isNight={half || pane || brick.brickKind === 'light_strip' ? windowLit : isNight}
             roofLifted={roofLifted}
             justPlacedAt={half && brick.targetId ? undefined : justPlacedMap[brick.brickId]}
             grip={!isReplaying && !(half && brick.targetId) && justPlacedMap[brick.brickId] !== undefined

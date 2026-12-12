@@ -7,6 +7,9 @@ import {
   BRICK_CATALOG_BY_KIND, getColorVariantSpec,
   type BrickKind, type ColorVariantSpec,
 } from '@gingerbread/domain';
+import { glowMap } from './Lanterns';
+import { DoorPosts } from './Confections';
+import { useReducedMotion } from '../lib/useReducedMotion';
 import { biscuit } from './miniatures';
 import { hasPiping, type StudGroup } from './studGroups';
 import { gridToWorldCenter, rotationToRadians } from './coords';
@@ -136,20 +139,47 @@ const frame = new THREE.ExtrudeGeometry(pane, {
   depth: 0.055, bevelThickness: 0.02, bevelSize: 0.025, bevelSegments: 2, curveSegments: 9,
 });
 
+function CandleGlow({ size, power }: { size: number; power: number }) {
+  const light = useRef<THREE.SpriteMaterial>(null!);
+  const still = useReducedMotion();
+  useFrame(({ clock }) => {
+    const t = clock.elapsedTime;
+    light.current.opacity = power * (still ? 1 : 1 + .085 * Math.sin(t * 3) + .042 * Math.cos(t * 10.2));
+  });
+  return (
+    <sprite scale={[size, size, 1]} position={[0, 0, .71]} raycast={() => null}>
+      <spriteMaterial ref={light} map={glowMap} transparent color="#ff8a24" blending={THREE.AdditiveBlending}
+        toneMapped={false} depthWrite={false} />
+    </sprite>
+  );
+}
+
 function HalfWindow({ left, night }: { left: boolean; night: boolean }) {
   return (
-    <group position={[left ? 1 : -1, -0.13, 0.5]} scale={[left ? -1 : 1, 1, 1]}>
-      <mesh geometry={frame} scale={[0.98, 1, 1]} castShadow>
-        <meshStandardMaterial color="#ffefc5" roughness={0.32} />
+    <group position={[left ? 1 : -1, -.12, .5]} scale={[left ? -1 : 1, 1, 1]}>
+      <mesh geometry={frame} scale={[1.12, 1.13, 1]} castShadow>
+        <meshStandardMaterial color="#ffefc5" roughness={.32} />
       </mesh>
-      <mesh geometry={frame} scale={[0.85, 0.82, 1]} position={[0, 0, 0.08]}>
-        <meshStandardMaterial color="#e42747" roughness={0.18}
-          emissive="#fa251a" emissiveIntensity={night ? 1.65 : 0.16} />
+      <mesh geometry={frame} scale={[1.01, 1, 1]} position={[0, 0, .071]}>
+        <meshStandardMaterial color="#a34319" roughness={.28} />
       </mesh>
-      <mesh position={[0.52, 0.22, 0.16]} rotation={[0, 0, 0.55]}>
-        <sphereGeometry args={[0.096, 10, 8]} />
-        <meshStandardMaterial color="#fff7da" emissive="#ffdaa3" emissiveIntensity={0.8} />
+      <mesh geometry={frame} scale={[.94, .92, 1]} position={[0, 0, .15]}>
+        <meshStandardMaterial color={night ? '#ff7f35' : '#b90f34'} roughness={.23}
+          emissive={night ? '#ffae45' : '#ff123c'} emissiveIntensity={night ? 1.45 : .22} />
       </mesh>
+      <mesh position={[.039, -.353, .264]}>
+        <boxGeometry args={[.078, 1.34, .08]} />
+        <meshStandardMaterial color="#b44c1c" />
+      </mesh>
+      <mesh position={[.47, -.023, .264]}>
+        <boxGeometry args={[.94, .098, .085]} />
+        <meshStandardMaterial color="#aa451b" />
+      </mesh>
+      <mesh position={[.61, .319, .254]} scale={[.58, 1.54, .41]} rotation={[0, 0, .59]}>
+        <sphereGeometry args={[.094, 10, 8]} />
+        <meshBasicMaterial color="#fff7da" toneMapped={false} />
+      </mesh>
+      {night && <group position={[.34, -.121, -.37]}><CandleGlow size={4.65} power={.316} /></group>}
     </group>
   );
 }
@@ -215,20 +245,8 @@ export function StudBrick({ kind, width, variant, night }: {
             emissive={night ? variant.emissiveHex : '#80c3e2'} emissiveIntensity={night ? 1.58 : 0.05} />
         </mesh>
       ))}
-      {door && [-0.805, 0.805].map((x) => (
-        <group key={x} position={[x, 0, 0.5]}>
-          <mesh>
-            <boxGeometry args={[0.25, 0.98, 0.14]} />
-            <meshStandardMaterial color="#fff3cf" roughness={0.33} />
-          </mesh>
-          {[-0.235, 0.235].map((y) => (
-            <mesh key={y} position={[0, y, 0.08]} rotation={[0, 0, -0.45]}>
-              <boxGeometry args={[0.29, 0.21, 0.04]} />
-              <meshStandardMaterial color={variant.primaryHex} />
-            </mesh>
-          ))}
-        </group>
-      ))}
+      {glass && night && <CandleGlow size={3.45} power={.27} />}
+      {door && <DoorPosts color={variant.primaryHex} />}
       {kind === 'door_latch' && (
         <mesh position={[0.39, 0, 0.55]} castShadow>
           <sphereGeometry args={[0.17, 16, 10]} />
@@ -249,6 +267,7 @@ export function LightStrip({ variant, night }: { variant: ColorVariantSpec; nigh
         <boxGeometry args={[1.99, 0.21, 0.34]} />
         <meshStandardMaterial color={variant.primaryHex} />
       </mesh>
+      {night && <group position={[0, -.26, -.37]}><CandleGlow size={2.76} power={.52} /></group>}
       {colors.map((color, i) => (
         <mesh key={i} position={[(i - 1) * 0.67, -0.2, 0.15]}>
           <sphereGeometry args={[0.184, 12, 8]} />

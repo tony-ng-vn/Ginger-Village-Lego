@@ -32,7 +32,7 @@ const lamp = mergeGeometries([
       .translate(0, 2.23, .354).rotateY(i * Math.PI / 3), pine)),
 ]);
 
-export function Lantern() {
+export function Lantern({ glow = '#ff952c' }: { glow?: string }) {
   return (
     <>
       <mesh geometry={lamp} castShadow><meshStandardMaterial vertexColors roughness={.44} /></mesh>
@@ -41,7 +41,7 @@ export function Lantern() {
         <meshBasicMaterial color="#ffeca2" toneMapped={false} />
       </mesh>
       <sprite scale={[3.9, 3.9, 1]} position={[0, 2.23, .34]} raycast={() => null}>
-        <spriteMaterial map={glowMap} color="#ff952c" transparent blending={THREE.AdditiveBlending}
+        <spriteMaterial map={glowMap} color={glow} transparent blending={THREE.AdditiveBlending}
           depthWrite={false} toneMapped={false} opacity={.82} />
       </sprite>
     </>

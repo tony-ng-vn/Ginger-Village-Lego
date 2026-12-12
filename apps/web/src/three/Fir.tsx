@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { paint, randomSequence } from './miniatures';
@@ -45,9 +46,10 @@ function fir(foliage: string) {
 
 const spruce = fir('#11604e');
 
-export function Fir({ height = 4 }: { height?: number }) {
+export function Fir({ height = 4, color }: { height?: number; color?: string }) {
+  const tree = useMemo(() => color ? fir(color) : spruce, [color]);
   return (
-    <mesh geometry={spruce} scale={height / 4} castShadow receiveShadow>
+    <mesh geometry={tree} scale={height / 4} castShadow receiveShadow>
       <meshStandardMaterial vertexColors roughness={.75} />
     </mesh>
   );
