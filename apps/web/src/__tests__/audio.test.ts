@@ -78,6 +78,7 @@ class TestOfflineAudioContext {
 }
 
 let cozyAudio: (typeof import('../lib/audio'))['cozyAudio'];
+let homeChordMs: number;
 
 beforeEach(async () => {
   vi.resetModules();
@@ -89,7 +90,25 @@ beforeEach(async () => {
     ok: true,
     arrayBuffer: async () => new ArrayBuffer(0),
   })));
-  ({ cozyAudio } = await import('../lib/audio'));
+  ({ cozyAudio, homeChordMs } = await import('../lib/audio'));
+});
+
+it('brings the homecoming back to its opening low C on the window beat', () => {
+  vi.useFakeTimers();
+  cozyAudio.playLightsOnFinale();
+  cozyAudio.playLightsOnFinale();
+  const { createOscillator, currentTime } = TestAudioContext.latest;
+  const opening = createOscillator.mock.results[0]?.value;
+  expect(createOscillator).toHaveBeenCalledTimes(8);
+  expect(opening?.frequency.setValueAtTime).toHaveBeenCalledWith(expect.closeTo(130.81), currentTime);
+
+  vi.advanceTimersByTime(homeChordMs - 1);
+  expect(createOscillator).toHaveBeenCalledTimes(26);
+  vi.advanceTimersByTime(1);
+  const tonic = createOscillator.mock.results[26]?.value;
+  expect(createOscillator).toHaveBeenCalledTimes(36);
+  expect(tonic?.frequency.setValueAtTime).toHaveBeenCalledWith(expect.closeTo(130.81), currentTime);
+  expect(vi.getTimerCount()).toBe(0);
 });
 
 afterEach(() => {
