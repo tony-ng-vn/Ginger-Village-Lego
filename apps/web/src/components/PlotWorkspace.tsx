@@ -5,7 +5,6 @@ import { useSceneFrame } from '../lib/useSceneFrame';
 import type { MovingBricks } from '../lib/brickFeedback';
 import type { PartnerHand } from '../lib/usePartnerHand';
 import { cottage, displayBricks, planStep, roomPlacement, roomColor, type HousePlan } from '../lib/housePlans';
-import { nextPlan } from '../lib/album';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { DecorationBook, type DecorationDrag } from './DecorationBook';
 import { BuildingBook, fittingClue, type FitAt, type TakeBrick } from './BuildingBook';
@@ -129,8 +128,7 @@ export function PlotWorkspace({
   onTriggerBurst,
 }: PlotWorkspaceProps) {
   const displayedBricks = useMemo(() => displayBricks(plan, savedBricks), [plan, savedBricks]);
-  const next = nextPlan(plan);
-  const plansUrl = '/village?plans=' + (next?.id ?? plan.id);
+  const plansUrl = '/village?plans';
   const [toolMode, setToolMode] = useState<WorkspaceToolMode>('build');
   const [roofLifted, setRoofLifted] = useState(false);
   const [selectedBrickKind, setSelectedBrickKind] = useState<BrickKind | null>(null);
@@ -921,7 +919,7 @@ export function PlotWorkspace({
                 if (!onOpenPlans || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
                 event.preventDefault();
                 onOpenPlans(plansUrl);
-              }}>{next ? 'Next house' : 'House plans'}</a>
+              }}>Next house</a>
             )}
           </section>
         ) : toolMode === 'surprise' ? (

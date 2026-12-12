@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { StartHouseModal } from '../components/StartHouseModal';
-import { albumStatus } from '../lib/album';
-import { housePlans, type HousePlan } from '../lib/housePlans';
+import { albumStatus, districtFor, districts } from '../lib/album';
+import { type HousePlan } from '../lib/housePlans';
 import { PlanPreview } from '../three/plans/PlanPreview';
 import '../styles/plans.css';
 
@@ -17,6 +17,9 @@ export function PlansPage({ onCreate }: {
   const [starting, setStarting] = useState(false);
   const selection = useRef<HTMLButtonElement>(null);
   const { plan, open } = entries[selected]!;
+  const area = districtFor(plan);
+  const level = districts.indexOf(area) + 1;
+  const previous = districts[level - 2];
   useEffect(() => {
     const old = document.title;
     document.title = 'House plans | Gingerbread Village';
@@ -41,13 +44,14 @@ export function PlansPage({ onCreate }: {
         <section className="album-scene" aria-labelledby="house-name">
           <PlanPreview plan={plan} />
           <div className="album-copy" aria-live="polite" aria-atomic="true">
-            <span>{plan.style}</span>
+            <span>Level {level} / {plan.style}</span>
             <h2 id="house-name">{plan.name}</h2>
             <p>{plan.detail}</p>
             <div className="plan-action">
               {open
                 ? <button className="brick-button" onClick={() => setStarting(true)}>Build together</button>
-                : <strong>Finish {housePlans[selected - 1]!.name} to open this plan.</strong>}
+                : <strong>{level === 2 ? 'Finish Hearth Cottage to open this plan.' :
+                    'Finish ' + previous?.name + ' to open this plan.'}</strong>}
             </div>
           </div>
         </section>
