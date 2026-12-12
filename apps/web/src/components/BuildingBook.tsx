@@ -6,6 +6,8 @@ import {
   type getBuildStep,
 } from '@gingerbread/domain';
 import type { Hand } from '../three/CarriedBrick';
+import { cottage, type HousePlan } from '../lib/housePlans';
+import { piecePuzzle, puzzleSize } from '../lib/puzzles';
 import { cozyAudio } from '../lib/audio';
 
 export type TakeBrick = (event: React.PointerEvent<HTMLDivElement>) => void;
@@ -14,6 +16,9 @@ export type FitAt = (x: number, y: number, own: BlueprintTarget, other: Blueprin
   aligned: boolean) => BlueprintTarget | null;
 
 interface BookProps {
+  plan?: HousePlan;
+  hint?: string | null;
+  onHelp?: (piece: BlueprintTarget) => void;
   fit?: React.RefObject<FitAt | null>;
   take?: React.Ref<TakeBrick>;
   hand: Hand;
@@ -67,6 +72,9 @@ function Piece({ target }: { target: BlueprintTarget }) {
 }
 
 export function BuildingBook({
+  plan = cottage,
+  hint,
+  onHelp,
   take,
   fit,
   hand,
@@ -85,6 +93,11 @@ export function BuildingBook({
 }: BookProps) {
   const mine = step[slot];
   const theirs = step[slot === 'A' ? 'B' : 'A'];
+  const [missed, setMissed] = useState<string[]>([]);
+  const [sent, setSent] = useState(false);
+  const puzzle = mine && !held ? piecePuzzle(plan, step.number, mine) : null;
+  const helping = onHelp && theirs && partner && !partnerAway && !partnerHolding && puzzleSize(plan, step.number) > 0;
+  const revealed = Boolean(mine && (hint === mine.targetId || missed.length >= 2));
   const completedPages = step.number - (mine && theirs ? 1 : .5);
   const pickup = useRef<HTMLButtonElement>(null);
   const press = useRef<{ x: number; y: number; pointerId: number } | null>(null);
@@ -157,7 +170,7 @@ export function BuildingBook({
   }, [mine, held]);
 
   const leaf = useRef<HTMLDivElement>(null);
-  const begin: TakeBrick = (event) => {
+  const begin = (event: React.PointerEvent<HTMLElement>) => {
     if (!leaf.current || !mine || press.current || event.button !== 0 || !event.isPrimary) return;
     const { clientX: x, clientY: y, pointerId } = event;
     press.current = { x, y, pointerId };
@@ -173,21 +186,30 @@ export function BuildingBook({
 
   return (
     <section className="book hud-interactive" data-seat={slot} aria-label="Building instructions" aria-live="polite">
-      <div className="leaf" key={step.number}>
+      <div className={puzzle ? "leaf puzzle-clue" : "leaf"} key={step.number}>
         <span className="step" data-testid="book-step">
           Step {step.number} of {step.total}
         </span>
-        <h2>{step.title}</h2>
+        {puzzle && mine ? (
+          puzzle.picture
+            ? <div className="sample"><Piece target={mine} /><strong>Find this piece</strong></div>
+            : <h2>{puzzle.clue}</h2>
+        ) : <h2>{step.title}</h2>}
         <div className="book-edge" aria-hidden="true">
           <div style={{ width: (100 * completedPages / step.total) + '%' }} />
         </div>
-        <span className="partner-action">{partnerAction()}</span>
+        {helping ? (
+          <button className="help-piece" disabled={sent} onClick={() => {
+            onHelp(theirs);
+            setSent(true);
+          }}>{sent ? 'Hint sent' : 'Help ' + partner}</button>
+        ) : <span className="partner-action">{partnerAction()}</span>}
       </div>
       <div
         className="leaf action"
         key={mine?.targetId ?? 'wait'}
         ref={leaf}
-        onPointerDown={begin}
+        onPointerDown={puzzle ? undefined : begin}
         onPointerMove={(event) => {
           if (!mine || press.current?.pointerId !== event.pointerId || !hand.current) return;
           const x = event.clientX;
@@ -221,7 +243,25 @@ export function BuildingBook({
         onLostPointerCapture={cancelDrag}
         onPointerCancel={cancelDrag}
       >
-        {mine ? (
+        {puzzle && mine ? (
+          <div className="piece-puzzle" role="group" aria-label="Choose a piece">
+            {puzzle.choices.map(t => (
+              <button key={t.targetId} type="button" className="piece-choice"
+                disabled={missed.includes(t.targetId)}
+                data-hint={revealed && t === mine}
+                aria-description={revealed && t === mine ? 'Try this piece' : undefined}
+                onPointerDown={t === mine ? event => begin(event) : undefined}
+                onClick={() => {
+                  if (t === mine) onPick(mine);
+                  else {
+                    cozyAudio.playContact('miss');
+                    setMissed(prev => [...prev, t.targetId]);
+                  }
+                }}><Piece target={t} /></button>
+            ))}
+            <strong>{revealed ? BRICK_CATALOG_BY_KIND[mine.brickKind].label : missed.length ? 'Try again' : 'Pick one'}</strong>
+          </div>
+        ) : mine ? (
           held ? (
             <div className="holding">
               <Piece target={mine} />

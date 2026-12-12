@@ -1,4 +1,6 @@
-import { cottage, landmarkStage, planForRoom } from '../lib/housePlans';
+import { WinterVisitor } from './WinterVisitor';
+import { districtFor, districts } from '../lib/album';
+import { cottage, landmarkStage, type HousePlan } from '../lib/housePlans';
 import { Landmark } from './plans/Landmark';
 import { createTargetPicker } from './targetPicker';
 import type { FitAt, TakeBrick } from '../components/BuildingBook';
@@ -59,6 +61,7 @@ import { gridToWorldCenter, worldToGridCell, type SceneFrame } from './coords';
 export type WorkspaceToolMode = 'build' | 'remove' | 'recolor' | 'surprise' | 'ping';
 
 export interface PlotSceneProps {
+  plan: HousePlan;
   onPostcardReady: (printer: PostcardPrinter | null) => void;
   decorationDrag: React.RefObject<DecorationDrag>;
   space?: SceneFrame;
@@ -266,6 +269,7 @@ function PlotBaseplate({
 }
 
 export function PlotScene({
+  plan,
   onPostcardReady,
   decorationDrag,
   space,
@@ -316,7 +320,6 @@ export function PlotScene({
   paired,
   partnerOnline,
 }: PlotSceneProps) {
-  const plan = planForRoom(placedBricks);
   const progress = useMemo(() => plan === cottage ? 0 : landmarkStage(placedBricks, justPlacedMap),
     [plan, placedBricks, justPlacedMap]);
   const initialProgress = useRef(progress);
@@ -447,6 +450,9 @@ export function PlotScene({
       {plan === cottage && hearthLit && vent && !roofLifted && (
         <group position={vent} key={mode}><Steam /></group>
       )}
+      <group position={[-4.33, .08, 4.76]} rotation={[0, .49, 0]} scale={.73}>
+        <WinterVisitor index={districts.indexOf(districtFor(plan))} />
+      </group>
       <SettledStuds groups={groups} lifted={roofLifted} />
       {progress > 0 && (
         <Landmark id={plan.id} key={plan.id + progress} stage={progress} raised={roofLifted}

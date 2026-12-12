@@ -1,5 +1,36 @@
 # Changelog
 
+## v0.32.0
+
+2026-12-12
+
+**Village**
+
+- Open Our town to see the homes you have built around the Christmas tree.
+- Meet a new animal in each neighborhood and watch the train circle the village after you finish Midnight Express.
+
+**Gallery**
+
+- Choose your next house within a neighborhood and finish all its homes to open the next level.
+- Your browser keeps the plans you unlocked before this update.
+
+**Building together**
+
+- Start with a guided cottage, then match pictures and solve clues on selected pages of later books.
+- Help your partner by highlighting their piece and revealing its name.
+
+**Homecoming**
+
+- Watch the finished house grow in placement order, with waiting time left out.
+- Pause, scrub or replay the build and save a silent video in browsers that support recording.
+
+**Sound and motion**
+
+- Each finished house adds a note to your town's tune and lights up when its note plays.
+- Reduced motion keeps the map still and starts the timelapse paused.
+
+---
+
 ## v0.31.0
 
 2026-12-12

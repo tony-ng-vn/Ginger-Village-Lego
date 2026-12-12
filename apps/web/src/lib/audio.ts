@@ -342,6 +342,13 @@ class CozyAudioEngine {
     this.snowVoiceReadyAt[1] = start + snowVoiceInterval;
   }
 
+  public playTownNote(index: number): void {
+    const ctx = this.ensureContext();
+    if (ctx?.state !== 'running') return;
+    const midi = [72, 79, 76, 74, 72, 67, 69, 72, 76, 79, 81, 79, 76, 74, 72, 67, 74, 76, 72, 79, 84][index];
+    if (midi !== undefined) ringWindowVoice(ctx, this.output(ctx), midi, ctx.currentTime + .01, .049, 1.1);
+  }
+
   public playWindowNote(left: boolean): void {
     const ctx = this.ensureContext();
     if (ctx?.state !== 'running') return;

@@ -27,6 +27,7 @@ import {
   saveBuilderSlot,
   uploadSurprisePhoto,
 } from '../lib/api';
+import { clueSignal } from '../lib/puzzles';
 import { recordFinish } from '../lib/album';
 import { cottage, planForRoom } from '../lib/housePlans';
 import type { MovingBricks } from '../lib/brickFeedback';
@@ -46,7 +47,7 @@ import { reactionDurationMs, type ActiveEmote } from '../three/builderReaction';
 import type { ActiveSpotPing } from '../three/PartnerPresence';
 
 interface PlotPageProps {
-  onOpenPlans?: (path: string) => void;
+  onOpenTown?: (path: string) => void;
   pairKey: string;
   initialPlot?: BuilderPlotView;
   isMuted: boolean;
@@ -62,7 +63,7 @@ export function PlotPage({
   onToggleMute,
   onNavigateVillage,
   onLeaveHouse,
-  onOpenPlans,
+  onOpenTown,
 }: PlotPageProps) {
   const [plotMeta, setPlotMeta] = useState<GetPlotResponse | null>(null);
   const [plot, setPlot] = useState<BuilderPlotView | null>(initialPlot ?? null);
@@ -81,6 +82,7 @@ export function PlotPage({
   const [reconnecting, setReconnecting] = useState(false);
   const [onlineSlots, setOnlineSlots] = useState<readonly BuilderSlot[]>([]);
   const { cursor: partnerCursor, update: setPartnerCursor } = usePartnerHand();
+  const [hint, setHint] = useState<string | null>(null);
   const [activePings, setActivePings] = useState<ActiveSpotPing[]>([]);
   const [activeEmotes, setActiveEmotes] = useState<ActiveEmote[]>([]);
 
@@ -363,6 +365,13 @@ export function PlotPage({
         const partnerSlot: BuilderSlot = viewerSlot === 'A' ? 'B' : 'A';
         setPartnerCursor(msg.cursors[partnerSlot] ?? null);
       } else if (msg.type === 'spot_ping') {
+        if (msg.label === clueSignal && msg.targetId) {
+          if (msg.actorSlot !== viewerSlot) {
+            setHint(msg.targetId);
+            cozyAudio.playSpotPing();
+          }
+          return;
+        }
         const ping: ActiveSpotPing = {
           pingId: msg.pingId,
           grid: msg.grid,
@@ -595,7 +604,7 @@ export function PlotPage({
     <>
       <PlotWorkspace
         plan={plan}
-        onOpenPlans={onOpenPlans}
+        onOpenTown={onOpenTown}
         plot={plot}
         displayedBricks={displayedBricks}
         roomClock={roomClock}
@@ -617,6 +626,9 @@ export function PlotPage({
         onUploadPhoto={handleUploadPhoto}
         onLoadPhotoUrl={handleLoadPhotoUrl}
         onTogglePublish={handleTogglePublish}
+        hint={hint}
+        onHelp={piece => sendLive({ type: 'spot_ping', slot: viewerSlot, grid: piece.grid,
+          targetId: piece.targetId, label: clueSignal })}
         onSendSpotPing={(grid, targetId) => {
           sendLive({ type: 'spot_ping', slot: viewerSlot, grid, targetId, label: 'Put one here!' });
           const localPing: ActiveSpotPing = {

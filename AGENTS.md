@@ -5,7 +5,7 @@ Use the following categories in CHANGELOG.md and include only the ones that appl
 - **House plans** covers the catalog, individual models, and new books.
 - **Gallery** covers browsing, unlocking, and returning to plans.
 - **Building together** covers the shared book, brick placement, invitations, and room progress.
-- **Village** covers public houses and visits.
+- **Village** covers the town map, animals, public houses, and visits.
 - **Sound and motion** covers sounds, movement, and reduced motion.
 - **Homecoming** covers the last lights, the walk home, and postcards.
 

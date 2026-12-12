@@ -3,6 +3,7 @@ import { readPairKey, type BuilderPlotView } from '@gingerbread/domain';
 import { createPlot, saveBuilderSlot } from './lib/api';
 import { InvitationHelp } from './components/Arrival';
 import { cozyAudio } from './lib/audio';
+import { TownPage } from './pages/TownPage';
 import { PlansPage } from './pages/PlansPage';
 import { cottage, type HousePlan } from './lib/housePlans';
 import { VillagePage } from './pages/VillagePage';
@@ -10,6 +11,7 @@ import { PlotPage } from './pages/PlotPage';
 import { ClearingPage } from './pages/ClearingPage';
 
 type RouteState =
+  | { kind: 'town' }
   | { kind: 'plans' }
   | { kind: 'village' }
   | { kind: 'broken' }
@@ -19,7 +21,9 @@ type RouteState =
 function parsePathname(pathname: string): RouteState {
   const clean = pathname.replace(/\/+$/, '') || '/';
   if (clean === '/village') {
-    return new URLSearchParams(window.location.search).has('plans') ? { kind: 'plans' } : { kind: 'village' };
+    const query = new URLSearchParams(window.location.search);
+    if (query.has('town')) return { kind: 'town' };
+    return query.has('plans') ? { kind: 'plans' } : { kind: 'village' };
   }
   if (clean === '/plot' || clean.startsWith('/plot/')) {
     const pairKey = readPairKey(clean.slice(6));
@@ -68,6 +72,10 @@ export function App() {
     navigate('/plot/' + encodeURIComponent(pairKey) + query, { kind: 'plot', pairKey, initialPlot: plot });
   }, [navigate]);
 
+  if (route.kind === 'town') {
+    return <TownPage onCreate={createHouse} muted={isMuted} toggleMute={handleToggleMute} />;
+  }
+
   if (route.kind === 'plans') {
     return <PlansPage onCreate={createHouse} />;
   }
@@ -86,7 +94,7 @@ export function App() {
     return (
       <PlotPage
         key={route.pairKey}
-        onOpenPlans={path => navigate(path, { kind: 'plans' })}
+        onOpenTown={path => navigate(path, { kind: 'town' })}
         pairKey={route.pairKey}
         initialPlot={route.initialPlot}
         isMuted={isMuted}
