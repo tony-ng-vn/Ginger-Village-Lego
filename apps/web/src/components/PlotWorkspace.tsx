@@ -2,6 +2,7 @@ import type { PartnerHand } from '../lib/usePartnerHand';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, ChevronUp, Palette, RotateCw, Trash2 } from 'lucide-react';
 import { BuildingBook, fittingClue } from './BuildingBook';
+import { BuilderPortrait } from './Arrival';
 import {
   BRICK_CATALOG,
   BRICK_CATALOG_BY_KIND,
@@ -589,10 +590,13 @@ export function PlotWorkspace({
 
       <div className="hud-layer">
         <header className="build-head">
-          <div className="nameplate">
+          <div className="nameplate" data-online={partnerOnline} data-holding={partnerHolding}>
+            <div className="partner-portrait">
+              <BuilderPortrait slot={partnerSlot} />
+            </div>
             <strong>{plot.title}</strong>
             <span>
-              {partner ? `${partner} ${partnerOnline ? 'live' : 'away'}` : 'Two builders needed'}
+              {partner ? `${partner} ${partnerOnline ? 'live' : 'away'}` : 'Waiting for a partner'}
             </span>
           </div>
           <div className="hud-interactive">

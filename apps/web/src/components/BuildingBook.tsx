@@ -68,6 +68,7 @@ export function BuildingBook({
 }: BookProps) {
   const mine = step[slot];
   const theirs = step[slot === 'A' ? 'B' : 'A'];
+  const completedPages = step.number - (mine && theirs ? 1 : .5);
   const pickup = useRef<HTMLButtonElement>(null);
   const press = useRef<{ x: number; y: number; pointerId: number } | null>(null);
   const [drag, setDrag] = useState(false);
@@ -112,12 +113,15 @@ export function BuildingBook({
   }, [mine, held]);
 
   return (
-    <section className="book hud-interactive" aria-label="Building instructions" aria-live="polite">
+    <section className="book hud-interactive" data-seat={slot} aria-label="Building instructions" aria-live="polite">
       <div className="leaf">
         <span className="step" data-testid="book-step">
           Step {step.number} of {step.total}
         </span>
         <h2>{step.title}</h2>
+        <div className="book-edge" aria-hidden="true">
+          <div style={{ width: (100 * completedPages / step.total) + '%' }} />
+        </div>
         <span className="partner-action">{partnerAction()}</span>
       </div>
       <div
