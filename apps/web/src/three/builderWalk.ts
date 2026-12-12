@@ -161,10 +161,10 @@ function around(base: Station, start: { x: number; z: number }, end: { x: number
   };
 }
 
-// Take a snapshot before React replaces the held model with the placed brick.
-// A new pickup can then start immediately without pulling the previous brick back.
-export function delivery(base: Station, load: Load, destination: Vector3, still = false) {
+// Both endpoints come from reusable frame buffers. The trip outlives the held mesh.
+export function delivery(base: Station, load: Load, target: Vector3, still = false) {
   const start = load.position.clone();
+  const destination = target.clone();
   const yaw = load.yaw;
   const distance = start.distanceTo(destination);
   const duration = still || distance < .15 ? 0 : Math.min(890, 160 + 71 * distance);
