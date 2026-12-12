@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.32.7
+
+2026-12-12
+
+**Performance**
+
+- The browser benchmark now reports how much data the server reads and saves for each house, including retries when builders place bricks together.
+
+---
+
 ## v0.32.6
 
 2026-12-12
