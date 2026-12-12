@@ -1,4 +1,4 @@
-import { applyRoomChanges, type BuilderPlotView, type WsServerMessage } from '@gingerbread/domain';
+import { readRoomUpdate, type BuilderPlotView, type WsServerMessage } from '@gingerbread/domain';
 
 // Some changes, such as a title edit, do not advance the event sequence.
 export function latestView(current: BuilderPlotView | null, incoming: BuilderPlotView) {
@@ -14,21 +14,23 @@ export function latestView(current: BuilderPlotView | null, incoming: BuilderPlo
 export class RoomUpdates {
   private base?: BuilderPlotView;
 
+  get revision() {
+    return this.base?.revision;
+  }
+
   get ready() {
     return this.base !== undefined;
   }
 
   read(message: WsServerMessage) {
     if (message.type === 'changes') {
-      const plot = this.base && applyRoomChanges(this.base, message.changes);
-      if (!plot) {
+      const update = this.base && readRoomUpdate(this.base, message.changes);
+      if (!update) {
         this.base = undefined;
         return null;
       }
-      this.base = plot;
-      return {
-        type: 'event_applied' as const, plot, events: message.changes.events, requestId: message.requestId,
-      };
+      this.base = update.plot;
+      return { type: 'event_applied' as const, ...update, requestId: message.requestId };
     }
     if (message.type === 'snapshot' || message.type === 'event_applied') this.base = message.plot;
     return message;

@@ -160,7 +160,8 @@ export function browserSync(
     reading = !heartbeat;
     try {
       const result = await checkRoom({
-        slot, after, version, changes: updates.ready || undefined, heartbeat, session: link?.signal.id,
+        slot, after, version, changes: updates.ready || undefined, revision: updates.revision,
+        heartbeat, session: link?.signal.id,
         hand: heartbeat ? { cursor: pending?.pose ?? cursor, gesture: sentGesture ?? lastPing, signal: link?.signal } : undefined,
       }, { signal: controller.signal });
       if (!result.ok) throw new Error('Room unavailable');
