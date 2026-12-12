@@ -1,8 +1,7 @@
 import { useState } from 'react';
 import { createPlot, saveBuilderSlot } from '../lib/api';
-import { CanvasErrorBoundary } from '../components/CanvasErrorBoundary';
+import { Arrival, BuilderPortrait } from '../components/Arrival';
 import { StartHouseModal } from '../components/StartHouseModal';
-import { ClearingScene } from '../three/WinterClearing';
 
 export function ClearingPage({
   onNavigatePlot,
@@ -12,28 +11,17 @@ export function ClearingPage({
   const [starting, setStarting] = useState(false);
 
   return (
-    <main className="app-shell clearing" data-testid="clearing">
-      <div className="canvas-layer">
-        <CanvasErrorBoundary fallbackTitle="Snowy clearing unavailable">
-          <ClearingScene />
-        </CanvasErrorBoundary>
+    <Arrival title="Gingerbread Village" instruction="A house for two" cover>
+      <div className="builder-pair welcome-pair" aria-hidden="true">
+        <BuilderPortrait slot="A" />
+        <BuilderPortrait slot="B" />
       </div>
-      <div className="cover">
-        <header>
-          <h1>
-            Gingerbread
-            <br />
-            Village
-          </h1>
-          <p>A house for two.</p>
-        </header>
-        <footer>
-          <button data-testid="start-house-btn" className="start" onClick={() => setStarting(true)}>
-            Start a house
-          </button>
-          <a href="/village">Visit the village</a>
-        </footer>
-      </div>
+      <footer className="front-step">
+        <button className="brick-button" data-testid="start-house-btn" onClick={() => setStarting(true)}>
+          Start a house
+        </button>
+        <a href="/village" className="text-link">Visit the village</a>
+      </footer>
       {starting && (
         <StartHouseModal
           onClose={() => setStarting(false)}
@@ -44,6 +32,6 @@ export function ClearingPage({
           }}
         />
       )}
-    </main>
+    </Arrival>
   );
 }

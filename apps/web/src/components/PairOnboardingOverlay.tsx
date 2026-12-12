@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Check, Copy, Share2, Users, X } from 'lucide-react';
+import { Arrival, BuilderPortrait } from './Arrival';
 import {
   MAX_NICKNAME_LENGTH,
   type BuilderProfile,
@@ -10,7 +10,7 @@ interface JoinPartnerModalProps {
   slotAName: string;
   houseTitle: string;
   onClaimB: (nickname: string) => Promise<void>;
-  onSelectExistingA: () => void;
+  onSelectExistingA: () => Promise<void>;
 }
 
 export function JoinPartnerModal({
@@ -27,7 +27,7 @@ export function JoinPartnerModal({
     e.preventDefault();
     const trimmed = nickname.trim();
     if (!trimmed) {
-      setError('Please pick a nickname to claim Kit B.');
+      setError('Enter your name to join.');
       return;
     }
     setSubmitting(true);
@@ -35,110 +35,79 @@ export function JoinPartnerModal({
     try {
       await onClaimB(trimmed);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to join this Plot.');
+      setError(err instanceof Error ? err.message : 'Could not join the house. Please try again.');
       setSubmitting(false);
     }
   };
 
+  async function resume() {
+    setSubmitting(true);
+    try {
+      await onSelectExistingA();
+    } catch {
+      setSubmitting(false);
+      setError('Could not open your house. Please try again.');
+    }
+  }
+
   return (
-    <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Join Gingerbread House">
-      <form className="modal-card" onSubmit={handleSubmit}>
-        <h2 className="modal-title">Join {slotAName}&apos;s Gingerbread House!</h2>
-        <p className="helper-text">
-          Each of you has half the pieces for <strong>{houseTitle}</strong>.
-          You turn each page together.
-        </p>
-
-        <div className="field-group">
-          <label className="field-label" htmlFor="join-nickname">
-            <span>Your name</span>
-            <span>
-              {nickname.trim().length}/{MAX_NICKNAME_LENGTH}
-            </span>
-          </label>
-          <input
-            id="join-nickname"
-            data-testid="join-nickname-input"
-            className="cozy-input"
-            type="text"
-            maxLength={MAX_NICKNAME_LENGTH}
-            placeholder="e.g. Theo"
-            value={nickname}
-            onChange={(e) => setNickname(e.target.value)}
-            autoFocus
-            required
-          />
-        </div>
-
-        {error && <p className="error-text">{error}</p>}
-
-        <div className="modal-actions" style={{ justifyContent: 'space-between' }}>
-          <button
-            type="button"
-            className="btn btn-cream"
-            data-testid="resume-slot-a-btn"
-            onClick={onSelectExistingA}
-            disabled={submitting}
-          >
-            I&apos;m {slotAName}
-          </button>
-          <button
-            type="submit"
-            className="btn btn-primary"
-            data-testid="join-claim-btn"
-            disabled={submitting}
-          >
-            {submitting ? 'Joining...' : 'Join in'}
-          </button>
-        </div>
+    <Arrival title={houseTitle} instruction={slotAName + ' saved you a seat.'}>
+      <form className="invitation-note join-note" onSubmit={handleSubmit}>
+        <BuilderPortrait slot="B" />
+        <label className="field-label" htmlFor="join-nickname">What should we call you?</label>
+        <input id="join-nickname" data-testid="join-nickname-input" className="cozy-input"
+          maxLength={MAX_NICKNAME_LENGTH} placeholder="Your name" value={nickname}
+          onChange={e => setNickname(e.target.value)} required autoComplete="nickname" />
+        {error && <p role="alert" className="error-text">{error}</p>}
+        <button type="submit" className="brick-button" data-seat="B" data-testid="join-claim-btn"
+          disabled={submitting}>Build together</button>
+        <button type="button" className="text-link" data-testid="resume-slot-a-btn"
+          onClick={resume} disabled={submitting}>I&apos;m {slotAName}</button>
       </form>
-    </div>
+    </Arrival>
   );
 }
 
-interface ChooseBuilderModalProps {
+interface ChooseBuilderProps {
   houseTitle: string;
   builderA: BuilderProfile;
   builderB: BuilderProfile;
-  onChoose: (slot: BuilderSlot) => void;
+  online: readonly BuilderSlot[];
+  onChoose: (slot: BuilderSlot) => Promise<void>;
 }
 
-export function ChooseBuilderModal({
-  houseTitle,
-  builderA,
-  builderB,
-  onChoose,
-}: ChooseBuilderModalProps) {
+export function ChooseBuilderModal({ houseTitle, builderA, builderB, online, onChoose }: ChooseBuilderProps) {
+  const [joining, setJoining] = useState<BuilderSlot | null>(null);
+  const [error, setError] = useState(false);
+  async function takeSeat(slot: BuilderSlot) {
+    setError(false);
+    setJoining(slot);
+    try {
+      await onChoose(slot);
+    } catch {
+      setJoining(null);
+      setError(true);
+    }
+  }
+
   return (
-    <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Which Builder are you?">
-      <div className="modal-card">
-        <h2 className="modal-title" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <Users size={22} /> Which Builder are you?
-        </h2>
-        <p className="helper-text">
-          Both Builder slots on <strong>{houseTitle}</strong> are claimed. Pick your Builder slot to
-          resume on this device.
-        </p>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-          <button
-            type="button"
-            className="btn btn-primary"
-            data-testid="pick-builder-a-btn"
-            onClick={() => onChoose('A')}
-          >
-            {builderA.nickname}
-          </button>
-          <button
-            type="button"
-            className="btn btn-holly"
-            data-testid="pick-builder-b-btn"
-            onClick={() => onChoose('B')}
-          >
-            {builderB.nickname} (Kit B)
-          </button>
-        </div>
+    <Arrival title={houseTitle} instruction={error ? 'Could not connect. Pick your builder to retry.' :
+      joining ? 'Opening the book...' : 'Choose your builder'}>
+      <div className="builder-pair" role="group" aria-label="Choose your builder">
+        {(['A', 'B'] as const).map(slot => {
+          const name = (slot === 'A' ? builderA : builderB).nickname;
+          return (
+            <button type="button" key={slot} className="take-seat" data-seat={slot}
+              data-testid={slot === 'A' ? 'pick-builder-a-btn' : 'pick-builder-b-btn'}
+              onClick={() => takeSeat(slot)} disabled={!!joining} aria-busy={joining === slot}>
+              <BuilderPortrait slot={slot} />
+              <span className="brick-button">{name}</span>
+              {online.includes(slot) && <span className="at-table">Here now</span>}
+            </button>
+          );
+        })}
       </div>
-    </div>
+    </Arrival>
   );
 }
 
@@ -186,51 +155,32 @@ export function SharePairLinkModal({
   };
 
   return (
-    <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Share Pair Link">
-      <div className="modal-card">
-        <div className="modal-header">
-          <h2 className="modal-title">Invite your partner</h2>
-          <button
-            type="button"
-            className="btn btn-ghost btn-icon"
-            onClick={onClose}
-            aria-label="Close"
-          >
-            <X size={20} />
-          </button>
-        </div>
-        <p className="helper-text">
-          {partnerJoined
-            ? 'Save this link to come back together.'
-            : 'Send this link to one person and save it to come back.'}
-          {' '}Anyone with the link can join as either builder once both spots are taken.
-        </p>
-
+    <div className="modal-backdrop invitation-backdrop" role="dialog" aria-modal="true" aria-label="Share Pair Link">
+      <div className="invitation-note share-note">
+        <div className="invitation-picture" aria-hidden="true" />
+        <h2>{partnerJoined ? 'Your house key' : 'A seat for two'}</h2>
+        <p>{partnerJoined ? 'Keep this link to come back to your house.' :
+          'Send this link to your partner. You each have half the pieces.'}</p>
         <input
           className="cozy-input"
           type="text"
+          aria-label="Invitation link"
           readOnly
           value={pairUrl}
           data-testid="pair-link-input"
           onFocus={(e) => e.currentTarget.select()}
         />
 
-        <div className="modal-actions">
-          {typeof navigator !== 'undefined' && typeof navigator.share === 'function' && (
-            <button type="button" className="btn btn-holly" onClick={handleShare}>
-              <Share2 size={16} /> Share
-            </button>
+        <div className="invitation-actions">
+          {typeof navigator.share === 'function' && (
+            <button type="button" className="brick-button" data-seat="B" onClick={handleShare}>Share</button>
           )}
-          <button
-            type="button"
-            className="btn btn-primary"
-            data-testid="pair-link-copy-btn"
-            onClick={handleCopy}
-          >
-            {copied ? <Check size={16} /> : <Copy size={16} />}
-            {copied ? 'Copied!' : 'Copy invitation'}
+          <button type="button" className="brick-button" data-testid="pair-link-copy-btn" onClick={handleCopy}>
+            {copied ? 'Copied' : 'Copy invitation'}
           </button>
         </div>
+        <small>Anyone with the link can join as either builder.</small>
+        <button type="button" className="text-link" onClick={onClose} aria-label="Close">Back to the book</button>
       </div>
     </div>
   );

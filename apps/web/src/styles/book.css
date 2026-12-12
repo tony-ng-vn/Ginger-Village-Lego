@@ -1,4 +1,3 @@
-.cover,
 .build-head,
 .book,
 .home-note,
@@ -8,24 +7,10 @@
   --green: #18534e;
   --paper: #fff9e9;
   --binding: #8b3226;
-  --display: Georgia, "Times New Roman", serif;
+  --display: var(--story);
   color: var(--ink);
 }
 
-.cover {
-  position: absolute;
-  z-index: 2;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: space-between;
-  text-align: center;
-  background: linear-gradient(#fff4db66, transparent 33%, transparent 71%, #e3f4ffce);
-  padding: max(6vh, env(safe-area-inset-top)) 12px max(4vh, env(safe-area-inset-bottom));
-}
-
-.cover h1,
 .book h2,
 .home-note h2 {
   font-family: var(--display);
@@ -35,33 +20,6 @@
   text-wrap: balance;
 }
 
-.cover h1 {
-  font-size: clamp(2.35rem, min(12vw, 8.5vh), 6.5rem);
-  color: var(--jam);
-  line-height: 1.02;
-  paint-order: stroke fill;
-  -webkit-text-stroke: 0.095em var(--paper);
-  filter: drop-shadow(0 4px 0 #723423) drop-shadow(0 4px 10px #58392c36);
-}
-
-.cover p {
-  display: inline-block;
-  margin: 1.7vh 0 0;
-  font-size: clamp(1rem, 2vh, 1.25rem);
-  font-weight: 800;
-  color: var(--green);
-  text-shadow: 0 0 8px white, 0 1px white;
-  background: #fff9eaf0;
-  padding: 5px 14px;
-  border-radius: 20px;
-}
-
-.cover footer {
-  display: grid;
-  gap: 10px;
-}
-
-.start,
 .invite,
 .menu-toggle,
 .pickup,
@@ -75,7 +33,6 @@
   min-height: 44px;
 }
 
-.start,
 .invite {
   background: linear-gradient(#be3644, #a51f34);
   color: #fff9e9;
@@ -84,25 +41,8 @@
   box-shadow: 0 3px #721724, 0 6px 12px #54241932;
 }
 
-.start {
-  font-size: 1.24rem;
-  min-width: 240px;
-  padding: 17px 32px;
-  box-shadow: inset 0 2px 0 #ff7b69, 0 5px #721724, 0 12px 21px #5424194a;
-  border-radius: 18px;
-}
-
-.start:active,
 .invite:active {
   transform: translateY(2px);
-}
-
-.cover a {
-  padding: 14px;
-  color: #163d40;
-  text-shadow: 0 0 5px white, 0 1px 1px white;
-  font-weight: 750;
-  text-underline-offset: 4px;
 }
 
 .build-head {
@@ -365,11 +305,6 @@
 .place-spot:focus-visible { outline: 3px solid #195e83; outline-offset: 3px; }
 
 @media (max-height: 560px) {
-  .cover { padding-block: 10px; }
-  .cover h1 { font-size: 7.5vh; }
-  .cover p { display: none; }
-  .cover footer { display: flex; align-items: center; gap: 6px; }
-  .start { min-width: 0; font-size: 1rem; padding: 10px 16px; }
   .book, .home-note { margin-bottom: 0; max-width: 435px; }
   .leaf { padding: 5px 9px; gap: 2px; }
   .book h2, .home-note h2 { font-size: 1.06rem; }
