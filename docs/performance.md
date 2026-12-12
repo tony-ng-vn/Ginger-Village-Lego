@@ -66,6 +66,10 @@ Times are milliseconds.
 A pickup starts at pointer down.
 The lift ends when the button leaves the book, the target ends when the placement control appears, and the partner measurement ends when their hand indicator appears.
 A missing signal means the indicator never turned on before that player's next pickup.
+`handBeforeClick` counts pickups where the other browser showed the hand by the time the builder clicked to place it.
+`handWithFrame` counts pickups where the indicator spanned at least one observed draw callback before it cleared.
+A late gesture can cross a frame and still miss the original click.
+The HTTP delay applies to server requests only, so use the relay scenario to include that delay for pickups.
 These are observed interface changes, not a measure of physical touch to screen latency.
 The turn starts at the later placement click and ends when both builders have their next piece or the finale.
 `normalTurns` excludes page 91 and page 115, which deliberately pause for the heart and the lights.
