@@ -68,7 +68,7 @@ export interface PlotWorkspaceProps {
   plan?: HousePlan;
   hint?: string | null;
   onHelp?: (piece: BlueprintTarget) => void;
-  onOpenPlans?: (path: string) => void;
+  onOpenTown?: (path: string) => void;
   plot: BuilderPlotView;
   roomClock: RoomClock;
   displayedBricks: readonly PlacedBrick[];
@@ -106,7 +106,7 @@ export function PlotWorkspace({
   plan = cottage,
   onHelp,
   hint,
-  onOpenPlans,
+  onOpenTown,
   isMuted,
   onToggleMute,
   partnerOnline = false,
@@ -137,7 +137,7 @@ export function PlotWorkspace({
   const [film, setFilm] = useState<readonly PlacedBrick[] | null>(null);
   const canvas = useRef<HTMLDivElement>(null);
   const closeFilm = useCallback(() => setFilm(null), []);
-  const plansUrl = '/village?plans';
+  const townUrl = '/village?town';
   const [toolMode, setToolMode] = useState<WorkspaceToolMode>('build');
   const [roofLifted, setRoofLifted] = useState(false);
   const [selectedBrickKind, setSelectedBrickKind] = useState<BrickKind | null>(null);
@@ -933,10 +933,10 @@ export function PlotWorkspace({
             </button>
             <button className="film-link" onClick={() => setFilm([])}>Watch timelapse</button>
             {!plot.isSoloDemo && plot.builders.B && (
-              <a className="next-house" href={plansUrl} onClick={event => {
-                if (!onOpenPlans || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+              <a className="next-house" href={townUrl} onClick={event => {
+                if (!onOpenTown || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
                 event.preventDefault();
-                onOpenPlans(plansUrl);
+                onOpenTown(townUrl);
               }}>Next house</a>
             )}
           </section>

@@ -38,7 +38,7 @@ export function PlansPage({ onCreate }: {
     <main className="album">
       <nav aria-label="Village">
         <a href="/">Gingerbread Village</a>
-        <a href="/village">Visit the village</a>
+        <a href="/village?town">Our town</a>
       </nav>
       <div className="album-spread">
         <section className="album-scene" aria-labelledby="house-name">

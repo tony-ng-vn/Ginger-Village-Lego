@@ -1,0 +1,135 @@
+.town::before {
+  background:
+    linear-gradient(180deg, #051738bd, #1236583d 35%, #081c3f8f 61%, #071a32),
+    url('../assets/valley.webp') 38% 55% / cover;
+}
+.town-spread {
+  width: min(100%, 1390px);
+  margin: auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(340px, 1fr);
+  align-items: center;
+  gap: clamp(8px, 3vw, 54px);
+}
+.town-map { min-width: 0; text-align: center; }
+.town-snow {
+  height: min(68svh, 49vw, 700px);
+  min-height: 264px;
+  filter: drop-shadow(0 15px 18px #010e2594);
+  background: radial-gradient(closest-side, #ffcd8066, #ffe9b533 60%, transparent);
+}
+.town-snow > img { height: 100%; max-width: 100%; object-fit: contain; }
+.town-song {
+  display: flex;
+  width: fit-content;
+  margin: 0 auto;
+  gap: 8px;
+  position: relative;
+  padding: 3px 7px 3px 15px;
+  background: #0c1b35cc;
+  border: 1px solid #ffc79180;
+  border-radius: 40px;
+  align-items: center;
+  font-size: clamp(.84rem, 2.1vw, 1rem);
+  font-weight: 730;
+}
+.town-song span:only-child { padding: 8px 8px 8px 0; }
+.town-song button {
+  border: none;
+  background: none;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  color: #ffdfa3;
+  font-size: inherit;
+  font-weight: 840;
+  min-height: 44px;
+  cursor: pointer;
+}
+.town-page {
+  background: linear-gradient(112deg, #fff0cc, #fff9ec 36%, #fff0da);
+  border: 2px solid #ffedc7;
+  box-shadow: 0 3px 0 #c99660, 0 6px 0 #ffdfa1, 0 10px 0 #8a292a, 0 19px 44px #03102870;
+  border-radius: 23px;
+  color: #55260e;
+  text-align: center;
+  padding: clamp(19px, 2.6vw, 42px);
+}
+.town-page header {
+  display: flex;
+  justify-content: space-between;
+  border-bottom: 1px solid #c188575e;
+  color: #983524;
+  font-weight: 820;
+  padding-bottom: .58em;
+}
+.town-page h1 {
+  font: 760 clamp(2.1rem, 3.2vw, 3.3rem)/1.03 var(--story);
+  letter-spacing: -.044em;
+  margin: .47em 0 .22em;
+}
+.town-page p { margin: 0; font-weight: 620; text-wrap: balance; line-height: 1.35; }
+.town-options {
+  display: flex;
+  gap: 3px;
+  justify-content: center;
+  margin: 1em 0;
+  align-items: center;
+}
+.town-options > * { min-width: 0; }
+.town-options img { width: auto; max-width: 100%; height: auto; max-height: 172px; display: block; }
+.town-options button {
+  position: relative;
+  flex: 1;
+  padding: .3em 0;
+  border: 2px solid transparent;
+  border-radius: 14px;
+  background: #f3dda561;
+  cursor: pointer;
+  min-height: 48px;
+}
+.town-options button[aria-pressed=true] { background: #fff; border-color: #ab3434; box-shadow: 0 2px 0 #aa4229; }
+.town-options button:disabled { cursor: default; opacity: .77; }
+.town-options span {
+  position: absolute;
+  inset: auto 0 0;
+  font-size: .77rem;
+  border-radius: 0 0 10px 10px;
+  background: #10423e;
+  color: white;
+  font-weight: 860;
+}
+.town-page .town-clue { color: #70452d; font-size: .93rem; }
+.town-page .brick-button {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: 55px;
+  padding: 10px;
+  margin: 1.13em auto .94em;
+  font: 760 clamp(1.04rem, 1.56vw, 1.38rem)/1.1 var(--story);
+  text-decoration: none;
+}
+.town-page small { color: #73503a; font-weight: 640; display: block; text-wrap: balance; }
+.town :focus-visible { outline: 3px solid #458ee0; outline-offset: 2px; }
+@media (max-width: 780px), (max-aspect-ratio: 4/5) {
+  .album.town { padding: max(3px, env(safe-area-inset-top)) 3.5vw max(28px, env(safe-area-inset-bottom)); }
+  .town nav { margin-bottom: 0; }
+  .town-spread { grid-template-columns: 1fr; max-width: 530px; gap: 12px; }
+  .town-snow { height: min(76vw, 42svh); min-height: 174px; }
+  .town-song { padding-block: 0; }
+  .town-page { padding: 14px 16px; }
+  .town-page h1 { font-size: clamp(1.83rem, 7.4vw, 2.4rem); margin: .32em 0 .19em; }
+  .town-page header, .town-page p { font-size: .94rem; }
+  .town-options { margin-block: 9px; }
+  .town-options img { max-height: 11svh; margin: auto; }
+  .town-page .brick-button { min-height: 49px; margin: .8em 0; font-size: 1.12rem; }
+}
+@media (max-height: 690px) and (max-width: 780px) {
+  .town-snow { height: 33svh; }
+  .town-page { padding: 9px 12px; }
+  .town-page p, .town-page .town-clue { font-size: .84rem; }
+  .town-page header { padding-bottom: 4px; }
+  .town-options { margin-block: 6px; }
+  .town-options img { max-height: 8.5svh; }
+  .town-page .brick-button { margin: 8px 0 10px; }
+}
