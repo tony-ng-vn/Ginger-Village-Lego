@@ -37,7 +37,7 @@ import type { RoomClock } from '../lib/roomClock';
 import { useHeartPage } from '../lib/useHeartPage';
 import { cozyAudio } from '../lib/audio';
 import { CanvasErrorBoundary } from './CanvasErrorBoundary';
-import type { Hand } from '../three/CarriedBrick';
+import { soundPickup, type Hand } from '../three/CarriedBrick';
 import { PlotScene, type WorkspaceToolMode } from '../three/PlotScene';
 import { gridToWorldCenter, studToWorldCenter } from '../three/coords';
 import type { JuiceBurst } from '../lib/bursts';
@@ -150,7 +150,7 @@ export function PlotWorkspace({
   const decorationDrag = useRef<DecorationDrag>(null);
   const take = useRef<TakeBrick>(null);
   const fit = useRef<FitAt | null>(null);
-  const pickup = useRef<((piece: BlueprintTarget) => void) | null>(null);
+  const pickupPan = useRef<((slot: BuilderSlot) => number) | null>(null);
   const sharePiece = (piece: BlueprintTarget, carry: BrickCarry) => {
     onCursorMove?.({
       brickKind: piece.brickKind, grid: piece.grid, rotation: piece.requiredRotation,
@@ -585,7 +585,7 @@ export function PlotWorkspace({
             heart={heart}
             viewerName={plot.builders[plot.viewerSlot]?.nickname ?? 'You'}
             hand={hand}
-            pickup={pickup}
+            pickupPan={pickupPan}
             pending={pending}
             decorationDrag={decorationDrag}
             fit={fit}
@@ -907,7 +907,7 @@ export function PlotWorkspace({
             held={Boolean(held)}
             onInvite={onOpenShareModal}
             onPick={(target) => {
-              pickup.current?.(target);
+              soundPickup(target, false, pickupPan.current?.(target.kit));
               sharePiece(target, { grip: 'held', points: [] });
               setRoofLifted(false);
               setHeldId(target.targetId);

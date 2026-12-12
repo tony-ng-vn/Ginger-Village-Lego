@@ -8,7 +8,7 @@ import { heartTargets, pressDelay, type HeartFrame } from '../lib/useHeartPage';
 import { useReducedMotion } from '../lib/useReducedMotion';
 import { gateLights, gateBrightness } from './gateLights';
 import { glowMap } from './Lanterns';
-import { soundPickup, type Hand } from './CarriedBrick';
+import { pickupX, soundPickup, type Hand } from './CarriedBrick';
 import { useHandMotion, type ShareCarry } from './useHandMotion';
 import type { BuilderTrack } from './builderTrack';
 import { builderAt, liftHalf, turnTo, watchWindow, type Stance } from './builderWalk';
@@ -56,7 +56,7 @@ function Half({ slot, track, grip, name, clock, hand, onCarry, remote, joining, 
     const piece = body.current;
     if (!piece) return;
     if (grip === 'held' && !picked.current) {
-      if (!hand) soundPickup(track, heartTargets[slot], camera, true);
+      if (!hand) soundPickup(heartTargets[slot], true, pickupX(track, camera));
       cozyAudio.playWindowNote(slot === 'A');
     }
     picked.current = grip === 'held';

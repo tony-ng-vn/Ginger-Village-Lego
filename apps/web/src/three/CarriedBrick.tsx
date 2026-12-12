@@ -43,11 +43,14 @@ function projectTouch(point: Vector3, { camera, size }: Pick<RootState, 'camera'
 
 const pickupOrder = new Map(Object.keys(BLUEPRINT_BY_TARGET_ID).map((id, index) => [id, index]));
 
-export function soundPickup(track: BuilderTrack, target: BlueprintTarget, camera: Camera, partner: boolean) {
+export function pickupX(track: BuilderTrack, camera: Camera) {
+  return liftPiece(track.base, 0).position.project(camera).x;
+}
+
+export function soundPickup(target: BlueprintTarget, partner: boolean, screenX = 0) {
   const { w, d } = BRICK_CATALOG_BY_KIND[target.brickKind].footprint;
-  const point = liftPiece(track.base, 0).position;
   const variant = pickupOrder.get(target.targetId);
-  cozyAudio.playContact('pickup', w * d, { partner, screenX: point.project(camera).x, variant });
+  cozyAudio.playContact('pickup', w * d, { partner, screenX, variant });
 }
 
 export function WaitingBrick({ target, isNight, rear, garden, take }: {
@@ -127,7 +130,7 @@ export function CarriedBrick({ hand, pending, target, isNight, onCarry, remote, 
     const first = !started.current;
     if (first) {
       started.current = now;
-      if (partner) soundPickup(pose, target, camera, true);
+      if (partner) soundPickup(target, true, pickupX(pose, camera));
     }
     const age = still ? Infinity : now - started.current;
     const moving = remote?.grip === 'drag';
