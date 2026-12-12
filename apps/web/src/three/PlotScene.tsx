@@ -237,6 +237,7 @@ export function PlotScene({
   rear,
   paired,
 }: PlotSceneProps) {
+  const press = useMemo(() => ({ slot: viewerSlot, time: -Infinity }), [viewerSlot]);
   const grips = useMemo(() => ({
     A: { targetId: '', position: new Vector3(), time: 0 },
     B: { targetId: '', position: new Vector3(), time: 0 },
@@ -300,6 +301,8 @@ export function PlotScene({
       <Snowfall count={220} spreadX={34} spreadZ={34} height={22} isNight={isNight} />
       <BookCamera heart={Boolean(heart.frame)} section={mode === 'free_remix' ? 5 : stage} rear={rear} />
       <WinterClearing
+        press={press}
+        rear={rear && mode === 'guided'}
         redHolding={Boolean(viewerSlot === 'A' ? guidedTarget : partnerPiece)}
         tealHolding={Boolean(viewerSlot === 'B' ? guidedTarget : partnerPiece)}
         paired={paired}
@@ -354,7 +357,13 @@ export function PlotScene({
                   partner: brick.placedBy !== viewerSlot }
               : undefined}
             onContact={() => onContact(brick)}
-            onSeat={(still) => onSeat(brick, still)}
+            onSeat={(still) => {
+              if (!still) {
+                press.slot = brick.placedBy;
+                press.time = performance.now();
+              }
+              onSeat(brick, still);
+            }}
             highlightRemovable={removable && hoveredBrickId === brick.brickId}
             highlightRecolor={recolorable && hoveredBrickId === brick.brickId}
             onPointerOver={(e) => {

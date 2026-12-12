@@ -1,3 +1,4 @@
+import type { LastPress } from './builderGesture';
 import { useLayoutEffect, useMemo } from 'react';
 import { useThree } from '@react-three/fiber';
 import * as THREE from 'three';
@@ -149,6 +150,8 @@ function Garland() {
 }
 
 export function WinterClearing({
+  press,
+  rear,
   redHolding,
   tealHolding,
   finished = false,
@@ -156,6 +159,8 @@ export function WinterClearing({
   beforeGarden = false,
   isNight,
 }: {
+  press: LastPress;
+  rear: boolean;
   redHolding: boolean;
   tealHolding: boolean;
   finished?: boolean;
@@ -184,6 +189,7 @@ export function WinterClearing({
           <Lamp x={7.3 * side} z={-9.2} />
           {(side < 0 || paired) && (
             <CookieBuilder side={side} holding={side < 0 ? redHolding : tealHolding}
+              press={press} rear={rear} partnerHolding={side < 0 ? tealHolding : redHolding}
               finished={finished} beforeGarden={beforeGarden} />
           )}
         </group>
