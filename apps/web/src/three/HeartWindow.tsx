@@ -1,7 +1,6 @@
 import type { PartnerGrip } from '../lib/usePartnerHand';
 import { useMemo, useRef, type MutableRefObject } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { Html } from '@react-three/drei';
 import * as THREE from 'three';
 import { BRICK_CATALOG_BY_KIND, type BuilderSlot } from '@gingerbread/domain';
 import { cozyAudio, homeChordMs } from '../lib/audio';
@@ -11,8 +10,8 @@ import { glowMap } from './Lanterns';
 import { soundPickup, type Hand } from './CarriedBrick';
 import { useHandMotion, type ShareCarry } from './useHandMotion';
 import type { BuilderTrack } from './builderTrack';
-import { builderAt, liftPiece, turnTo } from './builderWalk';
-import { wool } from './Mitten';
+import { liftPiece, turnTo } from './builderWalk';
+import { BuilderName } from './BuilderName';
 import { StudBrick } from './StudParts';
 
 const { smoothstep, lerp } = THREE.MathUtils;
@@ -23,7 +22,7 @@ type Clock = MutableRefObject<{ elapsed: number; lock: number; seated: number }>
 function Half({ slot, track, grip, name, clock, hand, onCarry, remote, joining, lit, still }: {
   slot: BuilderSlot;
   track: BuilderTrack;
-  grip: HeartFrame[BuilderSlot];
+  grip: Exclude<HeartFrame[BuilderSlot], 'empty'>;
   name: string;
   clock: Clock;
   hand?: Hand;
@@ -36,7 +35,6 @@ function Half({ slot, track, grip, name, clock, hand, onCarry, remote, joining, 
   const side = slot === 'A' ? -1 : 1;
   const kind = slot === 'A' ? 'heart_left' : 'heart_right';
   const body = useRef<THREE.Group>(null);
-  const label = useRef<THREE.Group>(null);
   const start = useRef(track.feet);
   const point = useMemo(() => new THREE.Vector3(), []);
   const motion = useHandMotion(onCarry);
@@ -92,28 +90,16 @@ function Half({ slot, track, grip, name, clock, hand, onCarry, remote, joining, 
       const facing = -side * (1.29 + drawn * .69);
       const yaw = dragging || remote?.grip === 'drag' ? facing : turnTo(load.yaw, facing, rise);
       track.carry(kind, { position: piece.position, yaw }, performance.now());
-      if (label.current) {
-        const feet = builderAt(track, track.base);
-        label.current.position.set(feet.x, feet.y + track.base.size * 2.58, feet.z);
-      }
     }
   }, -3);
 
-  const color = wool[slot];
   return (
     <>
       <group ref={body} position={[side * 2.6, 1.1, 5.3]}>
         <StudBrick kind={kind} width={2} variant={BRICK_CATALOG_BY_KIND[kind].colorVariants[0]!}
           night={lit} />
       </group>
-      {!joining && (
-        <group ref={label}>
-          <Html center zIndexRange={[4, 3]} pointerEvents="none" style={{ pointerEvents: 'none' }}>
-            <span className="heart-name" data-testid={'heart-' + slot} data-grip={grip}
-              style={{ backgroundColor: color }}>{name}</span>
-          </Html>
-        </group>
-      )}
+      {!joining && <BuilderName track={track} slot={slot} name={name} grip={grip} heart />}
     </>
   );
 }
