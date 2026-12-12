@@ -13,6 +13,9 @@ Enter a nickname, then use **Copy invitation** or **Share** to invite one person
 The home page starts a new house.
 The invitation opens the house you started together.
 Keep a copy of the link to return to your house.
+If your browser blocks automatic copying, copy the selected address in the invitation.
+If the house cannot be reached, choose **Try again** or reconnect to open the same invitation.
+If you see **House not found**, ask your partner for the full link.
 Anyone with the link can resume as either builder once both spots are taken.
 Choose the cookie wearing your color.
 The invitation marks your partner's seat with "Here now" when they join.

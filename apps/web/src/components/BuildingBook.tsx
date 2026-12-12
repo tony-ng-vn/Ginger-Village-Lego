@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
 import {
   BRICK_CATALOG_BY_KIND,
   type BlueprintTarget,
@@ -132,7 +132,7 @@ export function BuildingBook({
     return distance < (aligned.current ? 46 : 36) ? spot : null;
   }
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (document.activeElement === document.body) pickup.current?.focus({ preventScroll: true });
   }, [mine, held]);
 

@@ -14,11 +14,53 @@
   color: #fff6da;
 }
 
-.arrival-scene {
+.arrival-scene,
+.arrival-snow {
   position: absolute;
   inset: 0;
   pointer-events: none;
   z-index: -1;
+}
+
+.arrival-snow { display: none; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .arrival-scene::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    mix-blend-mode: screen;
+    background:
+      radial-gradient(ellipse 8% 12% at 50% 49%, #ffac4eab, transparent),
+      radial-gradient(ellipse 7% 11% at 37% 70%, #ffb94c9e, transparent),
+      radial-gradient(ellipse 7% 11% at 63% 70%, #ffb94c9e, transparent),
+      radial-gradient(ellipse 6% 9% at 13% 60%, #ffbe7099, transparent),
+      radial-gradient(ellipse 6% 9% at 88% 60%, #ffbe7099, transparent);
+    animation: window-light 3.4s ease-in-out infinite alternate;
+  }
+
+  .arrival-snow { display: block; }
+  .arrival-snow i {
+    position: absolute;
+    top: -10px;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: #fff9eb;
+    box-shadow: 0 0 4px #fffa;
+    animation: drift-down linear infinite;
+  }
+}
+
+@keyframes window-light {
+  from { opacity: .16; }
+  to { opacity: .97; }
+}
+
+@keyframes drift-down {
+  0% { transform: translate3d(0, 0, 0); }
+  32% { transform: translate3d(2.2vw, 33svh, 0); }
+  66% { transform: translate3d(-1vw, 68svh, 0); }
+  100% { transform: translate3d(3vw, calc(100svh + 20px), 0); }
 }
 
 .arrival-scene {
@@ -82,6 +124,37 @@
 }
 
 .arrival-title p::after { transform: rotate(180deg); }
+
+.arrival-help {
+  position: absolute;
+  bottom: var(--foot);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  width: min(100%, 120svh);
+  gap: clamp(2px, 2vw, 42px);
+}
+
+.arrival-help .baker {
+  flex: none;
+  height: min(32svh, 34vw, 320px);
+}
+
+.arrival-actions {
+  display: grid;
+  gap: 10px;
+  width: min(42vw, 240px);
+}
+
+.arrival-actions .brick-button { padding-inline: 8px; }
+.arrival-actions .text-link {
+  padding: 6px 2px;
+  min-height: 44px;
+  color: #082f44;
+  text-shadow: 0 1px 4px #fff;
+}
 
 .builder-pair {
   position: absolute;
@@ -213,7 +286,7 @@
   cursor: pointer;
 }
 
-.start-dialog {
+.invitation-dialog {
   border: 0;
   padding: 12px;
   width: min(100%, 451px);
@@ -223,10 +296,9 @@
   overflow: visible;
 }
 
-.start-dialog .invitation-note { margin-inline: auto; }
+.invitation-dialog .invitation-note { margin-inline: auto; }
 
-.start-dialog::backdrop,
-.invitation-backdrop {
+.invitation-dialog::backdrop {
   z-index: 56;
   padding: 12px;
   background: #02192b80;
@@ -327,6 +399,14 @@
 
 @media (max-height: 565px) and (orientation: landscape) {
   .arrival { --foot: max(6svh, 16px); }
+  .arrival-help { width: 100%; }
+  .arrival-actions { display: flex; width: auto; align-items: center; }
+  .arrival-actions .brick-button { min-height: 44px; padding-inline: 16px; }
+  .arrival-actions .text-link {
+    background: #fff9ebed;
+    border-radius: 14px;
+    padding-inline: 12px;
+  }
   .arrival-title { top: 2svh; height: 26svh; gap: 5px; }
   .arrival-title h1 { font-size: 8.2svh; }
   .arrival-title p { font-size: 1rem; }

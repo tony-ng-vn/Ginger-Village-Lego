@@ -16,6 +16,7 @@ import {
 } from '@gingerbread/domain';
 import {
   ackReplay,
+  ApiClientError,
   claimPlotSlot,
   executePlotCommand,
   fetchSurprisePhotoObjectUrl,
@@ -34,14 +35,14 @@ import {
   JoinPartnerModal,
   SharePairLinkModal,
 } from '../components/PairOnboardingOverlay';
-import { Arrival } from '../components/Arrival';
+import { Arrival, InvitationHelp } from '../components/Arrival';
 import { PlotWorkspace } from '../components/PlotWorkspace';
 import { useBursts } from '../lib/bursts';
 import type { ActiveFloatingEmote, ActiveSpotPing } from '../three/PartnerPresence';
 
 interface PlotPageProps {
   pairKey: string;
-  freshlyCreated?: boolean;
+  initialPlot?: BuilderPlotView;
   isNight: boolean;
   onToggleNight: () => void;
   isMuted: boolean;
@@ -51,7 +52,7 @@ interface PlotPageProps {
 
 export function PlotPage({
   pairKey,
-  freshlyCreated = false,
+  initialPlot,
   isNight,
   onToggleNight,
   isMuted,
@@ -59,12 +60,13 @@ export function PlotPage({
   onNavigateVillage,
 }: PlotPageProps) {
   const [plotMeta, setPlotMeta] = useState<GetPlotResponse | null>(null);
-  const [plot, setPlot] = useState<BuilderPlotView | null>(null);
-  const [viewerSlot, setViewerSlot] = useState<BuilderSlot | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [plot, setPlot] = useState<BuilderPlotView | null>(initialPlot ?? null);
+  const viewerSlot = plot?.viewerSlot ?? null;
+  const [joining, setJoining] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [loadError, setLoadError] = useState<'link' | 'connection' | null>(null);
 
-  const [showShareModal, setShowShareModal] = useState(freshlyCreated);
+  const [showShareModal, setShowShareModal] = useState(Boolean(initialPlot));
 
   const notifyPeer = useRef<(() => void) | null>(null);
   const sendRef = useRef<((msg: WsClientMessage) => void) | null>(null);
@@ -149,57 +151,69 @@ export function PlotPage({
     }
   }, [plot?.title]);
 
-  // Initial Plot discovery & slot restoration from localStorage
-  const loadPlotForSlot = useCallback(
-    async (slot: BuilderSlot) => {
-      const resp = await getPlot(pairKey, slot);
-      setPlotMeta(resp);
-      if (resp.plot) {
-        saveBuilderSlot(resp.plotId, slot);
-        setViewerSlot(slot);
-        setPlot(resp.plot);
-      }
-    },
-    [pairKey],
-  );
-
-  useEffect(() => {
-    let active = true;
-    setLoading(true);
-    setLoadError(null);
-    replayInitializedRef.current = false;
-
-    void getPlot(pairKey)
-      .then(async (meta) => {
-        if (!active) return;
-        setPlotMeta(meta);
-        const saved = loadBuilderSlot(meta.plotId);
-        if (saved && meta.builders[saved]) {
-          const withView = await getPlot(pairKey, saved);
-          if (!active) return;
-          setPlotMeta(withView);
-          if (withView.plot) {
-            setViewerSlot(saved);
-            setPlot(withView.plot);
-          }
-        }
-      })
-      .catch((err) => {
-        if (!active) return;
-        setLoadError(
-          err instanceof Error ? err.message : 'Unable to open this Pair Link. Check the URL.',
-        );
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-
-    return () => {
-      active = false;
-    };
+  const loadPlotForSlot = useCallback(async (slot: BuilderSlot) => {
+    const resp = await getPlot(pairKey, slot);
+    setPlotMeta(resp);
+    if (!resp.plot) throw new Error('This seat is unavailable.');
+    saveBuilderSlot(resp.plotId, slot);
+    setPlot(resp.plot);
   }, [pairKey]);
 
-  const choosing = !loading && !loadError && !viewerSlot && !!plotMeta;
+  async function joinHouse(nickname: string) {
+    setJoining(true);
+    try {
+      const claimed = await claimPlotSlot(pairKey, { slot: 'B', nickname });
+      saveBuilderSlot(claimed.plot.plotId, claimed.slot);
+      setPlot(claimed.plot);
+    } catch (error) {
+      const conflict = error instanceof ApiClientError && error.status === 409;
+      if (!conflict && error instanceof ApiClientError && error.status < 500) throw error;
+      // A lost reply can hide a successful join. Read the room before offering
+      // another attempt, but never infer identity from a rejected claim.
+      const meta = await getPlot(pairKey);
+      if (!meta.builders.B) throw error;
+      if (conflict || meta.builders.B.nickname !== nickname) setPlotMeta(meta);
+      else await loadPlotForSlot('B');
+    } finally {
+      setJoining(false);
+    }
+  }
+
+  const retry = useCallback(() => {
+    setLoadError(null);
+    setAttempt(n => n + 1);
+  }, []);
+
+  useEffect(() => {
+    if (loadError !== 'connection') return;
+    window.addEventListener('online', retry);
+    return () => window.removeEventListener('online', retry);
+  }, [loadError, retry]);
+
+  useEffect(() => {
+    if (initialPlot) return;
+    let active = true;
+    async function open() {
+      try {
+        const meta = await getPlot(pairKey);
+        if (!active) return;
+        const saved = loadBuilderSlot(meta.plotId);
+        // Wait for the remembered seat before offering the other builder's place.
+        const room = saved && meta.builders[saved] ? await getPlot(pairKey, saved) : meta;
+        if (!active) return;
+        setPlotMeta(room);
+        if (room.plot) setPlot(room.plot);
+      } catch (error) {
+        if (!active) return;
+        const invalid = error instanceof ApiClientError && [400, 401, 403, 404, 410].includes(error.status);
+        setLoadError(invalid ? 'link' : 'connection');
+      }
+    }
+    void open();
+    return () => { active = false; };
+  }, [pairKey, attempt, initialPlot]);
+
+  const choosing = !viewerSlot && !joining && !!plotMeta;
   useEffect(() => {
     if (!choosing) return;
     let active = true;
@@ -493,38 +507,19 @@ export function PlotPage({
     [pairKey],
   );
 
-  if (loading) {
-    return <Arrival title="Gingerbread Village" instruction="Opening your house..." />;
+  if (loadError) {
+    return <InvitationHelp onBack={onNavigateVillage} onRetry={loadError === 'connection' ? retry : undefined} />;
   }
-
-  if (loadError || !plotMeta) {
-    return (
-      <div className="modal-backdrop">
-        <div className="modal-card">
-          <h2 className="modal-title">Pair Link Not Found</h2>
-          <p className="error-text">{loadError ?? 'This Pair Link could not be opened.'}</p>
-          <div className="modal-actions">
-            <button type="button" className="btn btn-primary" onClick={onNavigateVillage}>
-              Return to Snowy Village
-            </button>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
   if (!plot || !viewerSlot) {
+    if (!plotMeta) {
+      return <Arrival title="Gingerbread Village" instruction="Opening your house..." />;
+    }
     if (plotMeta.builders.A && !plotMeta.builders.B) {
       return (
         <JoinPartnerModal
           slotAName={plotMeta.builders.A.nickname}
           houseTitle={plotMeta.title}
-          onClaimB={async (nickname) => {
-            const claimed = await claimPlotSlot(pairKey, { slot: 'B', nickname });
-            saveBuilderSlot(claimed.plot.plotId, claimed.slot);
-            setViewerSlot(claimed.slot);
-            setPlot(claimed.plot);
-          }}
+          onClaimB={joinHouse}
           onSelectExistingA={() => loadPlotForSlot('A')}
         />
       );
@@ -542,7 +537,7 @@ export function PlotPage({
       );
     }
 
-    return null;
+    return <InvitationHelp onBack={onNavigateVillage} />;
   }
 
   const partnerSlot: BuilderSlot = viewerSlot === 'A' ? 'B' : 'A';

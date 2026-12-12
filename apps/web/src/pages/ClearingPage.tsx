@@ -1,14 +1,11 @@
 import { useState } from 'react';
-import { createPlot, saveBuilderSlot } from '../lib/api';
 import { OpeningScene } from '../three/OpeningScene';
 import titleArt from '../assets/icing-title.webp';
 import { StartHouseModal } from '../components/StartHouseModal';
 import '../styles/opening.css';
 
-export function ClearingPage({
-  onNavigatePlot,
-}: {
-  onNavigatePlot: (key: string, fresh: boolean) => void;
+export function ClearingPage({ onCreate }: {
+  onCreate: (nickname: string, title?: string) => Promise<void>;
 }) {
   const [starting, setStarting] = useState(false);
 
@@ -28,16 +25,7 @@ export function ClearingPage({
           <a href="/village" className="text-link">Visit the village</a>
         </footer>
       </div>
-      {starting && (
-        <StartHouseModal
-          onClose={() => setStarting(false)}
-          onCreate={async (name, title) => {
-            const created = await createPlot(name, title);
-            saveBuilderSlot(created.plot.plotId, 'A');
-            onNavigatePlot(created.pairKey, true);
-          }}
-        />
-      )}
+      {starting && <StartHouseModal onClose={() => setStarting(false)} onCreate={onCreate} />}
     </main>
   );
 }

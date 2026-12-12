@@ -1,4 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
+import { readPairKey, type BuilderPlotView } from '@gingerbread/domain';
+import { createPlot, saveBuilderSlot } from './lib/api';
+import { InvitationHelp } from './components/Arrival';
 import { cozyAudio } from './lib/audio';
 import { VillagePage } from './pages/VillagePage';
 import { PlotPage } from './pages/PlotPage';
@@ -6,21 +9,18 @@ import { ClearingPage } from './pages/ClearingPage';
 
 type RouteState =
   | { kind: 'village' }
+  | { kind: 'broken' }
   | { kind: 'clearing' }
-  | { kind: 'plot'; pairKey: string; freshlyCreated: boolean };
+  | { kind: 'plot'; pairKey: string; initialPlot?: BuilderPlotView };
 
 function parsePathname(pathname: string): RouteState {
   const clean = pathname.replace(/\/+$/, '') || '/';
   if (clean === '/village') {
     return { kind: 'village' };
   }
-  const plotMatch = /^\/plot\/([^/]+)$/.exec(clean);
-  if (plotMatch && plotMatch[1]) {
-    return {
-      kind: 'plot',
-      pairKey: decodeURIComponent(plotMatch[1]),
-      freshlyCreated: false,
-    };
+  if (clean === '/plot' || clean.startsWith('/plot/')) {
+    const pairKey = readPairKey(clean.slice(6));
+    return pairKey ? { kind: 'plot', pairKey } : { kind: 'broken' };
   }
   return { kind: 'clearing' };
 }
@@ -57,19 +57,19 @@ export function App() {
     navigate('/', { kind: 'clearing' });
   }, [navigate]);
 
-  const handleNavigatePlot = useCallback(
-    (pairKey: string, freshlyCreated = false) => {
-      navigate(`/plot/${encodeURIComponent(pairKey)}`, {
-        kind: 'plot',
-        pairKey,
-        freshlyCreated,
-      });
-    },
-    [navigate],
-  );
+  const createHouse = useCallback(async (nickname: string, title?: string) => {
+    const { plot, pairKey, slot } = await createPlot(nickname, title);
+    saveBuilderSlot(plot.plotId, slot);
+    // Only the creator has this first view. The invitation URL carries no seat.
+    navigate(`/plot/${encodeURIComponent(pairKey)}`, { kind: 'plot', pairKey, initialPlot: plot });
+  }, [navigate]);
+
+  if (route.kind === 'broken') {
+    return <InvitationHelp onBack={handleNavigateVillage} />;
+  }
 
   if (route.kind === 'clearing') {
-    return <ClearingPage onNavigatePlot={handleNavigatePlot} />;
+    return <ClearingPage onCreate={createHouse} />;
   }
 
   if (route.kind === 'plot') {
@@ -77,7 +77,7 @@ export function App() {
       <PlotPage
         key={route.pairKey}
         pairKey={route.pairKey}
-        freshlyCreated={route.freshlyCreated}
+        initialPlot={route.initialPlot}
         isNight={isNight}
         onToggleNight={handleToggleNight}
         isMuted={isMuted}
@@ -93,7 +93,7 @@ export function App() {
       onToggleNight={handleToggleNight}
       isMuted={isMuted}
       onToggleMute={handleToggleMute}
-      onNavigatePlot={handleNavigatePlot}
+      onCreate={createHouse}
     />
   );
 }

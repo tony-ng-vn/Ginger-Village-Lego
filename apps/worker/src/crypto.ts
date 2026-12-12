@@ -1,14 +1,9 @@
 const PAIR_KEY_BYTES = 24; // 192 bits of entropy -> 32 base64url chars
-const PAIR_KEY_PATTERN = /^[A-Za-z0-9_-]{16,128}$/;
 
 export function generatePairKey(): string {
   const bytes = new Uint8Array(PAIR_KEY_BYTES);
   crypto.getRandomValues(bytes);
   return toBase64Url(bytes);
-}
-
-export function isValidPairKeyFormat(pairKey: string): boolean {
-  return PAIR_KEY_PATTERN.test(pairKey);
 }
 
 export async function hashPairKey(pairKey: string): Promise<string> {

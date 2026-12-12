@@ -2,6 +2,7 @@ import {
   isAllowedPhotoMimeType,
   isValidReactionKind,
   MAX_SURPRISE_PHOTO_BYTES,
+  readPairKey,
   sanitizeNickname,
   type AllowedPhotoMimeType,
   type CreatePlotResponse,
@@ -10,7 +11,7 @@ import {
   type PostHouseReactionResponse,
   type UploadSurprisePhotoResponse,
 } from '@gingerbread/domain';
-import { generateId, generatePairKey, hashPairKey, isValidPairKeyFormat } from './crypto.js';
+import { generateId, generatePairKey, hashPairKey } from './crypto.js';
 import {
   checkReactionRateLimit,
   ensureSchema,
@@ -69,8 +70,8 @@ async function authenticatePairKey(
   env: Env,
   rawPairKey: string,
 ): Promise<{ readonly plotId: string; readonly publicId: string } | null> {
-  const pairKey = decodeURIComponent(rawPairKey);
-  if (!isValidPairKeyFormat(pairKey)) {
+  const pairKey = readPairKey(rawPairKey);
+  if (!pairKey) {
     return null;
   }
 
