@@ -15,6 +15,7 @@ import type { BuilderTrack } from './builderTrack';
 import { turnTo } from './builderWalk';
 import { landingFrom } from './handMotion';
 import { PlaceGuide } from './PlaceGuide';
+import { Gumdrops } from './Gumdrops';
 import { Fir } from './Fir';
 import { Armchair, Candlestick, CocoaTable, Rug } from './Fireside';
 import { Hearth } from './Hearth';
@@ -161,8 +162,9 @@ export function BrickMesh({
 
   const Furnishing = furnishings[brickKind];
   const studded = hasStuds(brickKind);
+  const gumdrop = brickKind === 'rooftop_gumdrop' || brickKind === 'gumdrop_cluster' || brickKind === 'gumdrop_garden_border';
   const textures = useMemo(() => {
-    if (isGhost || studded || Furnishing || brickKind === 'light_strip' || brickKind === 'hearth_fireplace') return null;
+    if (isGhost || studded || gumdrop || Furnishing || brickKind === 'light_strip' || brickKind === 'hearth_fireplace') return null;
     return {
       gingerbread: getPixelTexture('gingerbread', primary, accent, icing, Math.max(1, Math.round(def.footprint.w / 2)), Math.max(1, def.footprint.h)),
       icing: getPixelTexture('icing', icing, accent, '#FFFFFF', Math.max(1, Math.round(def.footprint.w / 2)), 1),
@@ -172,7 +174,7 @@ export function BrickMesh({
       snowRoof: getPixelTexture('snow_roof', primary, accent, icing, 1, Math.max(1, Math.round(def.footprint.d / 2))),
       gift: getPixelTexture('gift_wrap', primary, accent, icing, 1, 1),
     };
-  }, [brickKind, studded, Furnishing, isGhost, primary, accent, icing, isNight, def.footprint.w, def.footprint.h, def.footprint.d]);
+  }, [brickKind, studded, gumdrop, Furnishing, isGhost, primary, accent, icing, isNight, def.footprint.w, def.footprint.h, def.footprint.d]);
 
   useFrame(({ clock, camera }) => {
     const group = groupRef.current;
@@ -293,6 +295,7 @@ export function BrickMesh({
   const hoverTint = highlightRemovable ? '#ff6b6b' : highlightRecolor ? '#66e0a3' : undefined;
 
   const renderDetailGeometry = () => {
+    if (gumdrop) return <Gumdrops kind={brickKind} color={primary} night={isNight} raycast={raycastProp} />;
     if (studded) return <StudBrick kind={brickKind} width={w} variant={variant} night={isNight} />;
     if (Furnishing) return <Furnishing variant={variant} night={isNight} raycast={raycastProp} />;
     switch (brickKind) {
@@ -559,33 +562,6 @@ export function BrickMesh({
           </>
         );
 
-      case 'rooftop_gumdrop':
-      case 'gumdrop_cluster':
-        return (
-          <>
-            <mesh position={[0, -0.1, 0]} castShadow raycast={raycastProp}>
-              <cylinderGeometry args={[0.28, 0.42, 0.68, 8]} />
-              <meshStandardMaterial color={primary} roughness={0.35} />
-            </mesh>
-            <mesh position={[0, 0.25, 0]} raycast={raycastProp}>
-              <boxGeometry args={[0.3, 0.12, 0.3]} />
-              <meshStandardMaterial color={icing} roughness={0.4} />
-            </mesh>
-            {brickKind === 'gumdrop_cluster' && (
-              <>
-                <mesh position={[-0.28, -0.24, 0.24]} castShadow raycast={raycastProp}>
-                  <cylinderGeometry args={[0.16, 0.24, 0.42, 8]} />
-                  <meshStandardMaterial color="#d9383a" roughness={0.35} />
-                </mesh>
-                <mesh position={[0.28, -0.24, -0.2]} castShadow raycast={raycastProp}>
-                  <cylinderGeometry args={[0.16, 0.24, 0.42, 8]} />
-                  <meshStandardMaterial color="#ffbe55" roughness={0.35} />
-                </mesh>
-              </>
-            )}
-          </>
-        );
-
       case 'eaves_fairy_lights': {
         const bulbColors =
           colorVariant === 'warm_starlight'
@@ -616,27 +592,6 @@ export function BrickMesh({
           </>
         );
       }
-
-      case 'gumdrop_garden_border':
-        return (
-          <>
-            {/* Frosted snow base rail */}
-            <mesh position={[0, -0.34, 0]} castShadow receiveShadow raycast={raycastProp}>
-              <boxGeometry args={[w, 0.26, 0.72]} />
-              <meshStandardMaterial map={textures!.icing} roughness={0.5} />
-            </mesh>
-            {/* Three jewel gumdrops */}
-            {[-0.95, 0, 0.95].map((gx, i) => (
-              <mesh key={i} position={[gx, 0.04, 0]} castShadow raycast={raycastProp}>
-                <cylinderGeometry args={[0.22, 0.34, 0.56, 8]} />
-                <meshStandardMaterial
-                  color={[primary, '#d9383a', '#ffbe55'][i % 3]!}
-                  roughness={0.35}
-                />
-              </mesh>
-            ))}
-          </>
-        );
 
       case 'peppermint_candy_cane':
         return <CandyCane color={primary} />;
