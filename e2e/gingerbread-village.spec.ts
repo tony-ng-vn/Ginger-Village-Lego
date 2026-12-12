@@ -167,7 +167,8 @@ test.describe('Gingerbread Village End-to-End Journeys', () => {
       // The name follows the mittens in 3D. It should stay readable while Sam holds still.
       const marker = guest.getByText('Sam', { exact: true });
       await expect(marker).toBeVisible();
-      // Crossing the table must move the actual hand on the phone before the drop.
+      // The pickup is now visible before the first move to the left arrives.
+      await expect.poll(async () => (await marker.boundingBox())?.x).toBeLessThan(125);
       const start = (await marker.boundingBox())!;
       await host.mouse.move(855, 346, { steps: 14 });
       await expect.poll(async () => (await marker.boundingBox())!.x - start.x,
@@ -176,6 +177,8 @@ test.describe('Gingerbread Village End-to-End Journeys', () => {
       await expect(guest.getByTestId('book-step')).toHaveText('Step 1 of 115');
       await expect(guest.getByTestId('pick-brick')).toBeVisible();
       await expect(marker).toHaveAttribute('data-grip', 'held');
+      // The grip changes in React before the next 3D frame returns the piece to the book.
+      await expect.poll(async () => (await marker.boundingBox())?.x).toBeLessThan(140);
       const drift = await marker.evaluate(async label => {
         const heights: number[] = [];
         for (let i = 0; i < 24; i++) {
@@ -310,7 +313,8 @@ test.describe('Gingerbread Village End-to-End Journeys', () => {
     const noahErrors = attachErrorCollectors(noahPage);
 
     await noahPage.goto(pairLinkUrl);
-    await expect(noahPage.getByText(/Join Mia's Gingerbread House/i)).toBeVisible();
+    await expect(noahPage.getByRole('heading', { name: HOUSE_TITLE })).toBeVisible();
+    await expect(noahPage.getByText('Mia saved you a seat.')).toBeVisible();
     await noahPage.getByTestId('join-nickname-input').fill('Noah');
     await noahPage.getByTestId('join-claim-btn').click();
 
