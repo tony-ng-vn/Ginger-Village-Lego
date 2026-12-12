@@ -1,27 +1,14 @@
 // @vitest-environment jsdom
-import { createRoot, extend } from '@react-three/fiber';
+import { testRoot } from './testRoot';
 import { act } from '@testing-library/react';
 import * as THREE from 'three';
 import { expect, it, vi } from 'vitest';
 import { Snowfall } from '../three/Snowfall';
 
-// Use the same Three.js build as the test renderer.
-vi.mock('three', async () => {
-  const { createRequire } = await import('node:module');
-  return createRequire(import.meta.url)('three') as typeof THREE;
-});
-
-extend(THREE);
-
 it('animates one static point batch and stops updating it for reduced motion', async () => {
   const preference = Object.assign(new EventTarget(), { matches: true });
   vi.stubGlobal('matchMedia', () => preference);
-  const renderer = { render: vi.fn(), setSize: vi.fn(), setPixelRatio: vi.fn() };
-  const root = createRoot(document.createElement('canvas')).configure({
-    gl: renderer as unknown as THREE.WebGLRenderer,
-    size: { width: 800, height: 600, top: 0, left: 0 },
-    frameloop: 'never',
-  });
+  const root = testRoot(800, 600);
 
   try {
     let store!: ReturnType<typeof root.render>;

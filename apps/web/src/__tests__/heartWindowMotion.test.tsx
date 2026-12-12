@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { createRoot, extend } from '@react-three/fiber';
+import { testRoot } from './testRoot';
 import { act } from '@testing-library/react';
 import * as THREE from 'three';
 import { BRICK_CATALOG_BY_KIND, CANONICAL_BLUEPRINT, getRotatedFootprint } from '@gingerbread/domain';
@@ -13,10 +13,6 @@ import { HeartWindow } from '../three/HeartWindow';
 import type { Hand } from '../three/CarriedBrick';
 import { gridToWorldCenter } from '../three/coords';
 
-vi.mock('three', async () => {
-  const { createRequire } = await import('node:module');
-  return createRequire(import.meta.url)('three') as typeof THREE;
-});
 vi.mock('../lib/audio', () => ({
   cozyAudio: {
     playContact: vi.fn(() => 200), playWindowNote: vi.fn(), playWindowChord: vi.fn(), isMuted: () => true,
@@ -26,8 +22,6 @@ vi.mock('../three/Lanterns', () => ({ glowMap: null }));
 vi.mock('../three/CarriedBrick', () => ({ soundPickup: vi.fn(), pickupX: () => 0 }));
 vi.mock('../three/BuilderName', () => ({ BuilderName: () => null }));
 vi.mock('../three/StudParts', () => ({ StudBrick: () => null }));
-
-extend(THREE);
 
 const house = CANONICAL_BLUEPRINT.slice(0, CANONICAL_BLUEPRINT.findIndex(part => part.brickKind === 'heart_left'))
   .map(part => {
@@ -59,13 +53,7 @@ function heartScene(wide: boolean, still = false) {
   let time = 1000;
   const now = vi.spyOn(performance, 'now').mockImplementation(() => time);
   const wall = vi.spyOn(Date, 'now').mockReturnValue(10000);
-  const renderer = { render: vi.fn(), setSize: vi.fn(), setPixelRatio: vi.fn() };
-  const root = createRoot(document.createElement('canvas')).configure({
-    gl: renderer as unknown as THREE.WebGLRenderer,
-    size: { width: wide ? 1280 : 390, height: 800, top: 0, left: 0 },
-    camera: { position: [0, 8, 18] },
-    frameloop: 'never',
-  });
+  const root = testRoot(wide ? 1280 : 390, 800, [0, 8, 18]);
   const hand: Hand = { current: null };
   const onCarry = vi.fn();
   let store: ReturnType<typeof root.render>;

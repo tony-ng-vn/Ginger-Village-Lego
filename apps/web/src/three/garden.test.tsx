@@ -1,19 +1,13 @@
 // @vitest-environment jsdom
-import { createRoot, extend } from '@react-three/fiber';
+import { testRoot } from '../__tests__/testRoot';
 import { act } from '@testing-library/react';
 import * as THREE from 'three';
-import { expect, it, vi } from 'vitest';
+import { expect, it } from 'vitest';
 import { Gumdrops } from './Gumdrops';
 import { CandyCane } from './Confections';
 
-extend(THREE);
-
 it('keeps the same geometry budget for twenty matching gardens and preserves custom colors', async () => {
-  const root = createRoot(document.createElement('canvas')).configure({
-    gl: { render: vi.fn(), setSize: vi.fn(), setPixelRatio: vi.fn() } as unknown as THREE.WebGLRenderer,
-    size: { width: 390, height: 780, top: 0, left: 0 },
-    frameloop: 'never',
-  });
+  const root = testRoot();
   const mint = '#28a277';
   const ruby = '#d9383a';
   let state!: ReturnType<typeof root.render>;
