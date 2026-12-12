@@ -66,7 +66,7 @@ export function Garland({ press }: { press: LastPress }) {
       const { x, y, z } = point;
       positions.push(x, y - .12, z + .09);
       bulbs.push(paint(new THREE.SphereGeometry(.078, 10, 6)
-        .scale(1, 1.52, 1).translate(x, y - .12, z), i % 4 ? '#fff4de' : '#ffe9c9'));
+        .scale(1, 1.52, 1).translate(x, y - .12, z), i % 4 === 2 ? '#ff755a' : '#ffeeb5'));
     }
     const points = new THREE.BufferGeometry();
     const colors = new THREE.BufferAttribute(new Float32Array(count * 3), 3).setUsage(THREE.DynamicDrawUsage);
@@ -80,7 +80,7 @@ export function Garland({ press }: { press: LastPress }) {
   }, [lights, still]);
   useFrame(({ clock, camera, size }) => {
     if (!still) writeGarlandGlow(lights.colors, clock.elapsedTime, press, performance.now());
-    glow.current.size = size.height * 1.09 / camera.position.length();
+    glow.current.size = size.height * .98 / camera.position.length();
   });
   return (
     <group>

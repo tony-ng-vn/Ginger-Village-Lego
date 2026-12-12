@@ -37,24 +37,24 @@ export function writeGarlandGlow(colors: BufferAttribute, seconds = 0, press?: L
 
   for (let i = 0; i < colors.count; i++) {
     const u = i / (colors.count - 1);
-    const ambient = .51 + (press ? .12 * Math.sin(i * 2 + seconds * 2) : 0);
+    const ambient = .24 + (press ? .069 * Math.sin(i * 2 + seconds * 2) : 0);
     const ruby = sweepA * softEdge(u - headA, .225);
     const teal = sweepB * softEdge(u - headB, .225);
     const wave = Math.max(ruby, teal);
-    const whiteCore = smoothstep(wave, .65, 1);
-    const tint = wave * (1 - whiteCore);
+    const whiteCore = smoothstep(wave, .8, 1);
+    const tint = smoothstep(wave, 0, .58) * (1 - whiteCore);
     const tealShare = teal / (ruby + teal || 1);
     const honey = meeting * softEdge(u - meetingAt, .21);
 
     // Blend the colors under one brightness cap so overlapping glows stay soft.
-    const brightness = lerp(ambient + .54 * wave, 1.24, honey);
-    const red = lerp(1, lerp(1, .12, tealShare), tint);
-    const green = lerp(lerp(.65, .85, whiteCore), lerp(.2, .91, tealShare), tint);
-    const blue = lerp(lerp(.32, .57, whiteCore), lerp(.28, .76, tealShare), tint);
+    const brightness = lerp(ambient + .78 * wave, 1.21, honey);
+    const red = lerp(1, lerp(1, .055, tealShare), tint);
+    const green = lerp(lerp(i % 4 === 2 ? .13 : .54, .84, whiteCore), lerp(.05, .97, tealShare), tint);
+    const blue = lerp(lerp(.066, .54, whiteCore), lerp(.09, .66, tealShare), tint);
     colors.setXYZ(i,
       brightness * lerp(red, 1, honey),
-      brightness * lerp(green, .72, honey),
-      brightness * lerp(blue, .32, honey));
+      brightness * lerp(green, .56, honey),
+      brightness * lerp(blue, .105, honey));
   }
   colors.needsUpdate = true;
 }
