@@ -3,14 +3,19 @@ import { Canvas } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import type { PublicHouse } from '@gingerbread/domain';
 import { getPixelTexture } from '../lib/pixelTextures';
+import { SettledStuds } from './StudParts';
+import { groupStuds } from './studGroups';
 import { BrickMesh } from './BrickMesh';
 import { DioramaCamera } from './DioramaCamera';
+import { Pines } from './WinterClearing';
 import { LightingRig } from './LightingRig';
 import { Snowfall } from './Snowfall';
-import { BakingJuiceLayer, type JuiceBurst } from './BakingJuice';
+import { BakingJuiceLayer } from './BakingJuice';
+import type { JuiceBurst } from '../lib/bursts';
 import { getVillageHousePlacement } from './coords';
 
 interface VillageSceneProps {
+  frame: { top: number; bottom: number };
   houses: readonly PublicHouse[];
   focusedIndex: number;
   onSelectHouse: (index: number) => void;
@@ -26,13 +31,10 @@ function SnowyBaseplate({ isFocused, onClick }: { isFocused: boolean; onClick: (
         <boxGeometry args={[17.2, 0.7, 17.2]} />
         <meshStandardMaterial map={snowTex} roughness={0.85} />
       </mesh>
-      {/* Subtle golden selection rim under focused House */}
-      {isFocused && (
-        <mesh position={[0, -0.02, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-          <ringGeometry args={[9.4, 10.0, 32]} />
-          <meshBasicMaterial color="#ffbe55" transparent opacity={0.65} />
-        </mesh>
-      )}
+      <mesh position={[0, -0.57, 0]}>
+        <boxGeometry args={[17.36, 0.32, 17.36]} />
+        <meshStandardMaterial color={isFocused ? '#914525' : '#5a4035'} />
+      </mesh>
     </group>
   );
 }
@@ -52,10 +54,9 @@ function VillageLaneDecor({
     const trees: [number, number, number, number][] = [];
     for (let i = 0; i < count; i += 1) {
       const { position } = getVillageHousePlacement(i, count);
-      lanterns.push([position[0] + 10.5, 0, position[2] + 9.2]);
-      trees.push([position[0] - 11.2, 0, position[2] - 8.5, 1.15]);
-      trees.push([position[0] + 10.8, 0, position[2] - 9.4, 0.92]);
-      trees.push([position[0] - 9.8, 0, position[2] + 10.5, 0.78]);
+      lanterns.push([position[0] + 10.5, -0.75, position[2] + 9.2]);
+      trees.push([position[0] - 11.2, -0.75, position[2] - 8.5, 1.15]);
+      trees.push([position[0] + 10.8, -0.75, position[2] - 9.4, 0.92]);
     }
     return { lanterns, trees };
   }, [count]);
@@ -73,6 +74,10 @@ function VillageLaneDecor({
       {/* Cozy glowing Village lane lanterns */}
       {laneProps.lanterns.map(([lx, ly, lz], idx) => (
         <group key={`lantern-${idx}`} position={[lx, ly, lz]}>
+          <mesh position={[0, 0.18, 0]} castShadow>
+            <boxGeometry args={[0.58, 0.36, 0.58]} />
+            <meshStandardMaterial color="#422832" />
+          </mesh>
           <mesh position={[0, 1.3, 0]} castShadow>
             <boxGeometry args={[0.22, 2.6, 0.22]} />
             <meshStandardMaterial color="#2a3142" roughness={0.7} />
@@ -117,7 +122,28 @@ function VillageLaneDecor({
   );
 }
 
+function Cottage({ house, isNight }: { house: PublicHouse; isNight: boolean }) {
+  const { groups, individual } = useMemo(() => groupStuds(house.placedBricks), [house.placedBricks]);
+  return (
+    <>
+      <SettledStuds groups={groups} />
+      {individual.map(brick => (
+        <BrickMesh
+          key={brick.brickId}
+          brickKind={brick.brickKind}
+          grid={brick.grid}
+          rotation={brick.rotation}
+          colorVariant={brick.colorVariant}
+          layer={brick.layer}
+          isNight={isNight}
+        />
+      ))}
+    </>
+  );
+}
+
 export function VillageScene({
+  frame,
   houses,
   focusedIndex,
   onSelectHouse,
@@ -132,8 +158,8 @@ export function VillageScene({
 
   const cameraTarget: [number, number, number] = [
     focusedPlacement.position[0],
-    2.6,
-    focusedPlacement.position[2],
+    3.7,
+    focusedPlacement.position[2] + 0.5,
   ];
 
   return (
@@ -153,7 +179,12 @@ export function VillageScene({
         isNight={isNight}
         hearthPosition={[focusedPlacement.position[0], 2.2, focusedPlacement.position[2] + 1]}
         centerX={focusedPlacement.position[0]}
+        centerZ={focusedPlacement.position[2]}
       />
+      <group position={[focusedPlacement.position[0], 0, focusedPlacement.position[2]]}>
+        <Pines lane />
+        {isNight && <pointLight position={[0, 4, 7]} color="#ffb658" intensity={62} distance={11} />}
+      </group>
       <Snowfall
         count={280}
         spreadX={48}
@@ -162,7 +193,7 @@ export function VillageScene({
         centerX={focusedPlacement.position[0]}
         isNight={isNight}
       />
-      <DioramaCamera target={cameraTarget} minDistance={12} maxDistance={38} />
+      <DioramaCamera target={cameraTarget} villageFrame={frame} minDistance={12} maxDistance={85} />
       <VillageLaneDecor count={houses.length} isNight={isNight} />
 
       {houses.map((house, idx) => {
@@ -171,23 +202,14 @@ export function VillageScene({
         return (
           <group key={house.publicId} position={position} rotation={[0, yaw, 0]}>
             <SnowyBaseplate isFocused={isFocused} onClick={() => onSelectHouse(idx)} />
-            {house.placedBricks.map((brick) => (
-              <BrickMesh
-                key={brick.brickId}
-                brickKind={brick.brickKind}
-                grid={brick.grid}
-                rotation={brick.rotation}
-                colorVariant={brick.colorVariant}
-                layer={brick.layer}
-                isNight={isNight}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  if (!isFocused) onSelectHouse(idx);
-                }}
-              />
-            ))}
+            <group onClick={event => {
+              event.stopPropagation();
+              if (!isFocused && event.delta < 7) onSelectHouse(idx);
+            }}>
+              <Cottage house={house} isNight={isNight} />
+            </group>
             {!isFocused && (
-              <Html center position={[0, 9.2, 0]} distanceFactor={28}>
+              <Html center position={[0, 12, 0]} distanceFactor={28}>
                 <button
                   type="button"
                   className="village-house-pin"

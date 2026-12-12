@@ -1,4 +1,4 @@
-import { CLASSIC_BLUEPRINT } from './blueprint.js';
+import { CANONICAL_BLUEPRINT } from './blueprint.js';
 import { BRICK_CATALOG_BY_KIND } from './bricks.js';
 import type {
   BrickKind,
@@ -23,7 +23,7 @@ function buildSampleBricks(
   colorOverrides: Partial<Record<BrickKind, string>>,
   extras: readonly SampleExtraSpec[],
 ): PlacedBrick[] {
-  const bricks: PlacedBrick[] = CLASSIC_BLUEPRINT.map((target, idx) => ({
+  const bricks: PlacedBrick[] = CANONICAL_BLUEPRINT.map((target, idx) => ({
     brickId: `${prefix}_${target.targetId}`,
     targetId: target.targetId,
     brickKind: target.brickKind,
@@ -68,16 +68,9 @@ export const SEEDED_SAMPLE_HOUSES: readonly PublicHouse[] = [
     placedBricks: buildSampleBricks(
       'peppermint',
       {
-        gingerbread_base_slab: 'classic_gingerbread',
-        gingerbread_back_wall: 'classic_gingerbread',
-        roof_slope_panel: 'classic_gingerbread',
-        roof_upper_panel: 'classic_gingerbread',
-        roof_gable_wall: 'classic_gingerbread',
-        roof_gable_peak: 'classic_gingerbread',
-        candy_door_wall: 'peppermint_red',
         candy_window_sill: 'peppermint_red',
         rooftop_gumdrop: 'peppermint_red',
-        eaves_fairy_lights: 'festive_multicolor',
+        light_strip: 'festive_multicolor',
       },
       [
         {
@@ -142,20 +135,17 @@ export const SEEDED_SAMPLE_HOUSES: readonly PublicHouse[] = [
     placedBricks: buildSampleBricks(
       'starlight',
       {
-        gingerbread_base_slab: 'golden_caramel',
-        gingerbread_back_wall: 'golden_caramel',
-        window_wall_long: 'golden_caramel',
-        window_wall: 'golden_caramel',
-        roof_slope_panel: 'golden_caramel',
-        roof_upper_panel: 'golden_caramel',
-        roof_gable_wall: 'golden_caramel',
-        roof_gable_peak: 'golden_caramel',
-        corner_icing_pillar: 'starlight_gold',
-        icing_ridge_trim: 'starlight_gold',
-        candy_door_wall: 'golden_caramel',
+        butter_brick: 'golden_caramel',
+        biscuit_square: 'golden_caramel',
+        heart_left: 'golden_caramel',
+        heart_right: 'golden_caramel',
+        icing_square: 'starlight_gold',
+        icing_brick: 'starlight_gold',
+        door_panel: 'golden_caramel',
+        door_latch: 'golden_caramel',
         candy_window_sill: 'golden_caramel',
         rooftop_gumdrop: 'golden_caramel',
-        eaves_fairy_lights: 'warm_starlight',
+        light_strip: 'warm_starlight',
         festive_rug: 'golden_caramel',
         cozy_armchair: 'golden_caramel',
       },
@@ -170,7 +160,7 @@ export const SEEDED_SAMPLE_HOUSES: readonly PublicHouse[] = [
         {
           idSuffix: 'star_topper',
           brickKind: 'star_topper',
-          grid: { x: 7, y: 8, z: 10 },
+          grid: { x: 7, y: 9, z: 10 },
           rotation: 0,
           colorVariant: 'starlight_gold',
           layer: 'roof',
@@ -216,18 +206,14 @@ export const SEEDED_SAMPLE_HOUSES: readonly PublicHouse[] = [
     placedBricks: buildSampleBricks(
       'cocoa',
       {
-        gingerbread_base_slab: 'frosted_cocoa',
-        gingerbread_back_wall: 'frosted_cocoa',
-        window_wall_long: 'frosted_cocoa',
-        window_wall: 'frosted_cocoa',
-        hearth_fireplace: 'frosted_cocoa',
-        roof_slope_panel: 'frosted_cocoa',
-        roof_upper_panel: 'frosted_cocoa',
-        roof_gable_wall: 'frosted_cocoa',
-        roof_gable_peak: 'frosted_cocoa',
-        corner_icing_pillar: 'mint_frost',
-        icing_ridge_trim: 'mint_frost',
-        candy_door_wall: 'mint_frost',
+        butter_brick: 'frosted_cocoa',
+        biscuit_square: 'frosted_cocoa',
+        heart_left: 'frosted_cocoa',
+        heart_right: 'frosted_cocoa',
+        icing_square: 'mint_frost',
+        icing_brick: 'mint_frost',
+        door_panel: 'mint_frost',
+        door_latch: 'mint_frost',
         candy_window_sill: 'mint_frost',
         gumdrop_garden_border: 'mint_frost',
         peppermint_candy_cane: 'mint_frost',
@@ -235,7 +221,7 @@ export const SEEDED_SAMPLE_HOUSES: readonly PublicHouse[] = [
         snowy_pine_tree: 'frosted_spruce',
         mini_christmas_tree: 'frosted_spruce',
         door_wreath: 'frosted_spruce',
-        eaves_fairy_lights: 'mint_berry_twinkle',
+        light_strip: 'mint_berry_twinkle',
       },
       [
         {
@@ -300,22 +286,17 @@ export const SEEDED_SAMPLE_HOUSES: readonly PublicHouse[] = [
     placedBricks: buildSampleBricks(
       'sugarplum',
       {
-        gingerbread_base_slab: 'sugarplum_spice',
-        gingerbread_back_wall: 'sugarplum_spice',
-        window_wall_long: 'sugarplum_spice',
-        window_wall: 'sugarplum_spice',
-        hearth_fireplace: 'sugarplum_spice',
-        roof_slope_panel: 'sugarplum_spice',
-        roof_upper_panel: 'sugarplum_spice',
-        roof_gable_wall: 'sugarplum_spice',
-        roof_gable_peak: 'sugarplum_spice',
-        corner_icing_pillar: 'berry_glaze',
-        icing_ridge_trim: 'berry_glaze',
-        candy_door_wall: 'berry_glaze',
+        butter_brick: 'sugarplum_spice',
+        biscuit_square: 'sugarplum_spice',
+        heart_left: 'sugarplum_spice',
+        heart_right: 'sugarplum_spice',
+        icing_square: 'berry_glaze',
+        icing_brick: 'berry_glaze',
+        door_panel: 'berry_glaze',
+        door_latch: 'berry_glaze',
         candy_window_sill: 'berry_glaze',
         gumdrop_garden_border: 'berry_glaze',
         peppermint_candy_cane: 'berry_glaze',
-        brick_chimney: 'berry_glaze',
         candy_mailbox: 'berry_glaze',
         pixel_snowman: 'berry_glaze',
         rooftop_gumdrop: 'berry_glaze',
@@ -324,7 +305,7 @@ export const SEEDED_SAMPLE_HOUSES: readonly PublicHouse[] = [
         door_wreath: 'sugarplum_pine',
         festive_rug: 'berry_glaze',
         cozy_armchair: 'berry_glaze',
-        eaves_fairy_lights: 'mint_berry_twinkle',
+        light_strip: 'mint_berry_twinkle',
       },
       [
         {
@@ -337,7 +318,7 @@ export const SEEDED_SAMPLE_HOUSES: readonly PublicHouse[] = [
         {
           idSuffix: 'star_topper',
           brickKind: 'star_topper',
-          grid: { x: 7, y: 8, z: 10 },
+          grid: { x: 7, y: 9, z: 10 },
           rotation: 0,
           colorVariant: 'berry_glaze',
           layer: 'roof',

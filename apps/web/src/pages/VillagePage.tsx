@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   Bell,
   ChevronLeft,
@@ -26,7 +26,7 @@ import { CanvasErrorBoundary } from '../components/CanvasErrorBoundary';
 import { StartHouseModal } from '../components/StartHouseModal';
 import { VillageScene } from '../three/VillageScene';
 import { getVillageHousePlacement } from '../three/coords';
-import type { JuiceBurst } from '../three/BakingJuice';
+import { useBursts } from '../lib/bursts';
 
 interface VillagePageProps {
   isNight: boolean;
@@ -43,15 +43,30 @@ export function VillagePage({
   onToggleMute,
   onNavigatePlot,
 }: VillagePageProps) {
+  const view = useRef<HTMLDivElement>(null);
+  const [frame, setFrame] = useState({ top: 60, bottom: window.innerHeight - 160 });
+  useLayoutEffect(() => {
+    const node = view.current!;
+    const measure = () => {
+      const { top, bottom } = node.getBoundingClientRect();
+      setFrame(prev => prev.top === top && prev.bottom === bottom ? prev : { top, bottom });
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    observer.observe(node.parentElement!);
+    measure();
+    return () => observer.disconnect();
+  }, []);
+
   const [houses, setHouses] = useState<readonly PublicHouse[]>(SEEDED_SAMPLE_HOUSES);
   const [focusedIndex, setFocusedIndex] = useState(0);
   const [showStartModal, setShowStartModal] = useState(false);
-  const [bursts, setBursts] = useState<JuiceBurst[]>([]);
+  const { bursts, addBurst } = useBursts();
   const [toast, setToast] = useState<string | null>(null);
   const [reacting, setReacting] = useState(false);
 
   useEffect(() => {
-    document.title = 'Gingerbread Village. Cozy Pixel-3D Christmas Dioramas';
+    document.title = 'Gingerbread Village';
     let active = true;
     void listVillageHouses().then((loaded) => {
       if (active && loaded.length > 0) {
@@ -86,14 +101,6 @@ export function VillagePage({
   const showToast = useCallback((msg: string) => {
     setToast(msg);
     setTimeout(() => setToast((curr) => (curr === msg ? null : curr)), 2200);
-  }, []);
-
-  const addBurst = useCallback((burst: Omit<JuiceBurst, 'id' | 'createdAt'>) => {
-    const id = `vb_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-    setBursts((prev) => [...prev, { ...burst, id, createdAt: performance.now() }]);
-    setTimeout(() => {
-      setBursts((prev) => prev.filter((b) => b.id !== id));
-    }, 1400);
   }, []);
 
   const safeIndex = Math.max(0, Math.min(focusedIndex, Math.max(0, houses.length - 1)));
@@ -155,10 +162,11 @@ export function VillagePage({
   const nightClass = isNight ? 'night-theme' : '';
 
   return (
-    <div className="app-shell" data-testid="village-landing">
+    <div className="app-shell village" data-testid="village-landing">
       <div className="canvas-layer">
         <CanvasErrorBoundary fallbackTitle="Snowy Village 3D View Unavailable">
           <VillageScene
+            frame={frame}
             houses={houses}
             focusedIndex={safeIndex}
             onSelectHouse={setFocusedIndex}
@@ -179,12 +187,7 @@ export function VillagePage({
         <header className="topbar">
           <div className={`cozy-panel topbar-brand hud-interactive ${nightClass}`}>
             <Home size={24} color={isNight ? '#ffbe55' : '#d9383a'} />
-            <div>
-              <h1 className="brand-title">Gingerbread Village</h1>
-              <p className="brand-subtitle">
-                Build a cozy pixel-3D House with a partner &amp; tuck Surprises inside
-              </p>
-            </div>
+            <h1 className="brand-title">Gingerbread Village</h1>
           </div>
 
           <div className="topbar-controls hud-interactive">
@@ -193,17 +196,17 @@ export function VillagePage({
               className={`btn ${isNight ? 'btn-amber' : 'btn-cream'}`}
               data-testid="day-night-toggle"
               onClick={onToggleNight}
-              title="Toggle Day / Cozy Night (N)"
+              title="Toggle daylight and night (N)"
             >
               {isNight ? <Sun size={16} /> : <Moon size={16} />}
-              <span>{isNight ? 'Day' : 'Cozy Night'}</span>
+              <span>{isNight ? 'Day' : <><span className="cozy-word">Cozy </span>Night</>}</span>
             </button>
             <button
               type="button"
               className="btn btn-cream btn-icon"
               data-testid="audio-toggle"
               onClick={onToggleMute}
-              title="Toggle Winter Music-Box & SFX (M)"
+              title="Toggle sound (M)"
               aria-label={isMuted ? 'Unmute audio' : 'Mute audio'}
             >
               {isMuted ? <VolumeX size={18} /> : <Volume2 size={18} />}
@@ -211,7 +214,7 @@ export function VillagePage({
           </div>
         </header>
 
-        {/* Bottom Focused House Card + Village CTAs */}
+        <div ref={view} className="village-view" />
         <footer className="village-bottom">
           <div
             className={`cozy-panel house-focus-card hud-interactive ${nightClass}`}
@@ -227,7 +230,7 @@ export function VillagePage({
                     ? `Built by ${focusedHouse.creatorsLabel}`
                     : 'Community Gingerbread House'}{' '}
                   / {safeIndex + 1} of {houses.length}
-                  {focusedHouse.isSeededSample ? ' / Village Showcase' : ' / Pair House'}
+                  {focusedHouse.isSeededSample ? ' / Sample' : ''}
                 </div>
               </div>
               <div style={{ display: 'flex', gap: 6 }}>
@@ -262,7 +265,7 @@ export function VillagePage({
                 onClick={() => void handleReaction('doorbell')}
               >
                 <Bell size={15} />
-                <span>Ring Doorbell</span>
+                <span>Ring bell</span>
                 <span className="brick-count-badge" data-testid="doorbell-count">
                   {focusedHouse.reactionCounts.doorbell}
                 </span>
@@ -274,7 +277,7 @@ export function VillagePage({
                 onClick={() => void handleReaction('snow_sparkles')}
               >
                 <Sparkles size={15} />
-                <span>Snow Sparkles</span>
+                <span>Sparkles</span>
                 <span className="brick-count-badge" data-testid="sparkles-count">
                   {focusedHouse.reactionCounts.snowSparkles}
                 </span>
@@ -290,7 +293,7 @@ export function VillagePage({
               onClick={() => setShowStartModal(true)}
             >
               <Home size={17} />
-              <span>Start a House</span>
+              <span>Start a house</span>
             </button>
           </div>
         </footer>

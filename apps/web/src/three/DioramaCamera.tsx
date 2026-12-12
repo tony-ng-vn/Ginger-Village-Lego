@@ -1,10 +1,12 @@
-import { useEffect, useRef, type ComponentRef } from 'react';
+import { useLayoutEffect, useMemo, useRef, type ComponentRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
+import { frameVillage } from './coords';
 import * as THREE from 'three';
 
 interface DioramaCameraProps {
   target: [number, number, number];
+  villageFrame?: { top: number; bottom: number };
   minDistance?: number;
   maxDistance?: number;
 }
@@ -17,15 +19,18 @@ interface DioramaCameraProps {
  */
 export function DioramaCamera({
   target,
+  villageFrame,
   minDistance = 10,
   maxDistance = 34,
 }: DioramaCameraProps) {
   const controlsRef = useRef<ComponentRef<typeof OrbitControls>>(null);
-  const { camera } = useThree();
+  const { camera, size } = useThree();
+  const move = useMemo(() => new THREE.Vector3(), []);
+  const reduced = useMemo(() => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches, []);
   const desiredTarget = useRef(new THREE.Vector3(target[0], target[1], target[2]));
   const initializedRef = useRef(false);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     desiredTarget.current.set(target[0], target[1], target[2]);
     if (!initializedRef.current && controlsRef.current) {
       controlsRef.current.target.copy(desiredTarget.current);
@@ -34,13 +39,21 @@ export function DioramaCamera({
     }
   }, [target[0], target[1], target[2]]);
 
+  useLayoutEffect(() => {
+    const controls = controlsRef.current;
+    if (!villageFrame || !controls || !(camera instanceof THREE.PerspectiveCamera)) return;
+    const { top, bottom } = villageFrame;
+    frameVillage(camera, controls.target, size.width, size.height, top, bottom);
+    controls.update();
+  }, [camera, size.width, size.height, villageFrame]);
+
   useFrame((_, rawDelta) => {
     const controls = controlsRef.current;
     if (!controls) return;
     const delta = Math.min(rawDelta, 0.08);
-    const diff = desiredTarget.current.clone().sub(controls.target);
-    if (diff.lengthSq() > 0.0004) {
-      const move = diff.multiplyScalar(1 - Math.exp(-delta * 6.5));
+    move.subVectors(desiredTarget.current, controls.target);
+    if (move.lengthSq() > 0.0004) {
+      move.multiplyScalar(reduced ? 1 : 1 - Math.exp(-delta * 6.5));
       controls.target.add(move);
       camera.position.add(move);
       controls.update();
@@ -52,7 +65,7 @@ export function DioramaCamera({
       ref={controlsRef}
       makeDefault
       enablePan={false}
-      enableDamping
+      enableDamping={!reduced}
       dampingFactor={0.08}
       rotateSpeed={0.85}
       zoomSpeed={0.9}

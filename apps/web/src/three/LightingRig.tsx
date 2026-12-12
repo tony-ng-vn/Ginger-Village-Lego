@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react';
+import { useLayoutEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 
@@ -6,21 +6,23 @@ interface LightingRigProps {
   isNight: boolean;
   hearthPosition?: [number, number, number] | null;
   centerX?: number;
+  centerZ?: number;
+  movingShadows?: boolean;
 }
 
-const DAY_SKY = new THREE.Color('#cfe8ff');
+const DAY_SKY = new THREE.Color('#77bce1');
 const NIGHT_SKY = new THREE.Color('#101935');
-const DAY_FOG = new THREE.Color('#d7ecff');
-const NIGHT_FOG = new THREE.Color('#121c38');
-const DAY_HEMI_SKY = new THREE.Color('#e9f5ff');
-const NIGHT_HEMI_SKY = new THREE.Color('#39528f');
-const DAY_HEMI_GROUND = new THREE.Color('#e2c9b0');
-const NIGHT_HEMI_GROUND = new THREE.Color('#1d1726');
-const DAY_DIR_COLOR = new THREE.Color('#fff4df');
-const NIGHT_DIR_COLOR = new THREE.Color('#95b7ff');
+const DAY_FOG = new THREE.Color('#ffe4c9');
+const NIGHT_FOG = new THREE.Color('#354873');
+const DAY_HEMI_SKY = new THREE.Color('#e0f3ff');
+const NIGHT_HEMI_SKY = new THREE.Color('#6d87c9');
+const DAY_HEMI_GROUND = new THREE.Color('#ffd8c1');
+const NIGHT_HEMI_GROUND = new THREE.Color('#513951');
+const DAY_DIR_COLOR = new THREE.Color('#ffe9c3');
+const NIGHT_DIR_COLOR = new THREE.Color('#b3ceff');
 
-export function LightingRig({ isNight, hearthPosition = null, centerX = 0 }: LightingRigProps) {
-  const { scene } = useThree();
+export function LightingRig({ isNight, hearthPosition = null, centerX = 0, centerZ = 0, movingShadows = false }: LightingRigProps) {
+  const { scene, gl } = useThree();
   const nightMixRef = useRef(isNight ? 1 : 0);
   const hemiRef = useRef<THREE.HemisphereLight>(null);
   const dirRef = useRef<THREE.DirectionalLight>(null);
@@ -28,8 +30,19 @@ export function LightingRig({ isNight, hearthPosition = null, centerX = 0 }: Lig
   const hearthRef = useRef<THREE.PointLight>(null);
   const starsMatRef = useRef<THREE.PointsMaterial>(null);
 
-  const bgColor = useMemo(() => new THREE.Color(isNight ? '#101935' : '#cfe8ff'), []);
-  const fogColor = useMemo(() => new THREE.Color(isNight ? '#121c38' : '#d7ecff'), []);
+  const focus = useMemo(() => new THREE.Object3D(), []);
+  const sky = useRef<THREE.Mesh>(null);
+  const gradient = useMemo(() => ({
+    horizon: { value: new THREE.Color() },
+    zenith: { value: new THREE.Color() },
+  }), []);
+  const reduced = useMemo(() => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches, []);
+
+  // A scene commit may add or remove casters. Camera motion and snow alone never do.
+  useLayoutEffect(() => {
+    gl.shadowMap.autoUpdate = movingShadows;
+    gl.shadowMap.needsUpdate = true;
+  });
 
   // Crisp twinkling starfield dome for Cozy Night
   const starGeo = useMemo(() => {
@@ -53,71 +66,102 @@ export function LightingRig({ isNight, hearthPosition = null, centerX = 0 }: Lig
     return geo;
   }, []);
 
-  useFrame(({ clock }, rawDelta) => {
+  useFrame(({ clock, camera }, rawDelta) => {
     const delta = Math.min(rawDelta, 0.08);
     const target = isNight ? 1 : 0;
     // Smooth ~600ms Day <-> Cozy Night transition
-    const step = 1 - Math.exp(-delta * 5.2);
+    const step = reduced ? 1 : 1 - Math.exp(-delta * 5.2);
     nightMixRef.current += (target - nightMixRef.current) * step;
     const m = nightMixRef.current;
 
-    bgColor.copy(DAY_SKY).lerp(NIGHT_SKY, m);
-    fogColor.copy(DAY_FOG).lerp(NIGHT_FOG, m);
-    scene.background = bgColor;
-    if (scene.fog && scene.fog instanceof THREE.Fog) {
-      scene.fog.color.copy(fogColor);
+    gradient.zenith.value.copy(DAY_SKY).lerp(NIGHT_SKY, m);
+    gradient.horizon.value.copy(DAY_FOG).lerp(NIGHT_FOG, m);
+    sky.current?.position.copy(camera.position);
+    if (scene.fog instanceof THREE.Fog) {
+      // A phone needs a longer lens distance. Only haze the land beyond the board.
+      const distance = camera.position.distanceTo(focus.position);
+      scene.fog.near = distance + 7;
+      scene.fog.far = distance + 40;
+      scene.fog.color.copy(gradient.horizon.value);
     }
 
     if (hemiRef.current) {
       hemiRef.current.color.copy(DAY_HEMI_SKY).lerp(NIGHT_HEMI_SKY, m);
       hemiRef.current.groundColor.copy(DAY_HEMI_GROUND).lerp(NIGHT_HEMI_GROUND, m);
-      hemiRef.current.intensity = THREE.MathUtils.lerp(1.15, 0.55, m);
+      hemiRef.current.intensity = THREE.MathUtils.lerp(1.42, 0.82, m);
     }
 
     if (dirRef.current) {
       dirRef.current.color.copy(DAY_DIR_COLOR).lerp(NIGHT_DIR_COLOR, m);
-      dirRef.current.intensity = THREE.MathUtils.lerp(1.45, 0.72, m);
+      dirRef.current.intensity = THREE.MathUtils.lerp(1.95, 0.84, m);
     }
 
     if (fillRef.current) {
-      fillRef.current.intensity = THREE.MathUtils.lerp(0.45, 0.28, m);
+      fillRef.current.intensity = THREE.MathUtils.lerp(0.88, 0.55, m);
     }
 
     if (starsMatRef.current) {
-      const twinkle = 0.85 + Math.sin(clock.getElapsedTime() * 2.2) * 0.15;
+      const twinkle = reduced ? 1 : 0.85 + Math.sin(clock.getElapsedTime() * 2.2) * 0.15;
       starsMatRef.current.opacity = Math.max(0, m * 0.92 * twinkle);
     }
 
     if (hearthRef.current) {
       const t = clock.getElapsedTime();
-      const flicker = 1 + Math.sin(t * 11) * 0.1 + Math.cos(t * 17.3) * 0.08;
+      const flicker = reduced ? 1 : 1 + Math.sin(t * 11) * 0.1 + Math.cos(t * 17.3) * 0.08;
       hearthRef.current.intensity = THREE.MathUtils.lerp(1.2, 5.2, m) * flicker;
     }
   });
 
   return (
     <>
-      <fog attach="fog" args={[isNight ? '#121c38' : '#d7ecff', 42, 130]} />
-      <hemisphereLight ref={hemiRef} args={['#e9f5ff', '#e2c9b0', 1.15]} />
+      <fog attach="fog" args={[isNight ? '#354873' : '#ffe4c9', 42, 130]} />
+      <primitive object={focus} position={[centerX, 2, centerZ]} />
+      <mesh ref={sky} raycast={() => null} renderOrder={-1}>
+        <sphereGeometry args={[140, 32, 20]} />
+        <shaderMaterial
+          side={THREE.BackSide}
+          depthWrite={false}
+          uniforms={gradient}
+          vertexShader={`
+            varying float elevation;
+            void main() {
+              elevation = normal.y;
+              gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+            }
+          `}
+          fragmentShader={`
+            varying float elevation;
+            uniform vec3 horizon, zenith;
+            void main() {
+              gl_FragColor = vec4(mix(horizon, zenith, smoothstep(-0.22, 0.08, elevation)), 1.);
+              #include <colorspace_fragment>
+            }
+          `}
+        />
+      </mesh>
+      <hemisphereLight ref={hemiRef} args={['#e0f3ff', '#ffd8c1', 1.15]} />
       <directionalLight
         ref={dirRef}
-        position={[centerX + 16, 26, 18]}
+        target={focus}
+        position={[centerX - 15, 26, centerZ + 13]}
         intensity={1.45}
         castShadow
         shadow-mapSize-width={1024}
         shadow-mapSize-height={1024}
         shadow-camera-near={2}
         shadow-camera-far={75}
-        shadow-camera-left={-18}
-        shadow-camera-right={18}
-        shadow-camera-top={18}
-        shadow-camera-bottom={-18}
-        shadow-bias={-0.0008}
+        shadow-camera-left={-14}
+        shadow-camera-right={14}
+        shadow-camera-top={14}
+        shadow-camera-bottom={-14}
+        shadow-normalBias={0.022}
+        shadow-bias={-0.00026}
       />
       <directionalLight
         ref={fillRef}
-        position={[centerX - 14, 10, -14]}
-        color="#ffdcb0"
+        target={focus}
+        position={[centerX + 14, 9, centerZ - 14]}
+        color="#c2e6ff"
         intensity={0.45}
       />
       {hearthPosition && (
@@ -134,6 +178,7 @@ export function LightingRig({ isNight, hearthPosition = null, centerX = 0 }: Lig
         <pointsMaterial
           ref={starsMatRef}
           color="#fff4cc"
+          fog={false}
           size={0.55}
           transparent
           opacity={isNight ? 0.9 : 0}

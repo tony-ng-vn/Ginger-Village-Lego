@@ -1,25 +1,107 @@
+import { useLayoutEffect, useMemo, useRef, type RefObject } from 'react';
+import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import type { BrickKind, ColorVariantSpec } from '@gingerbread/domain';
+import {
+  BRICK_CATALOG_BY_KIND, getColorVariantSpec,
+  type BrickKind, type ColorVariantSpec,
+} from '@gingerbread/domain';
+import type { StudGroup } from './studGroups';
+import { gridToWorldCenter, rotationToRadians } from './coords';
 
-// One draw per brick, including the rounded lip of each stud. Only three widths are used.
+// Share the same lift and fade for both individual decorations and whole roof courses.
+export function useRoofLift(ref: RefObject<THREE.Object3D>, lifted: boolean) {
+  const progress = useRef(lifted ? 1 : 0);
+  const still = useMemo(() => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches, []);
+  useFrame(({ gl }, delta) => {
+    const obj = ref.current;
+    if (!obj) return;
+    const goal = lifted ? 1 : 0;
+    if (progress.current === goal && obj.visible === !lifted) return;
+    const t = still ? goal : THREE.MathUtils.damp(progress.current, goal, 10, Math.min(delta, 0.08));
+    const lift = Math.abs(t - goal) < 0.001 ? goal : t;
+    gl.shadowMap.needsUpdate = true;
+    progress.current = lift;
+    obj.position.y = lift * 3.2;
+    obj.visible = lift < 0.96;
+    obj.traverse(child => {
+      if (child instanceof THREE.Mesh) {
+        child.material.transparent = lift > 0;
+        child.material.opacity = Math.max(0, 1 - lift * 1.15);
+      }
+    });
+  });
+}
+
+function StudBatch({ group, lifted }: { group: StudGroup; lifted: boolean }) {
+  const ref = useRef<THREE.InstancedMesh>(null);
+  useRoofLift(ref, lifted);
+  useLayoutEffect(() => {
+    const mesh = ref.current!;
+    const matrix = new THREE.Matrix4();
+    const color = new THREE.Color();
+    group.bricks.forEach((brick, index) => {
+      const def = BRICK_CATALOG_BY_KIND[brick.brickKind];
+      const variant = getColorVariantSpec(brick.brickKind, brick.colorVariant) ?? def.colorVariants[0]!;
+      matrix.makeRotationY(rotationToRadians(brick.rotation));
+      matrix.setPosition(...gridToWorldCenter(brick.grid, def.footprint, brick.rotation));
+      mesh.setMatrixAt(index, matrix);
+      mesh.setColorAt(index, color.set(variant.primaryHex));
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.instanceColor!.needsUpdate = true;
+    mesh.computeBoundingSphere();
+  }, [group]);
+
+  return (
+    <instancedMesh ref={ref} castShadow receiveShadow
+      args={[mold(group.width, group.studs), undefined, group.bricks.length]}>
+      <meshStandardMaterial vertexColors roughness={0.29} />
+    </instancedMesh>
+  );
+}
+
+export function SettledStuds({ groups, lifted = false }: { groups: StudGroup[]; lifted?: boolean }) {
+  return groups.map(group => <StudBatch key={group.key} group={group} lifted={lifted && group.roof} />);
+}
+
+// The held piece and the settled course share the same mold.
 const molds = new Map<number, THREE.BufferGeometry>();
-function mold(width: number) {
-  const existing = molds.get(width);
+function mold(width: number, studs = true) {
+  const key = studs ? width : -width;
+  const existing = molds.get(key);
   if (existing) return existing;
-  const blocks: THREE.BufferGeometry[] = [new RoundedBoxGeometry(width - 0.026, 0.99, 0.974, 1, 0.045)];
-  for (let i = 0; i < width; i++) {
+  const body = new RoundedBoxGeometry(width - 0.026, 0.99, 0.974, 1, 0.052);
+  const blocks: THREE.BufferGeometry[] = [body];
+  for (let i = 0; studs && i < width; i++) {
     const center = i - (width - 1) / 2;
     const stud = new THREE.LatheGeometry([
-      new THREE.Vector2(0.31, 0.493), new THREE.Vector2(0.298, 0.509),
+      new THREE.Vector2(0.41, 0.498), new THREE.Vector2(0.32, 0.499),
+      new THREE.Vector2(0.302, 0.506), new THREE.Vector2(0.298, 0.521),
       new THREE.Vector2(0.298, 0.653), new THREE.Vector2(0.276, 0.674),
       new THREE.Vector2(0, 0.674),
     ], 16);
     blocks.push(stud.toNonIndexed().translate(center, 0, 0));
   }
   const geometry = mergeGeometries(blocks);
-  molds.set(width, geometry);
+  // Bake the faint contact ring and the brighter molded lip into each shared shape.
+  const points = geometry.getAttribute('position');
+  const tint = new THREE.BufferAttribute(new Float32Array(points.count * 3), 3);
+  for (let i = 0; i < points.count; i++) {
+    const y = points.getY(i);
+    let light = 1;
+    if (i < body.getAttribute('position').count) {
+      light = y < -0.47 ? 0.66 : y < 0 ? 0.87 : y > 0.47 ? 1.04 : 1;
+    } else if (y < 0.52) {
+      light = y < 0.4985 ? 1.04 : 0.59;
+    } else if (y > 0.65) {
+      light = y < 0.67 ? 1.25 : 1.06;
+    }
+    tint.setXYZ(i, light, light, light);
+  }
+  geometry.setAttribute('color', tint);
+  molds.set(key, geometry);
   return geometry;
 }
 
@@ -51,6 +133,33 @@ function HalfWindow({ left, night }: { left: boolean; night: boolean }) {
   );
 }
 
+// The panes share a single reflection so there are no extra transparent layers.
+function glazing() {
+  const size = 64;
+  const pixels = new Uint8Array(size * size * 4);
+  const bottom = new THREE.Color('#86d7e7');
+  const top = new THREE.Color('#34759e');
+  const sky = new THREE.Color('#ffffff');
+  const pane = new THREE.Color();
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const t = y / size;
+      const diagonal = y - 1.3 * x;
+      const glint = diagonal > 8 && diagonal < 19 ? 0.58 : diagonal > 1 && diagonal < 4 ? 0.42 : 0;
+      pane.copy(bottom).lerp(top, t).lerp(sky, glint);
+      pixels.set([pane.r * 255, pane.g * 255, pane.b * 255, 255], (y * size + x) * 4);
+    }
+  }
+  const texture = new THREE.DataTexture(pixels, size, size);
+  texture.generateMipmaps = true;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.magFilter = THREE.LinearFilter;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+const daylight = glazing();
+
 export function StudBrick({ kind, width, variant, night }: {
   kind: BrickKind;
   width: number;
@@ -62,7 +171,7 @@ export function StudBrick({ kind, width, variant, night }: {
   return (
     <>
       <mesh castShadow receiveShadow geometry={mold(width)}>
-        <meshStandardMaterial color={glass ? '#fff7da' : variant.primaryHex} roughness={0.32} />
+        <meshStandardMaterial color={glass ? '#fff7da' : variant.primaryHex} vertexColors roughness={0.29} />
       </mesh>
       {(kind === 'heart_left' || kind === 'heart_right') && (
         <HalfWindow left={kind === 'heart_left'} night={night} />
@@ -70,8 +179,9 @@ export function StudBrick({ kind, width, variant, night }: {
       {glass && [-0.455, 0.455].map((x) => (
         <mesh key={x} position={[x, 0, 0.495]}>
           <boxGeometry args={[0.79, 0.85, 0.074]} />
-          <meshStandardMaterial color={night ? '#ffb22e' : '#68aeca'} roughness={0.12}
-            emissive={night ? variant.emissiveHex : '#80c3e2'} emissiveIntensity={night ? 2.1 : 0.22} />
+          <meshStandardMaterial key={night ? 'lit' : 'glass'} map={night ? null : daylight}
+            color={night ? '#ffb22e' : '#ffffff'} roughness={0.17}
+            emissive={night ? variant.emissiveHex : '#80c3e2'} emissiveIntensity={night ? 1.8 : 0.05} />
         </mesh>
       ))}
       {door && [-0.805, 0.805].map((x) => (

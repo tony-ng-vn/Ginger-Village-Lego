@@ -20,13 +20,15 @@ import {
 } from '@gingerbread/domain';
 import { getPixelTexture } from '../lib/pixelTextures';
 import { CarriedBrick, type Hand } from './CarriedBrick';
-import { FloorStuds } from './StudParts';
+import { FloorStuds, SettledStuds } from './StudParts';
+import { groupStuds } from './studGroups';
 import { BrickMesh } from './BrickMesh';
 import { Html } from '@react-three/drei';
 import { BookCamera, WinterClearing } from './WinterClearing';
 import { LightingRig } from './LightingRig';
 import { Snowfall } from './Snowfall';
-import { BakingJuiceLayer, type JuiceBurst } from './BakingJuice';
+import { BakingJuiceLayer } from './BakingJuice';
+import type { JuiceBurst } from '../lib/bursts';
 import { SurpriseAnchorPad, SurpriseMesh } from './SurpriseMesh';
 import {
   PartnerMittens,
@@ -139,8 +141,7 @@ function PlotBaseplate({
 
       {showGrid && <FloorStuds />}
 
-      {/* Subtle 16x16 stud grid guide lines */}
-      {showGrid && (
+      {showFreeRemixCursor && (
         <gridHelper
           args={[
             PLOT_GRID_SIZE,
@@ -208,6 +209,12 @@ export function PlotScene({
 }: PlotSceneProps) {
   const [hoveredBrickId, setHoveredBrickId] = useState<string | null>(null);
 
+  // Leave picking to the individual meshes when the tool needs a brick identity.
+  const { groups, individual } = useMemo(() =>
+    toolMode === 'build' ? groupStuds(placedBricks, justPlacedMap) : { groups: [], individual: placedBricks },
+    [toolMode, placedBricks, justPlacedMap],
+  );
+
   const hearthPos = useMemo<[number, number, number] | null>(() => {
     const hearth = placedBricks.find((b) => b.brickKind === 'hearth_fireplace');
     if (!hearth) return null;
@@ -246,12 +253,16 @@ export function PlotScene({
       gl={{ antialias: true, powerPreference: 'high-performance' }}
       style={{ width: '100%', height: '100%' }}
     >
-      <LightingRig isNight={isNight} hearthPosition={hearthPos} centerX={0} />
+      <LightingRig
+        isNight={isNight}
+        hearthPosition={hearthPos}
+        movingShadows={Boolean(guidedTarget || partnerCursor?.grid || activeEmotes.length || Object.keys(justPlacedMap).length)}
+      />
       <Snowfall count={220} spreadX={34} spreadZ={34} height={22} isNight={isNight} />
       <BookCamera section={mode === 'free_remix' ? 5 : stage} rear={rear} />
       <WinterClearing
         paired={paired}
-        indoors={stage <= 2}
+        beforeGarden={stage <= 3 && mode === 'guided'}
         isNight={isNight}
         finished={mode === 'free_remix'}
       />
@@ -280,8 +291,8 @@ export function PlotScene({
         }}
       />
 
-      {/* All placed LEGO-style Bricks */}
-      {placedBricks.map((brick) => {
+      <SettledStuds groups={groups} lifted={roofLifted} />
+      {individual.map((brick) => {
         const removable = canRemoveBrick(brick);
         const recolorable = mode === 'free_remix' && toolMode === 'recolor' && !isReplaying;
         return (

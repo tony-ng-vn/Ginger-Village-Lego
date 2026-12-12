@@ -1,4 +1,4 @@
-import { Box3, MathUtils, Vector3, type Camera } from 'three';
+import { Box3, MathUtils, Vector3, type Camera, type PerspectiveCamera } from 'three';
 import {
   PLOT_GRID_SIZE,
   getRotatedFootprint,
@@ -109,4 +109,19 @@ export function homecomingPose(t: number, side: number) {
       Math.PI / 2 * turn - (Math.PI - 0.18) * faceOut),
     stride: Math.sin(t * 12) * Math.sin((across + towardDoor) * Math.PI / 2),
   };
+}
+
+// Fit the yard and chimney in the part of the canvas left between the controls.
+export function frameVillage(
+  camera: PerspectiveCamera, target: Vector3, width: number, height: number,
+  top: number, bottom: number,
+) {
+  const focal = height / (2 * Math.tan(MathUtils.degToRad(camera.fov / 2)));
+  // Allow for the front garden being closer to the eye than the ridge.
+  const distance = Math.max(
+    24, 4 + 18 * focal / width, 4 + 16.5 * focal / Math.max(120, bottom - top),
+  );
+  camera.position.setFromSphericalCoords(distance, Math.PI / 2 - 0.36, 0.39).add(target);
+  camera.setViewOffset(width, height, 0, (height - top - bottom) / 2, width, height);
+  camera.lookAt(target);
 }

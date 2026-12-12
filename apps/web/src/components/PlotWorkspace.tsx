@@ -29,7 +29,7 @@ import { CanvasErrorBoundary } from './CanvasErrorBoundary';
 import type { Hand } from '../three/CarriedBrick';
 import { PlotScene, type WorkspaceToolMode } from '../three/PlotScene';
 import { gridToWorldCenter, studToWorldCenter } from '../three/coords';
-import type { JuiceBurst } from '../three/BakingJuice';
+import type { JuiceBurst } from '../lib/bursts';
 import type { ActiveFloatingEmote, ActiveSpotPing } from '../three/PartnerPresence';
 import {
   KeepsakeViewModal,

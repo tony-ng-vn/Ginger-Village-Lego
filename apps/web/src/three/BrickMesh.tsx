@@ -10,7 +10,8 @@ import {
   type RotationDeg,
 } from '@gingerbread/domain';
 import { CONTACT_MS, seatPose } from '../lib/brickFeedback';
-import { StudBrick, LightStrip } from './StudParts';
+import { StudBrick, LightStrip, useRoofLift } from './StudParts';
+import { hasStuds } from './studGroups';
 import { getPixelTexture } from '../lib/pixelTextures';
 import { gridToWorldCenter, rotationToRadians } from './coords';
 
@@ -107,13 +108,13 @@ export function BrickMesh({
     getColorVariantSpec(brickKind, colorVariant) ?? def.colorVariants[0]!;
   const groupRef = useRef<THREE.Group>(null);
   const contentRef = useRef<THREE.Group>(null);
-  const liftProgressRef = useRef(layer === 'roof' && roofLifted ? 1 : 0);
   const press = useRef<{ placement: number; start: number; lockMs: number; seated: boolean } | null>(null);
   const twinkleRef = useRef<THREE.Group>(null);
 
   const isGhost = ghostMode !== undefined;
   const isLiftedRoof = layer === 'roof' && roofLifted && !isGhost;
 
+  useRoofLift(contentRef, isLiftedRoof);
   const [wx, wy, wz] = useMemo(
     () => gridToWorldCenter(grid, def.footprint, rotation),
     [grid.x, grid.y, grid.z, def.footprint, rotation],
@@ -127,8 +128,7 @@ export function BrickMesh({
   const emissive = variant.emissiveHex ?? '#FFBE55';
 
   // Crisp procedural pixel-art textures (memoized & cached globally)
-  const studded = ['butter_brick', 'biscuit_square', 'icing_square', 'icing_brick', 'candy_square',
-    'roof_beam', 'heart_left', 'heart_right', 'sugar_pane', 'door_panel', 'door_latch'].includes(brickKind);
+  const studded = hasStuds(brickKind);
   const textures = useMemo(() => {
     if (isGhost || studded || brickKind === 'light_strip') return null;
     return {
@@ -144,47 +144,10 @@ export function BrickMesh({
     };
   }, [brickKind, studded, isGhost, primary, accent, icing, isNight, def.footprint.w, def.footprint.h, def.footprint.d]);
 
-  useFrame(({ clock }, rawDelta) => {
-    const delta = Math.min(rawDelta, 0.08);
+  useFrame(({ clock }) => {
     const group = groupRef.current;
-    const content = contentRef.current;
-    if (!group || !content) return;
-
-    // 1. Lift-off Roof animation (~300ms ease up +3.2 studs and fade out)
-    const targetLift = isLiftedRoof ? 1 : 0;
-    const speed = still ? 1 : 1 - Math.exp(-delta * 10);
-    const previousLift = liftProgressRef.current;
-    liftProgressRef.current += (targetLift - liftProgressRef.current) * speed;
-    const lift = liftProgressRef.current;
-
-    group.position.set(wx, wy + lift * 3.2, wz);
-    group.visible = lift < 0.96;
-
-    // Apply fade to all child meshes when roof is lifting
-    if (layer === 'roof' && !isGhost && lift > 0.01 && previousLift !== lift) {
-      const targetOp = Math.max(0, 1 - lift * 1.15);
-      content.traverse((obj) => {
-        if (obj instanceof THREE.Mesh) {
-          const mat = obj.material;
-          if (mat instanceof THREE.MeshStandardMaterial || mat instanceof THREE.MeshBasicMaterial) {
-            mat.transparent = targetOp < 0.99;
-            mat.opacity = targetOp;
-          }
-        }
-      });
-    } else if (layer === 'roof' && !isGhost && lift <= 0.01 && previousLift > 0.01) {
-      content.traverse((obj) => {
-        if (obj instanceof THREE.Mesh) {
-          const mat = obj.material;
-          if (mat instanceof THREE.MeshStandardMaterial || mat instanceof THREE.MeshBasicMaterial) {
-            if (mat.opacity < 0.99) {
-              mat.opacity = 1;
-              mat.transparent = false;
-            }
-          }
-        }
-      });
-    }
+    if (!group) return;
+    group.position.y = wy;
 
     if (justPlacedAt !== undefined && !isGhost) {
       const now = performance.now();
