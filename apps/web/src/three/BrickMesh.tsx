@@ -242,10 +242,26 @@ export function BrickMesh({
     }
   }, -2);
 
-  const ghostColor = ghostMode === 'valid' ? '#49d98b' : '#ffb137';
-  const ghostOpacity = ghostMode === 'valid' ? 0.56 : 0.68;
-
   const { w, h, d } = def.footprint;
+
+  // A full-height ghost would tint the actual piece in the builder's hands.
+  if (ghostMode === 'valid') {
+    return (
+      <group position={[wx, grid.y + .05, wz]} rotation={[0, rotY, 0]}>
+        <mesh>
+          <boxGeometry args={[w, .05, d]} />
+          <meshBasicMaterial color="#087b68" />
+        </mesh>
+        <mesh position={[0, .04, 0]}>
+          <boxGeometry args={[w - .13, .05, d - .13]} />
+          <meshBasicMaterial color="#9bf2ce" />
+        </mesh>
+        <LegoStuds w={w} d={d} y={.055} color="#fff6bb" opacity={1} transparent={false} />
+      </group>
+    );
+  }
+
+  const ghostColor = '#ffb137';
 
   // Render clean wireframe + translucent ghost silhouette for blueprint targets
   if (isGhost) {
@@ -266,7 +282,7 @@ export function BrickMesh({
               emissive={ghostColor}
               emissiveIntensity={0.48}
               transparent
-              opacity={ghostOpacity}
+              opacity={.68}
               depthWrite={false}
             />
           </mesh>
