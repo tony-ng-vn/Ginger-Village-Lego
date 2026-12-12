@@ -50,6 +50,7 @@ interface PlotPageProps {
   isMuted: boolean;
   onToggleMute: () => void;
   onNavigateVillage: () => void;
+  onLeaveHouse: () => void;
 }
 
 export function PlotPage({
@@ -60,6 +61,7 @@ export function PlotPage({
   isMuted,
   onToggleMute,
   onNavigateVillage,
+  onLeaveHouse,
 }: PlotPageProps) {
   const [plotMeta, setPlotMeta] = useState<GetPlotResponse | null>(null);
   const [plot, setPlot] = useState<BuilderPlotView | null>(initialPlot ?? null);
@@ -620,7 +622,7 @@ export function PlotPage({
           sendLive({ type: 'emote', slot: viewerSlot, emote });
         }}
         onCursorMove={handleCursorMove}
-        onNavigateVillage={onNavigateVillage}
+        onNavigateVillage={onLeaveHouse}
         justPlacedMap={justPlacedMap}
         bursts={bursts}
         onTriggerBurst={addBurst}

@@ -96,7 +96,16 @@
   border: 1px dashed #ffdfaa9c;
 }
 
+.cover-links {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
 .cover footer .text-link {
+  display: inline-flex;
+  align-items: center;
+  padding-inline: clamp(7px, 2.4vw, 14px);
   color: #fff8ea;
   text-decoration-color: #ffe8b699;
   text-shadow: 0 1px 6px #051831;
