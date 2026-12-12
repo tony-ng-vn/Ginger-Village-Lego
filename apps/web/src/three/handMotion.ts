@@ -15,6 +15,8 @@ export function followHand() {
     const tip = points.at(-1);
     if (!tip) return;
     if (last !== points) {
+      // The mesh mounts at its socket. Its first visible frame belongs at the pickup.
+      if (!last) position.set(...points[0]!);
       start.copy(position);
       since = now;
       offset = 0;

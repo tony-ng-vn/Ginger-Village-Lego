@@ -61,8 +61,8 @@ export function CarriedBrick({ hand, target, isNight, onCarry, remote, name, pos
     const pointer = hand?.current ?? null;
     const down = pointer?.releasedAt === null;
     const now = performance.now();
+    const first = !started.current || lastHand.current !== pointer;
     if (!started.current) started.current = now;
-    const first = lastHand.current !== pointer;
     lastHand.current = pointer;
     desired.copy(origin);
     desired.y += HOVER_HEIGHT;

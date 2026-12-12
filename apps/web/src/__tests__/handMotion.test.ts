@@ -4,9 +4,10 @@ import { followHand, holdAboveBook, landingFrom } from '../three/handMotion';
 
 it('rounds the corner of a drag and never plays overlapping samples backwards', () => {
   const follow = followHand();
-  const position = new Vector3();
+  const position = new Vector3(-3, 0.5, -3.5);
   const first = [[1, 2, 0], [2, 2, 0], [2, 2, 1]] as const;
   follow(position, first, 0, false);
+  expect(position.toArray()).toEqual(first[0]);
   follow(position, first, 65, false);
   expect(position.x).toBeGreaterThan(1.5);
   expect(position.z).toBeLessThan(0.5);

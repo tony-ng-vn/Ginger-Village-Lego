@@ -40,3 +40,33 @@ it('shares a continuous drag before it ends and flushes the release even if a po
     vi.unstubAllGlobals();
   }
 });
+
+it('lets a new pickup interrupt a slow read while keeping writes in order', async () => {
+  vi.useFakeTimers();
+  const requests: Array<{ heartbeat: boolean; hand?: { cursor: unknown } }> = [];
+  vi.stubGlobal('fetch', async (_: string, init: RequestInit) => {
+    requests.push(JSON.parse(String(init.body)));
+    if (requests.length === 2) {
+      await new Promise((_, reject) => {
+        init.signal!.addEventListener('abort', () => reject(new Error('Interrupted')));
+      });
+    }
+    return Response.json({ version: 'v', messages: [] });
+  });
+  const sync = browserSync('house', 'B', 0, () => {});
+  try {
+    await vi.advanceTimersByTimeAsync(510);
+    expect(requests[1]?.heartbeat).toBe(false);
+    const pickup = {
+      type: 'cursor_move', slot: 'B', brickKind: 'butter_brick', rotation: 0,
+      grid: { x: 10, y: 0, z: 4 }, targetId: 'piece_10_0_4',
+    } as const;
+    sync.send(pickup);
+    await vi.advanceTimersByTimeAsync(70);
+    expect(requests[2]?.hand?.cursor).toEqual(pickup);
+  } finally {
+    sync.close();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  }
+});
