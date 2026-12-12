@@ -300,3 +300,46 @@ These labels capture the update to the model in local Chromium, before the pixel
 A simultaneous touch can defer delivery to the phone layout, and the size change does not consistently reduce that wait.
 In a diagnostic run on the old format with the mouse starting 135 ms later, all 28 drags reached the opposite label within 2.4 ms.
 Keep the standard run simultaneous so that this delay stays visible.
+
+## Showing a real piece on the next page
+
+Compare the production `hosted build 115` run above at 94c5f98 and fe29c37.
+Use `wire.pieces` for illustrations and `bytes` for the entire session.
+Run `pnpm test:e2e images.spec.ts` to block one art download and check the actual color pixels on the page.
+
+In a Chrome 158 run on an M4 Pro, two fresh players requested 81 pictures that took 297,561 bytes in a full build.
+After the change they requested the two opening pictures, or 7,760 bytes.
+The full session went from 3,242,529 to 2,955,956 bytes.
+Both players still saved all 230 pieces and saw every pickup.
+Both browsers together used 51.2% fewer bytes than the median of three original runs at 1f760bb, which was 6,051,837 bytes.
+
+The book renders upcoming pieces with the actual brick models and the existing WebGL context.
+It reads the pixels asynchronously and keeps up to 36 pictures, just under 9.5 MiB of pixels per tab.
+The game still uses the normal download when someone turns the page before a drawing finishes or when the device cannot read it back.
+
+The first attempt reused the table lighting and had 21 to 23 draw intervals over 20 ms on the phone layout.
+Moving those draws into the animation loop still had 18 and 34.
+A local trace of the temporary render found a 46 ms draw just for the fireplace.
+Temporary models kept compiling the same lighting programs after the previous model left the scene.
+
+The book now reuses one lighting program across its pages.
+In another trace the fireplace draw took 5.2 ms and the second heart half took 0.1 ms.
+These are timings around the render call, excluding the wait for the pixels.
+The production run had ten intervals over 20 ms on the phone layout.
+Repeat runs before this change had seven and ten.
+The 95th percentile interval was 16.9 ms after the change and 17.2 to 17.5 ms before.
+These runs use a desktop GPU with a phone viewport.
+They do not establish battery life or frame rates on a phone.
+
+The complete Chrome workloads also cover two other ways for a pair to communicate.
+The table uses the median original byte count from three cold runs per connection and one new cold run for each.
+Each new run reached the finale with all 230 pieces and saw every pickup.
+
+| Connection | Original bytes | New bytes | Reduction |
+| --- | ---: | ---: | ---: |
+| Hosted with a direct connection | 6,051,837 | 2,955,956 | 51.2% |
+| Hosted with HTTP relay | 8,270,937 | 3,937,455 | 52.4% |
+| Socket server | 5,876,514 | 2,595,277 | 55.8% |
+
+The result includes the earlier reductions in room messages, images, audio and acknowledgements.
+Only the last change to the book accounts for the difference against 94c5f98.
