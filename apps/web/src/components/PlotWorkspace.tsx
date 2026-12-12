@@ -579,6 +579,7 @@ export function PlotWorkspace({
       <div className="canvas-layer" ref={canvas} style={film ? { pointerEvents: 'none' } : undefined}>
         <CanvasErrorBoundary fallbackTitle="Plot 3D Diorama Unavailable">
           <PlotScene
+            plan={plan}
             onPostcardReady={setPostcard}
             space={framing ? frame : undefined}
             heart={heart}
