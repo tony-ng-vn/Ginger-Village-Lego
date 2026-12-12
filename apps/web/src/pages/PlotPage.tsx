@@ -26,6 +26,7 @@ import {
   saveBuilderSlot,
   uploadSurprisePhoto,
 } from '../lib/api';
+import { usePartnerHand } from '../lib/usePartnerHand';
 import { browserSync } from '../lib/browserSync';
 import { cozyAudio } from '../lib/audio';
 import {
@@ -69,7 +70,7 @@ export function PlotPage({
   plotRef.current = plot;
   const lastCursor = useRef<Extract<WsClientMessage, { type: 'cursor_move' }> | null>(null);
   const [onlineSlots, setOnlineSlots] = useState<readonly BuilderSlot[]>([]);
-  const [partnerCursor, setPartnerCursor] = useState<BuilderCursorState | null>(null);
+  const { cursor: partnerCursor, update: setPartnerCursor } = usePartnerHand();
   const [activePings, setActivePings] = useState<ActiveSpotPing[]>([]);
   const [activeEmotes, setActiveEmotes] = useState<ActiveFloatingEmote[]>([]);
 
@@ -299,8 +300,7 @@ export function PlotPage({
       } else if (msg.type === 'presence_update') {
         setOnlineSlots(previous => previous.join() === msg.onlineSlots.join() ? previous : msg.onlineSlots);
         const partnerSlot: BuilderSlot = viewerSlot === 'A' ? 'B' : 'A';
-        const next = msg.cursors[partnerSlot] ?? null;
-        setPartnerCursor(previous => previous?.updatedAt === next?.updatedAt ? previous : next);
+        setPartnerCursor(msg.cursors[partnerSlot] ?? null);
       } else if (msg.type === 'spot_ping') {
         const ping: ActiveSpotPing = {
           pingId: msg.pingId,
@@ -399,7 +399,7 @@ export function PlotPage({
       sendRef.current = null;
       socket?.close();
     };
-  }, [pairKey, viewerSlot, Boolean(plot), markBrickJustPlaced]);
+  }, [pairKey, viewerSlot, Boolean(plot), markBrickJustPlaced, setPartnerCursor]);
 
   const sendLive = useCallback((msg: WsClientMessage) => sendRef.current?.(msg), []);
 

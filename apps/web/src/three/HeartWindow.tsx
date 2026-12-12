@@ -1,8 +1,9 @@
+import type { PartnerGrip } from '../lib/usePartnerHand';
 import { useEffect, useMemo, useRef, type MutableRefObject } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import * as THREE from 'three';
-import { BRICK_CATALOG_BY_KIND, type BuilderSlot, type BrickCarry } from '@gingerbread/domain';
+import { BRICK_CATALOG_BY_KIND, type BuilderSlot } from '@gingerbread/domain';
 import { cozyAudio } from '../lib/audio';
 import { pressDelay, type HeartFrame } from '../lib/useHeartPage';
 import { useReducedMotion } from '../lib/useReducedMotion';
@@ -24,7 +25,7 @@ function Half({ slot, grip, name, clock, hand, onCarry, remote, joining, lit, st
   clock: Clock;
   hand?: Hand;
   onCarry?: ShareCarry;
-  remote?: BrickCarry;
+  remote?: PartnerGrip;
   joining: boolean;
   lit: boolean;
   still: boolean;
@@ -72,7 +73,7 @@ function Half({ slot, grip, name, clock, hand, onCarry, remote, joining, lit, st
       point.z = Math.max(5.4, point.z);
     }
     if (!parked && !joining && remote?.grip === 'drag') {
-      motion.follow(piece.position, remote.points, performance.now(), still);
+      motion.follow(piece.position, remote.points.current, performance.now(), still);
     } else {
       piece.position.lerp(point, still || elapsed >= 110 ? 1 : 1 - Math.exp(-dt * (dragging ? 42 : 23)));
     }
@@ -154,7 +155,7 @@ export function HeartWindow({ frame, viewer, hand, names, onCarry, remote }: {
   frame: HeartFrame;
   viewer: BuilderSlot;
   onCarry: ShareCarry;
-  remote?: BrickCarry;
+  remote?: PartnerGrip;
   hand: Hand;
   names: Record<BuilderSlot, string>;
 }) {

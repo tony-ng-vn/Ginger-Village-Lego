@@ -1,3 +1,4 @@
+import type { PartnerHand } from '../lib/usePartnerHand';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, ChevronUp, Palette, RotateCw, Trash2 } from 'lucide-react';
 import { BuildingBook, fittingClue } from './BuildingBook';
@@ -53,7 +54,7 @@ export interface PlotWorkspaceProps {
   isMuted: boolean;
   onToggleMute: () => void;
   partnerOnline?: boolean;
-  partnerCursor?: BuilderCursorState | null;
+  partnerCursor?: PartnerHand | null;
   activePings?: readonly ActiveSpotPing[];
   activeEmotes?: readonly ActiveFloatingEmote[];
   isReplaying?: boolean;

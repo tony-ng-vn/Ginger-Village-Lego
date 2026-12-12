@@ -1,3 +1,4 @@
+import type { PartnerHand } from '../lib/usePartnerHand';
 import { useEffect, useMemo, useState } from 'react';
 import { Vector3 } from 'three';
 import type { GripPose } from './handMotion';
@@ -11,7 +12,6 @@ import {
   getAvailableSurpriseAnchors,
   type BlueprintTarget,
   type BrickKind,
-  type BuilderCursorState,
   type BuilderSlot,
   type GridCoord,
   type PlacedBrick,
@@ -63,7 +63,7 @@ export interface PlotSceneProps {
   isReplaying: boolean;
   justPlacedMap: Readonly<Record<string, number>>;
   bursts: readonly JuiceBurst[];
-  partnerCursor: BuilderCursorState | null;
+  partnerCursor: PartnerHand | null;
   partnerName: string;
   activePings: readonly ActiveSpotPing[];
   activeEmotes: readonly ActiveFloatingEmote[];

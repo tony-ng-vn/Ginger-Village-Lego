@@ -1,8 +1,9 @@
+import type { PartnerGrip } from '../lib/usePartnerHand';
 import { useEffect, useMemo, useRef, type MutableRefObject } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Box3, Group, MathUtils, Vector3 } from 'three';
 import {
-  BRICK_CATALOG_BY_KIND, getRotatedFootprint, type BlueprintTarget, type BrickCarry, type BrickKind,
+  BRICK_CATALOG_BY_KIND, getRotatedFootprint, type BlueprintTarget, type BrickKind,
   type BuilderSlot, type GridCoord, type RotationDeg,
 } from '@gingerbread/domain';
 import { cozyAudio } from '../lib/audio';
@@ -28,7 +29,7 @@ export function CarriedBrick({ hand, target, isNight, onCarry, remote, name, pos
   target: BlueprintTarget;
   isNight: boolean;
   onCarry?: ShareCarry;
-  remote?: BrickCarry;
+  remote?: PartnerGrip;
   name?: string;
   pose: GripPose;
 }) {
@@ -70,7 +71,7 @@ export function CarriedBrick({ hand, target, isNight, onCarry, remote, name, pos
     const aligned = pointer?.aligned || remote?.grip === 'aligned';
     if (moving) {
       desired.copy(group.position);
-      motion.follow(desired, remote.points, now, still);
+      motion.follow(desired, remote.points.current, now, still);
       tilt = 1;
     } else if (pointer && down && !aligned) {
       const lift = still ? 1 : 1 - (1 - Math.min(1, (now - pointer.pickedAt) / 115)) ** 3;
