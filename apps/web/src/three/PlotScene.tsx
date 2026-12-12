@@ -295,6 +295,8 @@ export function PlotScene({
       <Snowfall count={220} spreadX={34} spreadZ={34} height={22} isNight={isNight} />
       <BookCamera heart={Boolean(heart.frame)} section={mode === 'free_remix' ? 5 : stage} rear={rear} />
       <WinterClearing
+        redHolding={Boolean(viewerSlot === 'A' ? guidedTarget : partnerPiece)}
+        tealHolding={Boolean(viewerSlot === 'B' ? guidedTarget : partnerPiece)}
         paired={paired}
         beforeGarden={stage <= 3 && mode === 'guided'}
         isNight={isNight}
