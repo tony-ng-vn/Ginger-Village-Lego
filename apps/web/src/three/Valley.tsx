@@ -50,7 +50,7 @@ export function Valley({ dusk }: { dusk: THREE.Uniform<number> }) {
   );
 }
 
-function snowfield() {
+export function createSnowbankGeometry() {
   const geo = new THREE.PlaneGeometry(34, 34, 144, 144).rotateX(-Math.PI / 2);
   const p = geo.getAttribute('position');
   const uv = geo.getAttribute('uv');
@@ -77,10 +77,21 @@ function snowfield() {
   }
   geo.setAttribute('color', colors);
   geo.computeVertexNormals();
+
+  // Keep the whole fade and its normals. The vertices past it have zero opacity.
+  const index = geo.index!.array;
+  const visible: number[] = [];
+  for (let i = 0; i < index.length; i += 3) {
+    const a = index[i]!, b = index[i + 1]!, c = index[i + 2]!;
+    if (colors.getW(a) > 0 || colors.getW(b) > 0 || colors.getW(c) > 0) {
+      visible.push(a, b, c);
+    }
+  }
+  geo.setIndex(visible);
   return geo;
 }
 
-const banks = snowfield();
+const banks = createSnowbankGeometry();
 
 export function Snowbanks() {
   return (
