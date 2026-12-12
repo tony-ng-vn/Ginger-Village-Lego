@@ -8,7 +8,10 @@ The last two pieces are the lights.
 
 ## How to play
 
-Start a house in the clearing and send the invitation to one person.
+Open the game in a browser and choose **Start a house**.
+Enter a nickname, then use **Copy invitation** or **Share** to invite one person.
+The home page starts a new house.
+The invitation opens the house you started together.
 Keep a copy of the link to return to your house.
 Anyone with the link can resume as either builder once both spots are taken.
 
@@ -34,8 +37,10 @@ Only the two builder slots can see private surprises.
 ## Workspace
 
 - `packages/domain` defines the shared book, brick catalog, placement rules, gifts and replay.
-- `apps/worker` runs each private room in a Cloudflare Durable Object.
-  D1 holds the public village and R2 holds private photos.
+- `apps/worker` runs the room rules in both hosting modes.
+  The default Worker uses a Durable Object per room.
+  The hosted browser build keeps rooms in private R2 storage.
+  D1 holds the public village and hashed invitation lookups.
 - `apps/web` renders the house with React Three Fiber.
 - `e2e` tests the game in desktop and touch browsers with a local worker and web server.
 
@@ -93,7 +98,26 @@ pnpm build
 pnpm test:e2e
 ```
 
-## Cloudflare deployment
+## Browser hosting without Durable Objects
+
+Run `pnpm build:site` for the single Worker at `dist/server/index.js`.
+It serves the game, direct invitations and the API on the same origin.
+For Sites, use the existing project checkout with `d1` set to `VILLAGE_DB` and `r2` set to `SURPRISE_PHOTOS` in `.openai/hosting.json`.
+Set the Site build command to `pnpm build:site`.
+The build includes the SQL migrations under `dist/.openai/drizzle` for the host to apply before publishing.
+Keep both bindings and the same hostname on updates so invitations and photos continue working.
+
+The browser checks for changes while the page is visible and catches up when it regains focus.
+This can add a short delay before a partner sees a move compared with WebSockets.
+An unchanged room returns presence information without sending the whole house again.
+If two players move at once, the Worker checks the saved version and retries a conflicting move against the newer house.
+The public gallery still receives only the published house details.
+
+Run `GINGER_HOSTED=1 pnpm test:e2e` with ports 5173 and 8787 free to exercise this mode locally.
+After publishing, create a house and use the invitation in a second browser profile.
+Place one brick each, refresh the second browser and check that both show step two.
+
+## Cloudflare deployment with Durable Objects
 
 1. Create a Cloudflare D1 database (`ginger-village-db`) and private R2 bucket (`ginger-surprise-photos`), then update `database_id` in `apps/worker/wrangler.toml`.
 2. Apply D1 migrations remotely.
