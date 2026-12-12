@@ -1,12 +1,14 @@
 import type { TakeBrick } from '../components/BuildingBook';
 import type { MovingBricks } from '../lib/brickFeedback';
 import type { PartnerHand } from '../lib/usePartnerHand';
-import { useEffect, useMemo, useState } from 'react';
+import type { DecorationDrag } from '../components/DecorationBook';
+import { Plane, Raycaster, Vector2, Vector3 } from 'three';
+import { useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { useBuildView } from './useBuildView';
 import { BuilderTrack } from './builderTrack';
 import type { GripPose } from './handMotion';
 import type { ShareCarry } from './useHandMotion';
-import { Canvas, type ThreeEvent } from '@react-three/fiber';
+import { Canvas, useThree, type ThreeEvent } from '@react-three/fiber';
 import {
   BRICK_CATALOG_BY_KIND,
   BLUEPRINT_BY_TARGET_ID,
@@ -29,7 +31,7 @@ import { Steam } from './Steam';
 import { chimneyVent } from './chimney';
 import { HeartWindow } from './HeartWindow';
 import type { useHeartPage } from '../lib/useHeartPage';
-import { CarriedBrick, DecorationHand, WaitingBrick, soundPickup, type Hand } from './CarriedBrick';
+import { CarriedBrick, DecorationHand, WaitingBrick, soundPickup, type Hand, type TouchPoint } from './CarriedBrick';
 import { FloorStuds, SettledStuds } from './StudParts';
 import { groupStuds } from './studGroups';
 import { BrickMesh } from './BrickMesh';
@@ -51,6 +53,7 @@ import { gridToWorldCenter, studToWorldCenter, worldToGridCell, type SceneFrame 
 export type WorkspaceToolMode = 'build' | 'remove' | 'recolor' | 'surprise' | 'ping';
 
 export interface PlotSceneProps {
+  decorationDrag: React.RefObject<DecorationDrag>;
   space?: SceneFrame;
   hand: Hand;
   pending: React.RefObject<string>;
@@ -102,6 +105,7 @@ export interface PlotSceneProps {
 const tapDistance = 7;
 
 function PlotBaseplate({
+  decorationDrag,
   slot,
   pose,
   pointing,
@@ -117,6 +121,7 @@ function PlotBaseplate({
   isNight: boolean;
   showFreeRemixCursor: boolean;
   showGrid: boolean;
+  decorationDrag: React.RefObject<DecorationDrag>;
   selectedBrickKind: BrickKind | null;
   selectedRotation: RotationDeg;
   selectedColorVariant: string;
@@ -127,11 +132,52 @@ function PlotBaseplate({
   onClickCell: (grid: GridCoord) => void;
 }) {
   const [hoverCell, setHoverCell] = useState<GridCoord | null>(null);
+  const [overSnow, setOverSnow] = useState(false);
+  const lift = useRef<TouchPoint | null>(null);
+  const camera = useThree(state => state.camera);
+  const size = useThree(state => state.size);
+  const hit = useMemo(() => {
+    const ray = new Raycaster();
+    const point = new Vector3();
+    const pointer = new Vector2();
+    const snow = new Plane(new Vector3(0, 1, 0), 0);
+    return (x: number, y: number) => {
+      pointer.set((x - size.left) * 2 / size.width - 1, 1 - (y - size.top) * 2 / size.height);
+      ray.setFromCamera(pointer, camera);
+      if (!ray.ray.intersectPlane(snow, point)) return null;
+      const inside = Math.max(Math.abs(point.x), Math.abs(point.z)) <= PLOT_GRID_SIZE / 2;
+      return { grid: { ...worldToGridCell(point.x, point.z), y: 0 }, inside };
+    };
+  }, [camera, size]);
+
+  function clear() {
+    lift.current = null;
+    setHoverCell(null);
+  }
+
+  useImperativeHandle(decorationDrag, () => ({
+    move(x, y, bookTop) {
+      const aim = hit(x, y);
+      if (!aim) return clear();
+      // Keep the model under the finger on the way out of the book. The other
+      // screen sees it at the closest edge, even when its tray is elsewhere.
+      const inside = aim.inside && y < bookTop;
+      lift.current = inside ? null : { x, y, bookTop };
+      setOverSnow(inside);
+      setHoverCell(prev => prev?.x === aim.grid.x && prev.z === aim.grid.z ? prev : aim.grid);
+    },
+    drop(x, y) {
+      const aim = hit(x, y);
+      clear();
+      if (aim?.inside && showFreeRemixCursor) onClickCell(aim.grid);
+    },
+    cancel: clear,
+  }), [hit, onClickCell, showFreeRemixCursor]);
 
   const active = showFreeRemixCursor || pointing;
   useEffect(() => {
     if (active) onHoverCell(hoverCell);
-    else setHoverCell(null);
+    else clear();
   }, [active, hoverCell, onHoverCell]);
   useEffect(() => {
     if (active) return () => onHoverCell(null);
@@ -139,14 +185,16 @@ function PlotBaseplate({
 
   const handlePointerMove = (e: ThreeEvent<PointerEvent>) => {
     const { x, z } = worldToGridCell(e.point.x, e.point.z);
-    if (active && (x !== hoverCell?.x || z !== hoverCell?.z)) setHoverCell({ x, y: 0, z });
+    if (!active || lift.current) return;
+    setOverSnow(true);
+    if (x !== hoverCell?.x || z !== hoverCell?.z) setHoverCell({ x, y: 0, z });
   };
 
   const handleClick = (e: ThreeEvent<MouseEvent>) => {
     e.stopPropagation();
     if (e.delta >= tapDistance) return;
     const { x, z } = worldToGridCell(e.point.x, e.point.z);
-    setHoverCell(null);
+    clear();
     onClickCell({ x, y: 0, z });
   };
 
@@ -179,20 +227,21 @@ function PlotBaseplate({
         />
       )}
 
-      {/* Free Remix live placement ghost on baseplate */}
       {showFreeRemixCursor && selectedBrickKind && hoverCell && (
         <>
-          <DecorationHand slot={slot} pose={pose} grid={hoverCell} kind={selectedBrickKind}
+          <DecorationHand slot={slot} pose={pose} grid={hoverCell} kind={selectedBrickKind} lift={lift}
             color={selectedColorVariant} rotation={selectedRotation} night={isNight} />
-          <BrickMesh
-            brickKind={selectedBrickKind}
-            grid={hoverCell}
-            rotation={selectedRotation}
-            colorVariant={selectedColorVariant}
-            layer={BRICK_CATALOG_BY_KIND[selectedBrickKind].defaultLayer}
-            isNight={isNight}
-            ghostMode="valid"
-          />
+          {overSnow && (
+            <BrickMesh
+              brickKind={selectedBrickKind}
+              grid={hoverCell}
+              rotation={selectedRotation}
+              colorVariant={selectedColorVariant}
+              layer={BRICK_CATALOG_BY_KIND[selectedBrickKind].defaultLayer}
+              isNight={isNight}
+              ghostMode="valid"
+            />
+          )}
         </>
       )}
     </group>
@@ -200,6 +249,7 @@ function PlotBaseplate({
 }
 
 export function PlotScene({
+  decorationDrag,
   space,
   hand,
   step,
@@ -336,6 +386,7 @@ export function PlotScene({
         })}
 
       <PlotBaseplate
+        decorationDrag={decorationDrag}
         slot={viewerSlot}
         pose={grips[viewerSlot]}
         pointing={!isReplaying && toolMode === 'ping'}

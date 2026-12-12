@@ -29,8 +29,10 @@ export type Hand = MutableRefObject<{
   dragged: boolean;
 } | null>;
 
+export type TouchPoint = Pick<NonNullable<Hand['current']>, 'x' | 'y' | 'bookTop'>;
+
 function projectTouch(point: Vector3, { camera, size }: Pick<RootState, 'camera' | 'size'>,
-  pointer: NonNullable<Hand['current']>, bounds?: Box3, lift = 0) {
+  pointer: TouchPoint, bounds?: Box3, lift = 0) {
   const y = Math.min(pointer.y - 42, pointer.bookTop);
   const edge = 1 - (pointer.bookTop - size.top - 10) * 2 / size.height;
   carryPoint(point, camera,
@@ -192,7 +194,8 @@ export function CarriedBrick({ hand, pending, target, isNight, onCarry, remote, 
 }
 
 // Decorations have no book target. Both builders see the selected model move between cells.
-export function DecorationHand({ slot, kind, grid, rotation, color, night, pose, name }: {
+export function DecorationHand({ slot, kind, grid, rotation, color, night, pose, name, lift }: {
+  lift?: React.RefObject<TouchPoint>;
   slot: BuilderSlot;
   kind: BrickKind;
   grid: GridCoord;
@@ -211,14 +214,19 @@ export function DecorationHand({ slot, kind, grid, rotation, color, night, pose,
   const start = useRef(origin.clone());
   const desired = useMemo(() => origin.clone().add(new Vector3(0, HOVER_HEIGHT, 0)), [origin]);
 
+  const bounds = useMemo(() => new Box3(new Vector3(-w / 2, -h / 2, -d / 2),
+    new Vector3(w / 2, h / 2, d / 2)), [w, h, d]);
+  const aim = useMemo(() => new Vector3(), []);
   const picked = useRef<BrickKind>();
-  useFrame(({ camera }, delta) => {
+  useFrame(({ camera, size }, delta) => {
     if (!ref.current) return;
-    if (picked.current !== kind) {
+    if (name && picked.current !== kind) {
       picked.current = kind;
-      cozyAudio.playContact('pickup', w * d, { partner: Boolean(name), screenX: desired.clone().project(camera).x });
+      cozyAudio.playContact('pickup', w * d, { partner: true, screenX: desired.clone().project(camera).x });
     }
-    ref.current.position.lerp(desired, still ? 1 : 1 - Math.exp(-delta * 32));
+    aim.copy(desired);
+    if (lift?.current) projectTouch(aim, { camera, size }, lift.current, bounds, 1);
+    ref.current.position.lerp(aim, still || lift?.current ? 1 : 1 - Math.exp(-delta * 32));
     pose.position.copy(ref.current.position);
     pose.targetId = kind;
     pose.time = performance.now();
