@@ -109,3 +109,22 @@ it('signals a saved gesture without sending its contents and coalesces partner n
     sync.close();
   }
 });
+
+it('listens for the first move during setup and backs off if a direct link never opens', async () => {
+  vi.useFakeTimers();
+  const hello = { type: 'presence_update', cursors: {}, onlineSlots: ['A', 'B'] };
+  const check = vi.fn(async () => Response.json({ messages: [hello], signal: { id: 'other' } }));
+  vi.stubGlobal('fetch', check);
+  const sync = browserSync('house', 'A', 0, () => {});
+  try {
+    await vi.advanceTimersByTimeAsync(85);
+    expect(check).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(2600);
+    check.mockClear();
+    await vi.advanceTimersByTimeAsync(980);
+    expect(check.mock.calls.length).toBeGreaterThanOrEqual(5);
+    expect(check.mock.calls.length).toBeLessThanOrEqual(6);
+  } finally {
+    sync.close();
+  }
+});
