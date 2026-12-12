@@ -182,6 +182,7 @@ export function BrickMesh({
           landing.current = { at: justPlacedAt, path };
         }
         const path = landing.current.path;
+        if ('flightTime' in path) elapsed = path.flightTime(elapsed);
         if (elapsed < path.duration) {
           if ('hold' in path) {
             const load = path.at(elapsed);
