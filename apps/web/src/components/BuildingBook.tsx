@@ -114,7 +114,7 @@ export function BuildingBook({
 
   return (
     <section className="book hud-interactive" data-seat={slot} aria-label="Building instructions" aria-live="polite">
-      <div className="leaf">
+      <div className="leaf" key={step.number}>
         <span className="step" data-testid="book-step">
           Step {step.number} of {step.total}
         </span>
