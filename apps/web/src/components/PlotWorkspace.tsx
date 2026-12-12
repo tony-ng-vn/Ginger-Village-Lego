@@ -38,12 +38,21 @@ import type { Hand } from '../three/CarriedBrick';
 import { PlotScene, type WorkspaceToolMode } from '../three/PlotScene';
 import { gridToWorldCenter, studToWorldCenter } from '../three/coords';
 import type { JuiceBurst } from '../lib/bursts';
-import type { ActiveFloatingEmote, ActiveSpotPing } from '../three/PartnerPresence';
+import type { ActiveEmote } from '../three/builderReaction';
+import type { ActiveSpotPing } from '../three/PartnerPresence';
 import {
   KeepsakeViewModal,
   SurpriseComposerModal,
   type SurpriseComposerSubmitPayload,
 } from './SurpriseModals';
+
+const reactionText: Record<EmoteKind, string> = {
+  wave: 'waves.',
+  sparkle: 'sends a sparkle.',
+  cheer: 'cheers.',
+  heart: 'sends a heart.',
+  cocoa: 'offers cocoa.',
+};
 
 function makeId(prefix: string): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -62,7 +71,7 @@ export interface PlotWorkspaceProps {
   reconnecting?: boolean;
   partnerCursor?: PartnerHand | null;
   activePings?: readonly ActiveSpotPing[];
-  activeEmotes?: readonly ActiveFloatingEmote[];
+  activeEmotes?: readonly ActiveEmote[];
   isReplaying?: boolean;
   replayStepIndex?: number;
   replayTotalSteps?: number;
@@ -638,6 +647,14 @@ export function PlotWorkspace({
           <div className="toast-pill">{toast}</div>
         </div>
       )}
+
+      <div className="gesture-announcements" aria-live="polite" aria-relevant="additions text">
+        {activeEmotes.map(({ actorSlot, emote, createdAtMs }) => (
+          <span key={actorSlot + createdAtMs}>
+            {plot.builders[actorSlot]?.nickname ?? (actorSlot === 'A' ? 'Ruby' : 'Mint')} {reactionText[emote]}
+          </span>
+        ))}
+      </div>
 
       <div className="hud-layer">
         <header className="build-head">

@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { EMOTE_KINDS } from '@gingerbread/domain';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { recordedTake } from '../lib/brickFeedback';
 
@@ -25,7 +26,7 @@ function audioParam() {
     value: 1,
     setValueAtTime: vi.fn(),
     setTargetAtTime: vi.fn(),
-    linearRampToValueAtTime: vi.fn(),
+    linearRampToValueAtTime: vi.fn<(value: number, endTime: number) => void>(),
     exponentialRampToValueAtTime: vi.fn(),
   };
 }
@@ -117,6 +118,93 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
+
+it('gives each gesture a short, quiet musical reply in both builder voices', () => {
+  cozyAudio.unlock();
+  const ctx = TestAudioContext.latest;
+  const motifs = { A: new Set<string>(), B: new Set<string>() };
+
+  for (const emote of EMOTE_KINDS) {
+    cozyAudio.silence();
+    const [voiceA, voiceB] = (['A', 'B'] as const).map(slot => {
+      ctx.createOscillator.mockClear();
+      cozyAudio.playReaction(emote, slot);
+      const notes = ctx.createOscillator.mock.results.map(({ value: oscillator }) => {
+        expect(oscillator.stop.mock.calls[0]?.[0]).toBeLessThanOrEqual(ctx.currentTime + 0.4);
+        return oscillator.frequency.setValueAtTime.mock.calls[0];
+      });
+      expect(notes.length).toBeGreaterThanOrEqual(2);
+      const motif = JSON.stringify(notes);
+      motifs[slot].add(motif);
+      return motif;
+    });
+    expect(voiceA).not.toBe(voiceB);
+  }
+
+  expect(motifs.A.size).toBe(EMOTE_KINDS.length);
+  expect(motifs.B.size).toBe(EMOTE_KINDS.length);
+  const peaks = ctx.createGain.mock.results.flatMap(({ value }) => {
+    const node = value as ReturnType<TestAudioContext['createGain']>;
+    return node.gain.linearRampToValueAtTime.mock.calls.map(([peak]) => peak);
+  });
+  expect(Math.max(...peaks)).toBeGreaterThan(0);
+  expect(Math.max(...peaks)).toBeLessThan(0.025);
+  expect(ctx.createBufferSource).not.toHaveBeenCalled();
+});
+
+it('lets both builders reply together and limits rapid taps separately', () => {
+  cozyAudio.playReaction('wave', 'A');
+  const ctx = TestAudioContext.latest;
+  const firstVoice = ctx.createOscillator.mock.calls.length;
+
+  for (let tap = 0; tap < 10; tap++) cozyAudio.playReaction('cheer', 'A');
+  expect(ctx.createOscillator).toHaveBeenCalledTimes(firstVoice);
+
+  cozyAudio.playReaction('cocoa', 'B');
+  const bothVoices = ctx.createOscillator.mock.calls.length;
+  expect(bothVoices).toBeGreaterThan(firstVoice);
+  cozyAudio.playReaction('cheer', 'B');
+  expect(ctx.createOscillator).toHaveBeenCalledTimes(bothVoices);
+
+  ctx.currentTime += 0.31;
+  cozyAudio.playReaction('heart', 'A');
+  const afterWave = ctx.createOscillator.mock.calls.length;
+  expect(afterWave).toBeGreaterThan(bothVoices);
+  cozyAudio.playReaction('heart', 'B');
+  expect(ctx.createOscillator).toHaveBeenCalledTimes(afterWave);
+
+  ctx.currentTime += 0.1;
+  cozyAudio.playReaction('heart', 'B');
+  expect(ctx.createOscillator.mock.calls.length).toBeGreaterThan(afterWave);
+});
+
+it.each(['muted', 'hidden', 'suspended'] as const)(
+  'drops gestures while %s and accepts a fresh one when sound returns',
+  state => {
+    cozyAudio.playReaction('wave', 'A');
+    const ctx = TestAudioContext.latest;
+    const voice = ctx.createOscillator.mock.calls.length;
+    const hidden = vi.spyOn(document, 'hidden', 'get');
+    const setBlocked = {
+      muted: (blocked: boolean) => cozyAudio.setMuted(blocked),
+      hidden: (blocked: boolean) => {
+        hidden.mockReturnValue(blocked);
+        cozyAudio.onVisibilityChange();
+      },
+      suspended: (blocked: boolean) => ctx.changeState(blocked ? 'suspended' : 'running'),
+    }[state];
+
+    setBlocked(true);
+    cozyAudio.playReaction('sparkle', 'B');
+    expect(ctx.createOscillator).toHaveBeenCalledTimes(voice);
+    expect(ctx.resume).not.toHaveBeenCalled();
+
+    setBlocked(false);
+    expect(ctx.createOscillator).toHaveBeenCalledTimes(voice);
+    cozyAudio.playReaction('wave', 'A');
+    expect(ctx.createOscillator.mock.calls.length).toBeGreaterThan(voice);
+  },
+);
 
 describe('brick cue playback', () => {
   it('plays the recorded pick on a phone that only exposes a prefixed offline decoder', async () => {
