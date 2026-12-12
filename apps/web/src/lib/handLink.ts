@@ -47,7 +47,7 @@ function gather(pc: RTCPeerConnection) {
 }
 
 export function handLink(invitation: string, slot: BuilderSlot, changed: () => void,
-  show: (hand: BuilderCursorState | null) => void, refresh: () => void) {
+  show: (hand: BuilderCursorState | null, away?: boolean) => void, refresh: () => void) {
   if (typeof RTCPeerConnection === 'undefined' || !crypto.subtle || !crypto.randomUUID) return;
   const other = slot === 'A' ? 'B' : 'A';
   let signal: HandSignal = { id: crypto.randomUUID() };
@@ -56,6 +56,7 @@ export function handLink(invitation: string, slot: BuilderSlot, changed: () => v
   let channel: RTCDataChannel | undefined;
   let latest: Cursor | null = null;
   let connected = false;
+  let away = false;
   let deferred = false;
   let answered = false;
   let deadline: ReturnType<typeof setTimeout>;
@@ -85,15 +86,22 @@ export function handLink(invitation: string, slot: BuilderSlot, changed: () => v
     try {
       // If the radio stalls, retain one current position until the send queue empties.
       deferred = channel.bufferedAmount >= 2048;
-      if (!deferred) channel.send(JSON.stringify(cursor));
+      if (!deferred) channel.send(away ? 'away' : JSON.stringify(cursor));
     } catch {
       retry();
     }
   }
 
+  function setAway(value: boolean) {
+    if (away === value) return;
+    away = value;
+    if (!away) retryAt = 0;
+    send(latest);
+  }
+
   // Only a hint to fetch. Neither the action nor private room contents travel here.
   function notify() {
-    if (channel?.readyState !== 'open' || channel.bufferedAmount >= 2048) return;
+    if (away || channel?.readyState !== 'open' || channel.bufferedAmount >= 2048) return;
     try {
       channel.send('refresh');
     } catch {
@@ -117,13 +125,14 @@ export function handLink(invitation: string, slot: BuilderSlot, changed: () => v
       if (pc !== connection) return;
       signal = { id: signal.id };
       changed();
-      pulse = setInterval(() => send(latest), 1500);
+      pulse = setInterval(() => { if (!away) send(latest); }, 1500);
     };
     stream.onmessage = ({ data }) => {
       if (pc !== connection || typeof data !== 'string' || data.length > 2048) return;
       if (data === 'refresh') return refresh();
+      const sleeping = data === 'away';
       let packet;
-      try { packet = JSON.parse(data); } catch { return; }
+      try { packet = sleeping ? null : JSON.parse(data); } catch { return; }
       if (packet !== null && packet?.type !== 'cursor_move') return;
       clearTimeout(deadline);
       deadline = setTimeout(retry, 5000);
@@ -132,7 +141,7 @@ export function handLink(invitation: string, slot: BuilderSlot, changed: () => v
       const hand = packet && readCursor(other, packet);
       connected = true;
       failures = 0;
-      show(hand?.grid ? hand : null);
+      show(hand?.grid ? hand : null, sleeping);
     };
   }
 
@@ -188,5 +197,9 @@ export function handLink(invitation: string, slot: BuilderSlot, changed: () => v
     void negotiate(current, remote).catch(() => { if (pc === current) retry(); });
   }
 
-  return { get signal() { return signal; }, get connected() { return connected; }, discover, send, notify, close };
+  return {
+    get signal() { return signal; },
+    get connected() { return connected; },
+    discover, send, setAway, notify, close,
+  };
 }
