@@ -231,3 +231,14 @@ export function displayBricks(p: HousePlan, bricks: readonly PlacedBrick[]): rea
       colorVariant: convertColor(b.colorVariant, CANONICAL_BLUEPRINT[i]!, t) };
   });
 }
+
+// Pages 45, 59 and 107 close the walls, the eaves and the roof respectively.
+const sharedPages = [45, 59, 107].map(page =>
+  CANONICAL_BLUEPRINT.slice(page * 2 - 2, page * 2).map(t => t.targetId));
+
+export function landmarkStage(bricks: readonly Pick<PlacedBrick, 'brickId' | 'targetId'>[],
+  moving: Readonly<Record<string, unknown>> = {}) {
+  const seated = new Set(bricks.filter(b => !moving[b.brickId]).map(b => b.targetId));
+  const next = sharedPages.findIndex(page => !page.every(target => seated.has(target)));
+  return next === -1 ? sharedPages.length : next;
+}

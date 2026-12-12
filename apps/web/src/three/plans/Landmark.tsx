@@ -4,10 +4,10 @@ import { MathUtils, type Group, type Mesh } from 'three';
 import { useReducedMotion } from '../../lib/useReducedMotion';
 import { makeLandmark } from './landmarks';
 
-export function Landmark({ id, raised = false, reveal = false }: {
-  id: string; raised?: boolean; reveal?: boolean;
+export function Landmark({ id, stage = 3, raised = false, reveal = false }: {
+  id: string; stage?: number; raised?: boolean; reveal?: boolean;
 }) {
-  const model = useMemo(() => makeLandmark(id), [id]);
+  const model = useMemo(() => makeLandmark(id, stage), [id, stage]);
   const root = useRef<Group>(null!);
   const rotor = useRef<Mesh>(null);
   const age = useRef(reveal ? 0 : 1);

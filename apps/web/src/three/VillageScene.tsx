@@ -3,6 +3,8 @@ import { Canvas } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import type { PublicHouse } from '@gingerbread/domain';
 import { getPixelTexture } from '../lib/pixelTextures';
+import { cottage, displayBricks, planForRoom, landmarkStage } from '../lib/housePlans';
+import { Landmark } from './plans/Landmark';
 import { SettledStuds } from './StudParts';
 import { groupStuds } from './studGroups';
 import { BrickMesh } from './BrickMesh';
@@ -123,10 +125,14 @@ function VillageLaneDecor({
 }
 
 function Cottage({ house, isNight }: { house: PublicHouse; isNight: boolean }) {
-  const { groups, individual } = useMemo(() => groupStuds(house.placedBricks), [house.placedBricks]);
+  const plan = planForRoom(house.placedBricks);
+  const progress = useMemo(() => plan === cottage ? 0 : landmarkStage(house.placedBricks), [plan, house.placedBricks]);
+  const { groups, individual } = useMemo(() => groupStuds(displayBricks(plan, house.placedBricks)),
+    [plan, house.placedBricks]);
   return (
     <>
       <SettledStuds groups={groups} />
+      {progress > 0 && <Landmark id={plan.id} stage={progress} />}
       {individual.map(brick => (
         <BrickMesh
           key={brick.brickId}
@@ -156,9 +162,10 @@ export function VillageScene({
     [safeIndex, houses.length],
   );
 
+  const tall = planForRoom(houses[safeIndex]?.placedBricks ?? []) !== cottage;
   const cameraTarget: [number, number, number] = [
     focusedPlacement.position[0],
-    3.7,
+    tall ? 7.35 : 3.7,
     focusedPlacement.position[2] + 0.5,
   ];
 
@@ -193,7 +200,7 @@ export function VillageScene({
         centerX={focusedPlacement.position[0]}
         isNight={isNight}
       />
-      <DioramaCamera target={cameraTarget} villageFrame={frame} minDistance={12} maxDistance={85} />
+      <DioramaCamera tall={tall} target={cameraTarget} villageFrame={frame} minDistance={12} maxDistance={85} />
       <VillageLaneDecor count={houses.length} isNight={isNight} />
 
       {houses.map((house, idx) => {

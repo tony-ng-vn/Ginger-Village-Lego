@@ -1,3 +1,4 @@
+import { streetFront } from './street';
 import { Parts, type Model } from './parts';
 import { beacon, clock, keep, lanterns, mesa, mill } from './towers';
 import { bloom, cake, hive, mushroom, oak, tea } from './sweet';
@@ -27,9 +28,10 @@ const designs: Record<string, (model: Model) => void> = {
   moon,
 };
 
-export function makeLandmark(id: string) {
+export function makeLandmark(id: string, stage = 3) {
   const model: Model = { fixed: new Parts(), moving: new Parts(), glass: new Parts(), pivot: [0, 0, 0] };
-  designs[id]!(model);
+  streetFront(model.fixed, id, stage >= 2);
+  if (stage === 3) designs[id]!(model);
   return {
     fixed: model.fixed.finish(),
     moving: model.moving.finish(),
