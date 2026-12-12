@@ -5,6 +5,7 @@ import {
   canViewerReadSurprisePhoto,
   claimBuilderSlot,
   createInitialPlotState,
+  getBrickDefinition,
   isValidEmoteKind,
   isValidGridCoord,
   projectPlotForBuilder,
@@ -285,6 +286,10 @@ export class PlotRoom implements DurableObject {
             message: 'place_brick requires a valid grid { x, y, z }.',
           };
         }
+        const part = getBrickDefinition(raw.brickKind);
+        if (!part) {
+          return { ok: false, status: 400, code: 'INVALID_BRICK_KIND', message: 'Choose a brick in the tray.' };
+        }
         const brickId =
           typeof raw.brickId === 'string' && raw.brickId.trim().length > 0
             ? raw.brickId.trim()
@@ -296,7 +301,7 @@ export class PlotRoom implements DurableObject {
             brickId,
             ...(typeof raw.edition === 'number' ? { edition: raw.edition } : {}),
             actorSlot: slot,
-            brickKind: raw.brickKind as PlotCommand extends { type: 'place_brick'; brickKind: infer K } ? K : never,
+            brickKind: part.brickKind,
             targetId: typeof raw.targetId === 'string' ? raw.targetId : null,
             grid: { x: raw.grid.x, y: raw.grid.y, z: raw.grid.z },
             rotation: raw.rotation as 0 | 90 | 180 | 270,

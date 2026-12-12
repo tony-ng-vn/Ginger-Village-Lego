@@ -741,8 +741,9 @@ export const BRICK_CATALOG_BY_KIND: Readonly<Record<BrickKind, BrickCatalogEntry
 
 export const BRICK_KINDS: readonly BrickKind[] = BRICK_CATALOG.map((entry) => entry.brickKind);
 
-export function getBrickDefinition(brickKind: string): BrickCatalogEntry | undefined {
-  return (BRICK_CATALOG_BY_KIND as Record<string, BrickCatalogEntry | undefined>)[brickKind];
+export function getBrickDefinition(brickKind: unknown): BrickCatalogEntry | undefined {
+  if (typeof brickKind !== 'string' || !Object.hasOwn(BRICK_CATALOG_BY_KIND, brickKind)) return undefined;
+  return BRICK_CATALOG_BY_KIND[brickKind as BrickKind];
 }
 
 export function isValidRotation(rotation: number): rotation is RotationDeg {
