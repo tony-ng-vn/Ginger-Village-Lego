@@ -39,4 +39,20 @@ describe('settled studded bricks', () => {
     expect(trim).toEqual(expect.arrayContaining(bricks.filter(b => b.brickKind === 'icing_brick')));
     expect(trim.every(b => b.brickKind === 'icing_square' || b.brickKind === 'icing_brick')).toBe(true);
   });
+
+  it('batches candy and biscuit with their own finishes even when their visible molds match', () => {
+    const biscuit = bricks.find(brick => brick.brickKind === 'biscuit_square')!;
+    const candy = {
+      ...biscuit,
+      brickId: 'candy',
+      brickKind: 'candy_square' as const,
+      colorVariant: 'peppermint_red',
+      grid: { ...biscuit.grid, x: biscuit.grid.x + 1 },
+    };
+    const { groups } = groupStuds([biscuit, candy]);
+    expect(groups).toMatchObject([
+      { finish: 'biscuit', bricks: [biscuit] },
+      { finish: 'candy', bricks: [candy] },
+    ]);
+  });
 });
