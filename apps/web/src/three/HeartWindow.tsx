@@ -6,6 +6,7 @@ import { BRICK_CATALOG_BY_KIND, type BuilderSlot } from '@gingerbread/domain';
 import { cozyAudio, homeChordMs } from '../lib/audio';
 import { heartTargets, pressDelay, type HeartFrame } from '../lib/useHeartPage';
 import { useReducedMotion } from '../lib/useReducedMotion';
+import { gateLights, gateBrightness } from './gateLights';
 import { glowMap } from './Lanterns';
 import { soundPickup, type Hand } from './CarriedBrick';
 import { useHandMotion, type ShareCarry } from './useHandMotion';
@@ -146,6 +147,38 @@ function Half({ slot, track, grip, name, clock, hand, onCarry, remote, joining, 
   );
 }
 
+// Follow both walks with one draw call and the same clock as the window glow.
+function GateLights({ elapsed }: { elapsed: MutableRefObject<number> }) {
+  const dots = useRef<THREE.Points>(null!);
+  const lights = useMemo(() => {
+    const geometry = new THREE.BufferGeometry();
+    const positions = gateLights.flatMap(({ x, y, z }) => [x, y, z]);
+    const colors = new THREE.Float32BufferAttribute(new Float32Array(positions.length), 3);
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geometry.setAttribute('color', colors);
+    return { geometry, colors };
+  }, []);
+  useFrame(() => {
+    const age = elapsed.current;
+    dots.current.visible = age > 1250 && age < 4620;
+    if (!dots.current.visible) return;
+    gateLights.forEach(({ at, x, z }, i) => {
+      const v = gateBrightness(at, age);
+      // The two colors turn to honey on the way up the candy canes.
+      if (z < 6) lights.colors.setXYZ(i, .9 * v, .5 * v, .12 * v);
+      else if (x < 0) lights.colors.setXYZ(i, 1.28 * v, .235 * v, .1 * v);
+      else lights.colors.setXYZ(i, .26 * v, 1.01 * v, .64 * v);
+    });
+    lights.colors.needsUpdate = true;
+  });
+  return (
+    <points ref={dots} geometry={lights.geometry} visible={false} raycast={() => null}>
+      <pointsMaterial map={glowMap} vertexColors size={5.3} transparent depthWrite={false}
+        toneMapped={false} blending={THREE.AdditiveBlending} />
+    </points>
+  );
+}
+
 // When the builders lean together, the two trails travel back to the heart.
 export function WindowGlow({ clock }: { clock: Clock | 'doorstep' }) {
   const still = useReducedMotion();
@@ -195,6 +228,7 @@ export function WindowGlow({ clock }: { clock: Clock | 'doorstep' }) {
   });
   return (
     <>
+      {home && !still && <GateLights elapsed={elapsed} />}
       {home ? (
         <pointLight ref={lamp} position={[0, 5.4, 7.2]} color="#ffbd75" intensity={26} distance={11} />
       ) : (
