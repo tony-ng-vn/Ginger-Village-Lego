@@ -24,6 +24,8 @@ export type BrickKind =
   | 'icing_brick'
   | 'candy_square'
   | 'roof_beam'
+  | 'heart_left'
+  | 'heart_right'
   | 'sugar_pane'
   | 'door_panel'
   | 'door_latch'

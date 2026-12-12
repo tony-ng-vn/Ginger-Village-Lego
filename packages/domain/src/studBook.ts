@@ -74,7 +74,11 @@ function buildBook() {
   for (let z = 4; z < 12; z++) {
     const trim = z === 4 || z === 11 ? 'icing_square' : 'biscuit_square';
     pair(3, 'The upper slopes', [trim, 5, 6, z], [trim, 10, 6, z]);
-    pair(3, 'Under the ridge', ['butter_brick', 6, 6, z], ['butter_brick', 8, 6, z]);
+    if (z === 11) {
+      pair(3, 'Two halves', ['heart_left', 6, 6, z], ['heart_right', 8, 6, z]);
+    } else {
+      pair(3, 'Under the ridge', ['butter_brick', 6, 6, z], ['butter_brick', 8, 6, z]);
+    }
   }
   for (let z = 4; z < 12; z++) {
     const ridge = z === 4 || z === 11 ? 'icing_brick' : 'butter_brick';

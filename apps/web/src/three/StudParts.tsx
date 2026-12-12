@@ -23,6 +23,34 @@ function mold(width: number) {
   return geometry;
 }
 
+// Each pane has a straight edge at the seam so either half fits first.
+const pane = new THREE.Shape();
+pane.moveTo(0, 0.34);
+pane.bezierCurveTo(0.42, 0.92, 1.02, 0.6, 1.02, 0.08);
+pane.bezierCurveTo(1.02, -0.28, 0.58, -0.6, 0, -1.1);
+pane.closePath();
+const frame = new THREE.ExtrudeGeometry(pane, {
+  depth: 0.055, bevelThickness: 0.02, bevelSize: 0.025, bevelSegments: 2, curveSegments: 9,
+});
+
+function HalfWindow({ left, night }: { left: boolean; night: boolean }) {
+  return (
+    <group position={[left ? 1 : -1, -0.13, 0.5]} scale={[left ? -1 : 1, 1, 1]}>
+      <mesh geometry={frame} scale={[0.98, 1, 1]} castShadow>
+        <meshStandardMaterial color="#ffefc5" roughness={0.32} />
+      </mesh>
+      <mesh geometry={frame} scale={[0.85, 0.82, 1]} position={[0, 0, 0.08]}>
+        <meshStandardMaterial color="#e42747" roughness={0.18}
+          emissive="#fa251a" emissiveIntensity={night ? 1.65 : 0.16} />
+      </mesh>
+      <mesh position={[0.52, 0.22, 0.16]} rotation={[0, 0, 0.55]}>
+        <sphereGeometry args={[0.096, 10, 8]} />
+        <meshStandardMaterial color="#fff7da" emissive="#ffdaa3" emissiveIntensity={0.8} />
+      </mesh>
+    </group>
+  );
+}
+
 export function StudBrick({ kind, width, variant, night }: {
   kind: BrickKind;
   width: number;
@@ -36,6 +64,9 @@ export function StudBrick({ kind, width, variant, night }: {
       <mesh castShadow receiveShadow geometry={mold(width)}>
         <meshStandardMaterial color={glass ? '#fff7da' : variant.primaryHex} roughness={0.32} />
       </mesh>
+      {(kind === 'heart_left' || kind === 'heart_right') && (
+        <HalfWindow left={kind === 'heart_left'} night={night} />
+      )}
       {glass && [-0.455, 0.455].map((x) => (
         <mesh key={x} position={[x, 0, 0.495]}>
           <boxGeometry args={[0.79, 0.85, 0.074]} />

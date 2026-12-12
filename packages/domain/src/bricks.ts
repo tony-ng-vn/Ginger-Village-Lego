@@ -724,6 +724,8 @@ export const BRICK_CATALOG: readonly BrickCatalogEntry[] = [
   smallPart('icing_square', 'Icing brick 1 x 1', 1, ICING_COLOR_VARIANTS, 'walls', 2),
   smallPart('icing_brick', 'Icing brick 1 x 2', 2, ICING_COLOR_VARIANTS, 'roof', 3),
   smallPart('candy_square', 'Candy brick 1 x 1', 1, CANDY_COLOR_VARIANTS, 'walls', 2),
+  smallPart('heart_left', 'Left window half', 2, GINGERBREAD_COLOR_VARIANTS, 'roof', 3, true),
+  smallPart('heart_right', 'Right window half', 2, GINGERBREAD_COLOR_VARIANTS, 'roof', 3, true),
   smallPart('roof_beam', 'Rafter 1 x 4', 4, GINGERBREAD_COLOR_VARIANTS, 'roof', 3),
   smallPart('sugar_pane', 'Sugar glass 1 x 2', 2, WARM_GLOW_COLOR_VARIANTS, 'walls', 2, true),
   smallPart('door_panel', 'Door panel 1 x 2', 2, CANDY_COLOR_VARIANTS, 'walls', 2, true),

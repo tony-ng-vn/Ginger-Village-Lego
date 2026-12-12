@@ -126,7 +126,7 @@ export function BrickMesh({
 
   // Crisp procedural pixel-art textures (memoized & cached globally)
   const studded = ['butter_brick', 'biscuit_square', 'icing_square', 'icing_brick', 'candy_square',
-    'roof_beam', 'sugar_pane', 'door_panel', 'door_latch'].includes(brickKind);
+    'roof_beam', 'heart_left', 'heart_right', 'sugar_pane', 'door_panel', 'door_latch'].includes(brickKind);
   const textures = useMemo(() => {
     if (isGhost || studded || brickKind === 'light_strip') return null;
     return {
@@ -271,8 +271,8 @@ export function BrickMesh({
       case 'festive_rug':
         return (
           <>
-            <mesh position={[0, -h / 2 + 0.09, 0]} receiveShadow raycast={raycastProp}>
-              <boxGeometry args={[w - 0.1, 0.14, d - 0.1]} />
+            <mesh position={[0, -h / 2 + 0.13, 0]} receiveShadow raycast={raycastProp}>
+              <boxGeometry args={[w - 0.1, 0.24, d - 0.1]} />
               <meshStandardMaterial map={textures!.rug} roughness={0.92} />
             </mesh>
             {/* Cream pixel fringe edges */}
@@ -832,19 +832,22 @@ export function BrickMesh({
       case 'peppermint_candy_cane':
         return (
           <>
-            {/* Tall vertical peppermint shaft */}
-            <mesh position={[0, -0.25, 0]} castShadow raycast={raycastProp}>
-              <boxGeometry args={[0.38, 2.35, 0.38]} />
-              <meshStandardMaterial map={textures!.peppermint} roughness={0.35} />
-            </mesh>
-            {/* Top curved hook */}
-            <mesh position={[0.26, 1.05, 0]} castShadow raycast={raycastProp}>
-              <boxGeometry args={[0.82, 0.36, 0.38]} />
-              <meshStandardMaterial map={textures!.peppermint} roughness={0.35} />
-            </mesh>
-            <mesh position={[0.52, 0.72, 0]} castShadow raycast={raycastProp}>
-              <boxGeometry args={[0.34, 0.42, 0.38]} />
-              <meshStandardMaterial map={textures!.peppermint} roughness={0.35} />
+            {Array.from({ length: 9 }, (_, i) => (
+              <mesh key={i} position={[0, -1.335 + 0.27 * i, 0]} castShadow raycast={raycastProp}>
+                <cylinderGeometry args={[0.195, 0.195, 0.27, 16]} />
+                <meshStandardMaterial color={i % 2 ? icing : primary} roughness={0.3} />
+              </mesh>
+            ))}
+            {[0, 1, 2, 3].map((i) => (
+              <mesh key={i} position={[0.3, 0.96, 0]} rotation={[0, 0, i * Math.PI / 4]}
+                castShadow raycast={raycastProp}>
+                <torusGeometry args={[0.3, 0.194, 12, 6, Math.PI / 4]} />
+                <meshStandardMaterial color={i % 2 ? icing : primary} roughness={0.3} />
+              </mesh>
+            ))}
+            <mesh position={[0.6, 0.805, 0]} castShadow raycast={raycastProp}>
+              <cylinderGeometry args={[0.195, 0.195, 0.31, 16]} />
+              <meshStandardMaterial color={icing} roughness={0.34} />
             </mesh>
           </>
         );

@@ -535,6 +535,9 @@ export function PlotWorkspace({
               const { footprint } = BRICK_CATALOG_BY_KIND[brick.brickKind];
               const partner = brick.placedBy !== plot.viewerSlot;
               cozyAudio.playContact('snap', footprint.w * footprint.d, partner);
+              if (brick.brickKind === 'heart_left' || brick.brickKind === 'heart_right') {
+                cozyAudio.playWindowNote(brick.brickKind === 'heart_left');
+              }
               if (reducedMotion) return;
               if (!partner && !isMuted && !isReplaying) navigator.vibrate?.(9);
               const position = gridToWorldCenter(brick.grid, footprint, brick.rotation);

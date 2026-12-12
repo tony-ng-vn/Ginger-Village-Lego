@@ -133,6 +133,12 @@ class CozyAudioEngine {
     source.start();
   }
 
+  public playWindowNote(left: boolean): void {
+    const note = midiToHz(left ? 72 : 79);
+    this.playTone(note, 1, 'sine', 0.049, 0.065);
+    this.playTone(note * 2.01, 0.35, 'sine', 0.013, 0.065);
+  }
+
   /** Gentle un-snap pop when removing a Brick */
   public playBrickRemove(): void {
     this.playTone(520, 0.07, 'triangle', 0.07, 0, 260);
