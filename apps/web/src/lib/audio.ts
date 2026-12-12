@@ -15,6 +15,8 @@ type WebAudioWindow = Window & {
 
 // A rest at each end leaves room for the last two snaps and the window chord.
 const MUSIC_BOX_NOTES = [null, 76, 79, 84, null, 79, 76, 74, 69, 72, 74, null] as const;
+const beatMs = 460;
+export const homeChordMs = beatMs * (MUSIC_BOX_NOTES.length + 1);
 
 function midiToHz(midi: number): number {
   return 440 * Math.pow(2, (midi - 69) / 12);
@@ -228,7 +230,7 @@ class CozyAudioEngine {
         this.playTone(midiToHz(note), .63, 'sine', .036);
         this.playTone(midiToHz(note + 12), .25, 'triangle', .008, .01);
       }
-    }, 460);
+    }, beatMs);
   }
 
   public stopMusicBox(): void {

@@ -5,6 +5,7 @@ import { useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { CookieBuilder } from './CookieBuilder';
+import { WindowGlow } from './HeartWindow';
 import { bookView, frameBook, porchFrame, type SceneFrame } from './coords';
 import { DioramaCamera } from './DioramaCamera';
 
@@ -103,7 +104,7 @@ export function WinterClearing({
       {finished && isNight && (
         <>
           <pointLight position={[0, 2.3, 6.9]} color="#ffa144" intensity={15} distance={7.5} />
-          <pointLight position={[0, 5.4, 7.2]} color="#ffbd75" intensity={26} distance={11} />
+          <WindowGlow clock="doorstep" />
           <directionalLight position={[5, 7, 5]} color="#ffdeb0" intensity={0.57} />
         </>
       )}
