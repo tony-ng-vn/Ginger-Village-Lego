@@ -246,7 +246,6 @@ export function getPlotWebSocketUrl(pairKey: string, slot: BuilderSlot): string 
 // ============================================================================
 
 const SLOT_STORAGE_PREFIX = 'gingerbread:slot:';
-const PAIR_DISMISSED_PREFIX = 'gingerbread:save-banner-dismissed:';
 
 export function saveBuilderSlot(plotId: string, slot: BuilderSlot): void {
   try {
@@ -267,21 +266,5 @@ export function loadBuilderSlot(plotId: string): BuilderSlot | null {
     return null;
   } catch {
     return null;
-  }
-}
-
-export function isSaveBannerDismissed(plotId: string): boolean {
-  try {
-    return localStorage.getItem(`${PAIR_DISMISSED_PREFIX}${plotId}`) === '1';
-  } catch {
-    return false;
-  }
-}
-
-export function dismissSaveBanner(plotId: string): void {
-  try {
-    localStorage.setItem(`${PAIR_DISMISSED_PREFIX}${plotId}`, '1');
-  } catch {
-    // Ignore
   }
 }

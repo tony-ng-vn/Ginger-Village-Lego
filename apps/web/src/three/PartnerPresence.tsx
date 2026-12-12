@@ -19,12 +19,12 @@ export interface ActiveFloatingEmote {
   readonly createdAtMs: number;
 }
 
-const EMOTE_META: Record<EmoteKind, { symbol: string; label: string; bg: string }> = {
-  wave: { symbol: '👋', label: 'Hi!', bg: '#ffd166' },
-  sparkle: { symbol: '✨', label: 'Sparkle!', bg: '#a0e7e5' },
-  cheer: { symbol: '🎉', label: 'Yay!', bg: '#ff9ebb' },
-  heart: { symbol: '❤️', label: 'Love it!', bg: '#ff758f' },
-  cocoa: { symbol: '☕', label: 'Cocoa!', bg: '#d4a373' },
+const EMOTE_META: Record<EmoteKind, { label: string; bg: string }> = {
+  wave: { label: 'Hi!', bg: '#ffd166' },
+  sparkle: { label: 'Sparkle!', bg: '#a0e7e5' },
+  cheer: { label: 'Yay!', bg: '#ff9ebb' },
+  heart: { label: 'Love it!', bg: '#ff758f' },
+  cocoa: { label: 'Cocoa!', bg: '#d4a373' },
 };
 
 interface PartnerMittensProps {
@@ -56,7 +56,7 @@ export function PartnerMittens({ cursor, partnerName, activeEmotes }: PartnerMit
     groupRef.current.rotation.y = Math.sin(t * 1.8) * 0.25;
   });
 
-  if (!cursor.grid) return null;
+  if (!cursor.grid && !activeEmotes.length) return null;
 
   return (
     <group ref={groupRef} position={[targetPos.current.x, targetPos.current.y, targetPos.current.z]} raycast={() => null}>
@@ -104,7 +104,7 @@ export function PartnerMittens({ cursor, partnerName, activeEmotes }: PartnerMit
             style={{ pointerEvents: 'none' }}
           >
             <div className="floating-emote-badge" style={{ backgroundColor: meta.bg }}>
-              <span>{meta.symbol}</span> {meta.label}
+              {meta.label}
             </div>
           </Html>
         );

@@ -4,10 +4,8 @@ import {
   BRICK_CATALOG_BY_KIND,
   CANONICAL_BLUEPRINT,
   PLOT_GRID_SIZE,
-  SURPRISE_ANCHORS,
   cellKey,
   getAvailableSurpriseAnchors,
-  isRotationEquivalent,
   type BlueprintTarget,
   type BrickKind,
   type BuilderCursorState,
@@ -21,8 +19,9 @@ import {
   type SurpriseAnchor,
 } from '@gingerbread/domain';
 import { getPixelTexture } from '../lib/pixelTextures';
-import { BrickMesh, type GhostVisualMode } from './BrickMesh';
-import { DioramaCamera } from './DioramaCamera';
+import { BrickMesh } from './BrickMesh';
+import { Html } from '@react-three/drei';
+import { BookCamera, WinterClearing } from './WinterClearing';
 import { LightingRig } from './LightingRig';
 import { Snowfall } from './Snowfall';
 import { BakingJuiceLayer, type JuiceBurst } from './BakingJuice';
@@ -33,7 +32,7 @@ import {
   type ActiveFloatingEmote,
   type ActiveSpotPing,
 } from './PartnerPresence';
-import { studToWorldCenter, worldToGridCell } from './coords';
+import { gridToWorldCenter, studToWorldCenter, worldToGridCell } from './coords';
 
 export type WorkspaceToolMode = 'build' | 'remove' | 'recolor' | 'surprise' | 'ping';
 
@@ -65,12 +64,15 @@ export interface PlotSceneProps {
   onSelectSurpriseAnchor: (anchor: SurpriseAnchor) => void;
   onDropSpotPing: (grid: GridCoord, targetId: string | null) => void;
   onCursorMove?: (grid: GridCoord | null, targetId: string | null) => void;
-  onWrongRotationAttempt?: (target: BlueprintTarget) => void;
+  guidedTarget: BlueprintTarget | null;
+  rear: boolean;
+  paired: boolean;
 }
 
 function PlotBaseplate({
   isNight,
   showFreeRemixCursor,
+  showGrid,
   selectedBrickKind,
   selectedRotation,
   selectedColorVariant,
@@ -79,6 +81,7 @@ function PlotBaseplate({
 }: {
   isNight: boolean;
   showFreeRemixCursor: boolean;
+  showGrid: boolean;
   selectedBrickKind: BrickKind | null;
   selectedRotation: RotationDeg;
   selectedColorVariant: string;
@@ -89,21 +92,16 @@ function PlotBaseplate({
     () => getPixelTexture('snow_ground', '#F4F9FF', '#DCEBFF', '#FFFFFF', 4, 4),
     [],
   );
-  const pineTex = useMemo(
-    () => getPixelTexture('pine_foliage', '#266141', '#D93644', '#F4FAFF', 1, 1),
-    [],
-  );
   const [hoverCell, setHoverCell] = useState<GridCoord | null>(null);
 
   const handlePointerMove = (e: ThreeEvent<PointerEvent>) => {
     const { x, z } = worldToGridCell(e.point.x, e.point.z);
     const next: GridCoord = { x, y: 0, z };
-    setHoverCell(next);
+    if (showFreeRemixCursor) setHoverCell(next);
     onHoverCell(next);
   };
 
   const handleClick = (e: ThreeEvent<MouseEvent>) => {
-    if (!showFreeRemixCursor && !onClickCell) return;
     e.stopPropagation();
     const { x, z } = worldToGridCell(e.point.x, e.point.z);
     onClickCell({ x, y: 0, z });
@@ -111,12 +109,6 @@ function PlotBaseplate({
 
   return (
     <group>
-      {/* Wide winter snow surrounding the Plot */}
-      <mesh position={[0, -0.62, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow raycast={() => null}>
-        <circleGeometry args={[48, 32]} />
-        <meshStandardMaterial map={snowTex} roughness={0.94} />
-      </mesh>
-
       {/* Raised 16x16 Plot diorama baseplate */}
       <mesh
         position={[0, -0.32, 0]}
@@ -139,11 +131,18 @@ function PlotBaseplate({
       </mesh>
 
       {/* Subtle 16x16 stud grid guide lines */}
-      <gridHelper
-        args={[PLOT_GRID_SIZE, PLOT_GRID_SIZE, isNight ? '#44608c' : '#c3dbf0', isNight ? '#2b3e63' : '#d6e7f7']}
-        position={[0, 0.015, 0]}
-        raycast={() => null}
-      />
+      {showGrid && (
+        <gridHelper
+          args={[
+            PLOT_GRID_SIZE,
+            PLOT_GRID_SIZE,
+            isNight ? '#44608c' : '#c3dbf0',
+            isNight ? '#2b3e63' : '#d6e7f7',
+          ]}
+          position={[0, 0.015, 0]}
+          raycast={() => null}
+        />
+      )}
 
       {/* Free Remix live placement ghost on baseplate */}
       {showFreeRemixCursor && selectedBrickKind && hoverCell && (
@@ -157,35 +156,6 @@ function PlotBaseplate({
           ghostMode="valid"
         />
       )}
-
-      {/* Decorative distant snowbanks & backdrop pines */}
-      {(
-        [
-          [-13, -12, 1.1],
-          [14, -11, 0.95],
-          [-15, 6, 0.85],
-          [15, 9, 1.05],
-        ] as const
-      ).map(([tx, tz, sc], idx) => (
-        <group key={idx} position={[tx, -0.5, tz]} scale={sc} raycast={() => null}>
-          <mesh position={[0, 0.7, 0]}>
-            <boxGeometry args={[0.55, 1.4, 0.55]} />
-            <meshStandardMaterial color="#6e3f24" roughness={0.85} />
-          </mesh>
-          <mesh position={[0, 1.9, 0]}>
-            <boxGeometry args={[2.4, 1.25, 2.4]} />
-            <meshStandardMaterial map={pineTex} roughness={0.8} />
-          </mesh>
-          <mesh position={[0, 3.0, 0]}>
-            <boxGeometry args={[1.7, 1.1, 1.7]} />
-            <meshStandardMaterial map={pineTex} roughness={0.8} />
-          </mesh>
-          <mesh position={[0, 3.9, 0]}>
-            <boxGeometry args={[1.05, 0.9, 1.05]} />
-            <meshStandardMaterial map={pineTex} roughness={0.8} />
-          </mesh>
-        </group>
-      ))}
     </group>
   );
 }
@@ -218,25 +188,11 @@ export function PlotScene({
   onSelectSurpriseAnchor,
   onDropSpotPing,
   onCursorMove,
-  onWrongRotationAttempt,
+  guidedTarget,
+  rear,
+  paired,
 }: PlotSceneProps) {
-  const [hoveredTargetId, setHoveredTargetId] = useState<string | null>(null);
   const [hoveredBrickId, setHoveredBrickId] = useState<string | null>(null);
-
-  const placedTargetIds = useMemo(() => {
-    const s = new Set<string>();
-    for (const b of placedBricks) {
-      if (b.targetId) s.add(b.targetId);
-    }
-    return s;
-  }, [placedBricks]);
-
-  const remainingStageTargets = useMemo(() => {
-    if (mode !== 'guided' || isReplaying) return [];
-    return CANONICAL_BLUEPRINT.filter(
-      (t) => t.stage === stage && !placedTargetIds.has(t.targetId),
-    );
-  }, [mode, isReplaying, stage, placedTargetIds]);
 
   const hearthPos = useMemo<[number, number, number] | null>(() => {
     const hearth = placedBricks.find((b) => b.brickKind === 'hearth_fireplace');
@@ -271,23 +227,32 @@ export function PlotScene({
   return (
     <Canvas
       shadows
-      dpr={[1, 2]}
+      dpr={[1, 1.6]}
       camera={{ position: [12.5, 11.8, 15.8], fov: 40, near: 0.4, far: 180 }}
       gl={{ antialias: true, powerPreference: 'high-performance' }}
       style={{ width: '100%', height: '100%' }}
     >
       <LightingRig isNight={isNight} hearthPosition={hearthPos} centerX={0} />
       <Snowfall count={220} spreadX={34} spreadZ={34} height={22} isNight={isNight} />
-      <DioramaCamera target={[0, 2.4, 0]} minDistance={9} maxDistance={32} />
+      <BookCamera section={mode === 'free_remix' ? 5 : stage} rear={rear} />
+      <WinterClearing
+        paired={paired}
+        indoors={stage <= 2}
+        isNight={isNight}
+        finished={mode === 'free_remix'}
+      />
 
       <PlotBaseplate
         isNight={isNight}
-        showFreeRemixCursor={mode === 'free_remix' && toolMode === 'build' && !isReplaying}
+        showGrid={mode === 'guided' || Boolean(selectedBrickKind)}
+        showFreeRemixCursor={
+          Boolean(selectedBrickKind) && mode === 'free_remix' && toolMode === 'build' && !isReplaying
+        }
         selectedBrickKind={selectedBrickKind}
         selectedRotation={selectedRotation}
         selectedColorVariant={selectedColorVariant}
         onHoverCell={(grid) => {
-          if (onCursorMove && !hoveredTargetId) {
+          if (onCursorMove && (mode === 'free_remix' || toolMode === 'ping')) {
             onCursorMove(grid, null);
           }
         }}
@@ -343,70 +308,14 @@ export function PlotScene({
         );
       })}
 
-      {/* Guided Blueprint Ghost Outlines */}
-      {remainingStageTargets.map((target) => {
-        const isOwnKit = target.kit === viewerSlot;
-        const isMatchingBrick = isOwnKit && selectedBrickKind === target.brickKind;
-        const isHovered = hoveredTargetId === target.targetId;
-        const rotationMatches = isRotationEquivalent(
-          selectedRotation,
-          target.requiredRotation,
-          target.rotationSymmetry,
-        );
-
-        let ghostMode: GhostVisualMode = isOwnKit ? 'own' : 'partner';
-        if (isMatchingBrick && toolMode === 'build') {
-          if (isHovered) {
-            ghostMode = rotationMatches ? 'valid' : 'wrong_rotation';
-          } else {
-            ghostMode = rotationMatches ? 'valid' : 'own';
-          }
-        }
-
-        // Show preview rotated at user's active rotation when hovering a matching own target
-        const displayRotation =
-          isMatchingBrick && isHovered ? selectedRotation : target.requiredRotation;
-
-        return (
-          <BrickMesh
-            key={target.targetId}
-            brickKind={target.brickKind}
-            grid={target.grid}
-            rotation={displayRotation}
-            colorVariant={target.defaultColorVariant}
-            layer={target.layer}
-            isNight={isNight}
-            ghostMode={ghostMode}
-            onPointerOver={(e) => {
-              if (!isOwnKit && toolMode !== 'ping') return;
-              e.stopPropagation();
-              setHoveredTargetId(target.targetId);
-              onCursorMove?.(target.grid, target.targetId);
-            }}
-            onPointerOut={() => {
-              if (hoveredTargetId === target.targetId) setHoveredTargetId(null);
-            }}
-            onClick={(e) => {
-              e.stopPropagation();
-              if (toolMode === 'ping' || e.shiftKey) {
-                onDropSpotPing(target.grid, target.targetId);
-                return;
-              }
-              if (!isOwnKit || toolMode !== 'build') return;
-              if (selectedBrickKind !== target.brickKind) {
-                // Still allow direct click to guide player clearly
-                onPlaceGuidedTarget(target);
-                return;
-              }
-              if (!rotationMatches) {
-                onWrongRotationAttempt?.(target);
-                return;
-              }
-              onPlaceGuidedTarget(target);
-            }}
-          />
-        );
-      })}
+      {guidedTarget && (
+        <Placement
+          key={guidedTarget.targetId}
+          target={guidedTarget}
+          isNight={isNight}
+          onPlace={onPlaceGuidedTarget}
+        />
+      )}
 
       {/* Wrapped & Unwrapped Surprises */}
       {surprises.map((surprise) => (
@@ -443,11 +352,7 @@ export function PlotScene({
 
       {/* Live Partner Presence: Floating Mittens, Spot Pings, & Emotes */}
       {partnerCursor && (
-        <PartnerMittens
-          cursor={partnerCursor}
-          partnerName={partnerName}
-          activeEmotes={activeEmotes}
-        />
+        <PartnerMittens cursor={partnerCursor} partnerName={partnerName} activeEmotes={activeEmotes} />
       )}
       {activePings.map((ping) => (
         <SpotPingBeacon key={ping.pingId} ping={ping} />
@@ -459,5 +364,42 @@ export function PlotScene({
   );
 }
 
-// Re-export SURPRISE_ANCHORS usage sanity helper for components
-export { SURPRISE_ANCHORS };
+function Placement({
+  target,
+  isNight,
+  onPlace,
+}: {
+  target: BlueprintTarget;
+  isNight: boolean;
+  onPlace: (target: BlueprintTarget) => void;
+}) {
+  const def = BRICK_CATALOG_BY_KIND[target.brickKind];
+  const center = gridToWorldCenter(target.grid, def.footprint, target.requiredRotation);
+  return (
+    <>
+      <BrickMesh
+        brickKind={target.brickKind}
+        grid={target.grid}
+        rotation={target.requiredRotation}
+        colorVariant={target.defaultColorVariant}
+        layer={target.layer}
+        isNight={isNight}
+        ghostMode="own"
+        onClick={(event) => {
+          event.stopPropagation();
+          if (event.delta < 7) onPlace(target);
+        }}
+      />
+      <Html center position={center} zIndexRange={[5, 1]}>
+        <button
+          type="button"
+          className="place-spot"
+          aria-label={`Place ${def.label} here`}
+          data-testid="place-brick"
+          onClick={() => onPlace(target)}
+          autoFocus
+        />
+      </Html>
+    </>
+  );
+}

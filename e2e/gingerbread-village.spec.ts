@@ -305,8 +305,8 @@ test.describe('Gingerbread Village End-to-End Journeys', () => {
     await expect(miaPage.getByTestId('lights-on-finale-banner')).toHaveCount(0);
     await placePiece(miaPage);
 
-    await expect(miaPage.getByTestId('stage-badge')).toHaveText('Free Remix', { timeout: 10_000 });
-    await expect(noahPage.getByTestId('stage-badge')).toHaveText('Free Remix', { timeout: 10_000 });
+    await expect(miaPage.getByTestId('stage-badge')).toHaveText('Lights on', { timeout: 10_000 });
+    await expect(noahPage.getByTestId('stage-badge')).toHaveText('Lights on', { timeout: 10_000 });
     await expect(noahPage.getByTestId('lights-on-finale-banner')).toBeVisible();
 
     await openMenu(noahPage);

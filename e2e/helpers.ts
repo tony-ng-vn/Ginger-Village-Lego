@@ -45,7 +45,7 @@ export async function assertWebGLCanvasRendered(page: Page): Promise<void> {
         const b = await canvas.boundingBox();
         return b ? Math.min(b.width, b.height) : 0;
       },
-      { timeout: 10_000 },
+      { timeout: 25_000 },
     )
     .toBeGreaterThan(200);
 

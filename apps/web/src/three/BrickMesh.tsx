@@ -12,7 +12,7 @@ import {
 import { getPixelTexture } from '../lib/pixelTextures';
 import { gridToWorldCenter, rotationToRadians } from './coords';
 
-export type GhostVisualMode = 'own' | 'partner' | 'valid' | 'wrong_rotation';
+export type GhostVisualMode = 'own' | 'valid';
 
 export interface BrickMeshProps {
   brickKind: BrickKind;
@@ -52,12 +52,12 @@ function LegoStuds({
 }) {
   const positions = useMemo(() => {
     const pts: [number, number][] = [];
-    const stepX = w > 4 ? 2 : 1;
-    const stepZ = d > 4 ? 2 : 1;
+    const stepX = w * d > maxStuds ? 2 : 1;
+    const stepZ = w * d > maxStuds * stepX ? 2 : 1;
     for (let ix = 0; ix < w; ix += stepX) {
       for (let iz = 0; iz < d; iz += stepZ) {
         if (pts.length >= maxStuds) break;
-        pts.push([ix - w / 2 + 0.5, iz - d / 2 + 0.5]);
+        pts.push([ix - (w - stepX) / 2, iz - (d - stepZ) / 2]);
       }
     }
     return pts;
@@ -112,6 +112,7 @@ export function BrickMesh({
     [grid.x, grid.y, grid.z, def.footprint, rotation],
   );
   const rotY = rotationToRadians(rotation);
+  const still = useMemo(() => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches, []);
 
   const primary = variant.primaryHex;
   const accent = variant.accentHex;
@@ -177,10 +178,11 @@ export function BrickMesh({
     }
 
     // 2. Bouncy ~180ms squash-and-stretch settle on newly snapped bricks
-    if (justPlacedAt && !isGhost) {
+    if (justPlacedAt && !isGhost && !still) {
       const elapsed = (performance.now() - justPlacedAt) / 1000;
       if (elapsed < 0.24) {
         const p = elapsed / 0.24;
+        group.position.y += 1.25 * (1 - p) ** 3;
         // Squash wide then spring back to 1
         const bounce = Math.sin(p * Math.PI * 1.5) * (1 - p);
         const sx = 1 + bounce * 0.16;
@@ -190,7 +192,7 @@ export function BrickMesh({
       } else {
         content.scale.set(1, 1, 1);
       }
-    } else if (isGhost) {
+    } else if (isGhost && !still) {
       const pulse = 1 + Math.sin(clock.getElapsedTime() * 4.5) * 0.018;
       content.scale.setScalar(pulse);
     }
@@ -206,23 +208,8 @@ export function BrickMesh({
     }
   });
 
-  const ghostColor =
-    ghostMode === 'valid'
-      ? '#49d98b'
-      : ghostMode === 'wrong_rotation'
-        ? '#ffaa3b'
-        : ghostMode === 'own'
-          ? '#ffd166'
-          : '#9ec5ff';
-
-  const ghostOpacity =
-    ghostMode === 'valid'
-      ? 0.56
-      : ghostMode === 'wrong_rotation'
-        ? 0.52
-        : ghostMode === 'own'
-          ? 0.34
-          : 0.17;
+  const ghostColor = ghostMode === 'valid' ? '#49d98b' : '#ffb137';
+  const ghostOpacity = ghostMode === 'valid' ? 0.56 : 0.68;
 
   const { w, h, d } = def.footprint;
 
@@ -243,7 +230,7 @@ export function BrickMesh({
             <meshStandardMaterial
               color={ghostColor}
               emissive={ghostColor}
-              emissiveIntensity={ghostMode === 'valid' || ghostMode === 'wrong_rotation' ? 0.55 : 0.25}
+              emissiveIntensity={0.48}
               transparent
               opacity={ghostOpacity}
               depthWrite={false}
@@ -252,28 +239,15 @@ export function BrickMesh({
           {/* Crisp outline box */}
           <lineSegments>
             <edgesGeometry args={[new THREE.BoxGeometry(w - 0.02, h - 0.02, d - 0.02)]} />
-            <lineBasicMaterial color={ghostColor} transparent opacity={ghostMode === 'partner' ? 0.35 : 0.9} />
+            <lineBasicMaterial color={ghostColor} transparent opacity={0.95} />
           </lineSegments>
-          {/* Direction arrow indicator on +Z front face for non-4-way symmetric bricks */}
-          {def.rotationSymmetry < 4 && (
-            <mesh position={[0, -h / 2 + 0.14, d / 2 + 0.18]} rotation={[Math.PI / 2, 0, 0]}>
-              <coneGeometry args={[0.24, 0.42, 4]} />
-              <meshBasicMaterial color={ghostColor} transparent opacity={0.9} />
-            </mesh>
-          )}
-          {/* Warm amber rotate halo when rotation does not match */}
-          {ghostMode === 'wrong_rotation' && (
-            <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, h / 2 + 0.22, 0]}>
-              <ringGeometry args={[Math.max(w, d) * 0.38, Math.max(w, d) * 0.52, 20]} />
-              <meshBasicMaterial color="#ff9f1c" side={THREE.DoubleSide} transparent opacity={0.92} />
-            </mesh>
-          )}
         </group>
       </group>
     );
   }
 
-  const raycastProp = isLiftedRoof ? NOOP_RAYCAST : undefined;
+  // Restoring undefined after a roof lift removes Three's hit test on the mesh.
+  const raycastProp = isLiftedRoof ? NOOP_RAYCAST : THREE.Mesh.prototype.raycast;
   const hoverTint = highlightRemovable ? '#ff6b6b' : highlightRecolor ? '#66e0a3' : undefined;
 
   const renderDetailGeometry = () => {
@@ -287,10 +261,10 @@ export function BrickMesh({
             </mesh>
             {/* Whipped icing border rim */}
             <mesh position={[0, h * 0.44, 0]} receiveShadow raycast={raycastProp}>
-              <boxGeometry args={[w + 0.06, 0.14, d + 0.06]} />
+              <boxGeometry args={[w - 0.02, 0.14, d - 0.02]} />
               <meshStandardMaterial map={textures!.icing} roughness={0.45} />
             </mesh>
-            <LegoStuds w={w} d={d} y={h * 0.5} color={primary} opacity={1} transparent={false} maxStuds={8} />
+            <LegoStuds w={w} d={d} y={h * 0.5} color={icing} opacity={1} transparent={false} maxStuds={8} />
           </>
         );
 
