@@ -9,6 +9,7 @@ import {
   type GridCoord,
   type RotationDeg,
 } from '@gingerbread/domain';
+import { seatPose } from '../lib/brickFeedback';
 import { StudBrick, LightStrip } from './StudParts';
 import { getPixelTexture } from '../lib/pixelTextures';
 import { gridToWorldCenter, rotationToRadians } from './coords';
@@ -25,6 +26,7 @@ export interface BrickMeshProps {
   roofLifted?: boolean;
   ghostMode?: GhostVisualMode;
   justPlacedAt?: number;
+  onSeat?: (reducedMotion: boolean) => void;
   highlightRemovable?: boolean;
   highlightRecolor?: boolean;
   onClick?: (e: ThreeEvent<MouseEvent>) => void;
@@ -91,6 +93,7 @@ export function BrickMesh({
   roofLifted = false,
   ghostMode,
   justPlacedAt,
+  onSeat,
   highlightRemovable = false,
   highlightRecolor = false,
   onClick,
@@ -103,6 +106,7 @@ export function BrickMesh({
   const groupRef = useRef<THREE.Group>(null);
   const contentRef = useRef<THREE.Group>(null);
   const liftProgressRef = useRef(layer === 'roof' && roofLifted ? 1 : 0);
+  const soundedAt = useRef<number | undefined>(undefined);
   const twinkleRef = useRef<THREE.Group>(null);
 
   const isGhost = ghostMode !== undefined;
@@ -138,7 +142,6 @@ export function BrickMesh({
     };
   }, [brickKind, studded, isGhost, primary, accent, icing, isNight, def.footprint.w, def.footprint.h, def.footprint.d]);
 
-  // Smooth Lift-off Roof cutaway + bouncy ~180ms squash-and-stretch settle + Cozy Night fairy-light twinkle
   useFrame(({ clock }, rawDelta) => {
     const delta = Math.min(rawDelta, 0.08);
     const group = groupRef.current;
@@ -147,7 +150,8 @@ export function BrickMesh({
 
     // 1. Lift-off Roof animation (~300ms ease up +3.2 studs and fade out)
     const targetLift = isLiftedRoof ? 1 : 0;
-    const speed = 1 - Math.exp(-delta * 10);
+    const speed = still ? 1 : 1 - Math.exp(-delta * 10);
+    const previousLift = liftProgressRef.current;
     liftProgressRef.current += (targetLift - liftProgressRef.current) * speed;
     const lift = liftProgressRef.current;
 
@@ -155,7 +159,7 @@ export function BrickMesh({
     group.visible = lift < 0.96;
 
     // Apply fade to all child meshes when roof is lifting
-    if (layer === 'roof' && !isGhost && lift > 0.01) {
+    if (layer === 'roof' && !isGhost && lift > 0.01 && previousLift !== lift) {
       const targetOp = Math.max(0, 1 - lift * 1.15);
       content.traverse((obj) => {
         if (obj instanceof THREE.Mesh) {
@@ -166,7 +170,7 @@ export function BrickMesh({
           }
         }
       });
-    } else if (layer === 'roof' && !isGhost && lift <= 0.01) {
+    } else if (layer === 'roof' && !isGhost && lift <= 0.01 && previousLift > 0.01) {
       content.traverse((obj) => {
         if (obj instanceof THREE.Mesh) {
           const mat = obj.material;
@@ -180,24 +184,14 @@ export function BrickMesh({
       });
     }
 
-    // 2. Bouncy ~180ms squash-and-stretch settle on newly snapped bricks
-    if (justPlacedAt && !isGhost && !still) {
-      const elapsed = (performance.now() - justPlacedAt) / 1000;
-      if (elapsed < 0.24) {
-        const p = elapsed / 0.24;
-        group.position.y += 1.25 * (1 - p) ** 3;
-        // Squash wide then spring back to 1
-        const bounce = Math.sin(p * Math.PI * 1.5) * (1 - p);
-        const sx = 1 + bounce * 0.16;
-        const sy = Math.max(0.76, 1 - bounce * 0.2);
-        const sz = 1 + bounce * 0.16;
-        content.scale.set(sx, sy, sz);
-      } else {
-        content.scale.set(1, 1, 1);
+    // Play once on the first rendered frame where the studs enter the brick.
+    if (justPlacedAt !== undefined && !isGhost) {
+      const pose = seatPose(performance.now() - justPlacedAt, still);
+      group.position.y += pose.height;
+      if (pose.contact && soundedAt.current !== justPlacedAt) {
+        soundedAt.current = justPlacedAt;
+        onSeat?.(still);
       }
-    } else if (isGhost && !still) {
-      const pulse = 1 + Math.sin(clock.getElapsedTime() * 4.5) * 0.018;
-      content.scale.setScalar(pulse);
     }
 
     // 3. Subtle twinkle for fairy lights / candles in Cozy Night

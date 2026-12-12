@@ -273,15 +273,6 @@ export function PlotWorkspace({
         return;
       }
       setHeldId((id) => (id === target.targetId ? null : id));
-      cozyAudio.playBrickSnap();
-      onTriggerBurst({
-        kind: 'snap',
-        position: gridToWorldCenter(
-          target.grid,
-          BRICK_CATALOG_BY_KIND[target.brickKind].footprint,
-          target.requiredRotation,
-        ),
-      });
     } finally {
       pending.current = false;
     }
@@ -305,13 +296,7 @@ export function PlotWorkspace({
         layer: def.defaultLayer,
         now: new Date().toISOString(),
       });
-      if (res.ok) {
-        cozyAudio.playBrickSnap();
-        onTriggerBurst({
-          kind: 'snap',
-          position: gridToWorldCenter(grid, def.footprint, selectedRotation),
-        });
-      } else if (res.errorMessage) {
+      if (!res.ok && res.errorMessage) {
         showToast(res.errorMessage);
       }
     },
@@ -322,7 +307,6 @@ export function PlotWorkspace({
       selectedColorVariant,
       onExecuteCommand,
       plot.viewerSlot,
-      onTriggerBurst,
       showToast,
     ],
   );
@@ -530,7 +514,10 @@ export function PlotWorkspace({
             surprises={plot.surprises}
             guidedTarget={held}
             partnerFit={held && clue && step ? step[partnerSlot] : null}
-            onWrongFit={() => showToast(`That space fits ${partnerName}'s piece. ${clue}`)}
+            onWrongFit={() => {
+              cozyAudio.playContact('miss');
+              showToast(`That space fits ${partnerName}'s piece. ${clue}`);
+            }}
             rear={mine?.grid.z === 3 || mine?.targetId === 's3_gable_back'}
             paired={Boolean(partner)}
             selectedBrickKind={customizing ? selectedBrickKind : null}
@@ -541,6 +528,16 @@ export function PlotWorkspace({
             roofLifted={roofLifted}
             isReplaying={isReplaying}
             justPlacedMap={justPlacedMap}
+            onSeat={(brick, reducedMotion) => {
+              const { footprint } = BRICK_CATALOG_BY_KIND[brick.brickKind];
+              const partner = brick.placedBy !== plot.viewerSlot;
+              cozyAudio.playContact('snap', footprint.w * footprint.d, partner);
+              if (reducedMotion) return;
+              if (!partner && !isMuted && !isReplaying) navigator.vibrate?.(9);
+              const position = gridToWorldCenter(brick.grid, footprint, brick.rotation);
+              position[1] -= footprint.h / 2 - 0.12;
+              onTriggerBurst({ kind: 'snap', position });
+            }}
             bursts={bursts}
             partnerCursor={partnerCursor}
             partnerName={partnerName}
@@ -766,7 +763,8 @@ export function PlotWorkspace({
             onPick={(target) => {
               setRoofLifted(false);
               setHeldId(target.targetId);
-              cozyAudio.playRotateTick();
+              const { w, d } = BRICK_CATALOG_BY_KIND[target.brickKind].footprint;
+              cozyAudio.playContact('pickup', w * d);
             }}
           />
         ) : done && !customizing && toolMode === 'build' ? (

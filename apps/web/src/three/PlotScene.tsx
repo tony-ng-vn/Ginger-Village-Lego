@@ -68,6 +68,7 @@ export interface PlotSceneProps {
   guidedTarget: BlueprintTarget | null;
   partnerFit: BlueprintTarget | null;
   onWrongFit: () => void;
+  onSeat: (brick: PlacedBrick, reducedMotion: boolean) => void;
   rear: boolean;
   paired: boolean;
 }
@@ -196,6 +197,7 @@ export function PlotScene({
   guidedTarget,
   partnerFit,
   onWrongFit,
+  onSeat,
   rear,
   paired,
 }: PlotSceneProps) {
@@ -288,6 +290,7 @@ export function PlotScene({
             isNight={isNight}
             roofLifted={roofLifted}
             justPlacedAt={justPlacedMap[brick.brickId]}
+            onSeat={(still) => onSeat(brick, still)}
             highlightRemovable={removable && hoveredBrickId === brick.brickId}
             highlightRecolor={recolorable && hoveredBrickId === brick.brickId}
             onPointerOver={(e) => {

@@ -17,15 +17,15 @@ interface SingleBurstProps {
 function SingleBurst({ burst }: SingleBurstProps) {
   const groupRef = useRef<THREE.Group>(null);
   const ringRef = useRef<THREE.Mesh>(null);
-  const duration = burst.kind === 'snap' ? 0.65 : burst.kind === 'doorbell' ? 1.15 : 1.25;
+  const duration = burst.kind === 'snap' ? 0.26 : burst.kind === 'doorbell' ? 1.15 : 1.25;
 
   const particles = useMemo(() => {
-    const count = burst.kind === 'snap' ? 12 : burst.kind === 'sparkle' ? 20 : 10;
+    const count = burst.kind === 'snap' ? 6 : burst.kind === 'sparkle' ? 20 : 10;
     return Array.from({ length: count }, (_, i) => {
       const angle = (i / count) * Math.PI * 2 + (i % 3) * 0.25;
       const speed =
         burst.kind === 'snap'
-          ? 1.4 + (i % 4) * 0.45
+          ? 3.6 + (i % 4) * 0.8
           : burst.kind === 'sparkle'
             ? 2.2 + (i % 5) * 0.65
             : 1.5 + (i % 3) * 0.5;
@@ -34,7 +34,7 @@ function SingleBurst({ burst }: SingleBurstProps) {
         burst.kind === 'snap'
           ? i % 2 === 0
             ? '#fffaf0'
-            : '#c67d40'
+            : '#ffcf68'
           : burst.kind === 'doorbell'
             ? i % 2 === 0
               ? '#ffbe55'
@@ -45,7 +45,7 @@ function SingleBurst({ burst }: SingleBurstProps) {
         vy: up,
         vz: Math.sin(angle) * speed,
         color,
-        size: burst.kind === 'sparkle' ? 0.22 : 0.16,
+        size: burst.kind === 'sparkle' ? 0.22 : 0.105,
       };
     });
   }, [burst.id, burst.kind]);
@@ -69,7 +69,7 @@ function SingleBurst({ burst }: SingleBurstProps) {
       });
     }
     if (ringRef.current) {
-      const scale = 0.4 + progress * (burst.kind === 'doorbell' ? 3.2 : 2.1);
+      const scale = burst.kind === 'snap' ? 0.75 + progress * 1.3 : 0.4 + progress * (burst.kind === 'doorbell' ? 3.2 : 2.1);
       ringRef.current.scale.set(scale, scale, 1);
       const mat = ringRef.current.material as THREE.MeshBasicMaterial;
       mat.opacity = Math.max(0, (1 - progress) * 0.75);
@@ -80,7 +80,7 @@ function SingleBurst({ burst }: SingleBurstProps) {
     <group position={burst.position} raycast={() => null}>
       {/* Piped icing squish ring / warm doorbell chime ring */}
       <mesh ref={ringRef} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.08, 0]}>
-        <ringGeometry args={[0.45, 0.72, 16]} />
+        <ringGeometry args={[burst.kind === 'snap' ? 0.65 : 0.45, 0.72, 32]} />
         <meshBasicMaterial
           color={
             burst.kind === 'doorbell'
