@@ -7,7 +7,8 @@ import {
   BRICK_CATALOG_BY_KIND, getColorVariantSpec,
   type BrickKind, type ColorVariantSpec,
 } from '@gingerbread/domain';
-import type { StudGroup } from './studGroups';
+import { biscuit } from './miniatures';
+import { hasPiping, type StudGroup } from './studGroups';
 import { gridToWorldCenter, rotationToRadians } from './coords';
 
 // Share the same lift and fade for both individual decorations and whole roof courses.
@@ -56,8 +57,8 @@ function StudBatch({ group, lifted }: { group: StudGroup; lifted: boolean }) {
 
   return (
     <instancedMesh ref={ref} castShadow receiveShadow
-      args={[mold(group.width, group.studs), undefined, group.bricks.length]}>
-      <meshStandardMaterial vertexColors roughness={0.29} />
+      args={[mold(group.width, group.studs, group.piped), undefined, group.bricks.length]}>
+      <meshStandardMaterial vertexColors map={biscuit} bumpMap={biscuit} bumpScale={.022} roughness={.39} />
     </instancedMesh>
   );
 }
@@ -67,12 +68,12 @@ export function SettledStuds({ groups, lifted = false }: { groups: StudGroup[]; 
 }
 
 // The held piece and the settled course share the same mold.
-const molds = new Map<number, THREE.BufferGeometry>();
-function mold(width: number, studs = true) {
-  const key = studs ? width : -width;
+const molds = new Map<string, THREE.BufferGeometry>();
+function mold(width: number, studs: boolean, piped: boolean) {
+  const key = [width, studs, piped].join('/');
   const existing = molds.get(key);
   if (existing) return existing;
-  const body = new RoundedBoxGeometry(width - 0.026, 0.99, 0.974, 1, 0.052);
+  const body = new RoundedBoxGeometry(width - .025, .99, .975, 1, piped ? .128 : .084);
   const blocks: THREE.BufferGeometry[] = [body];
   for (let i = 0; studs && i < width; i++) {
     const center = i - (width - 1) / 2;
@@ -84,6 +85,23 @@ function mold(width: number, studs = true) {
     ], 16);
     blocks.push(stud.toNonIndexed().translate(center, 0, 0));
   }
+  const startIcing = blocks.reduce((sum, part) => sum + part.getAttribute('position').count, 0);
+  if (piped) {
+    blocks.push(new RoundedBoxGeometry(width + .094, .27, 1.09, 1, .132).translate(0, .368, 0));
+    // Shallow drips on the sides leave the clutch and the top of each stud clear.
+    const drip = new THREE.SphereGeometry(1, 8, 6).toNonIndexed();
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < width * 3; i++) {
+        const x = (i + .5) / 3 - width / 2;
+        const length = [.176, .33, .22, .162, .207, .267][i]!;
+        blocks.push(drip.clone().scale(.153, length, .086).translate(x, .31, side * .465));
+      }
+      for (const z of [-.19, .19]) {
+        blocks.push(drip.clone().scale(.11, .285 - z * .49, .169)
+          .translate(side * (width / 2 - .04), .275, z));
+      }
+    }
+  }
   const geometry = mergeGeometries(blocks);
   // Bake the faint contact ring and the brighter molded lip into each shared shape.
   const points = geometry.getAttribute('position');
@@ -91,14 +109,17 @@ function mold(width: number, studs = true) {
   for (let i = 0; i < points.count; i++) {
     const y = points.getY(i);
     let light = 1;
-    if (i < body.getAttribute('position').count) {
+    if (i >= startIcing) {
+      light = 1.15;
+    } else if (i < body.getAttribute('position').count) {
       light = y < -0.47 ? 0.66 : y < 0 ? 0.87 : y > 0.47 ? 1.04 : 1;
     } else if (y < 0.52) {
       light = y < 0.4985 ? 1.04 : 0.59;
     } else if (y > 0.65) {
       light = y < 0.67 ? 1.25 : 1.06;
     }
-    tint.setXYZ(i, light, light, light);
+    const baked = !piped && y < -.42;
+    tint.setXYZ(i, light * 1.09, light * (baked ? .73 : 1.075), light * (baked ? .61 : 1.05));
   }
   geometry.setAttribute('color', tint);
   molds.set(key, geometry);
@@ -179,8 +200,8 @@ export function StudBrick({ kind, width, variant, night }: {
   const door = kind === 'door_panel' || kind === 'door_latch';
   return (
     <>
-      <mesh castShadow receiveShadow geometry={mold(width)}>
-        <meshStandardMaterial color={glass ? '#fff7da' : variant.primaryHex} vertexColors roughness={0.29} />
+      <mesh castShadow receiveShadow geometry={mold(width, true, hasPiping(kind))}>
+        <meshStandardMaterial color={glass ? '#fff7da' : variant.primaryHex} vertexColors map={biscuit} bumpMap={biscuit} bumpScale={.022} roughness={.39} />
       </mesh>
       {(kind === 'heart_left' || kind === 'heart_right') && (
         <HalfWindow left={kind === 'heart_left'} night={night} />
@@ -255,8 +276,8 @@ const sockets = mergeGeometries(Array.from({ length: 64 }, (_, index) =>
   stud.clone().translate(index % 8 - 3.5, 0, Math.floor(index / 8) - 3.5),
 ));
 const pad = new RoundedBoxGeometry(8.14, .19, 8.14, 2, .088);
-const edge = new RoundedBoxGeometry(8.4, .2, 8.4, 2, .097);
-const shadow = new RoundedBoxGeometry(8.52, .2, 8.52, 2, .1);
+const edge = new RoundedBoxGeometry(8.48, .24, 8.48, 2, .117);
+const shadow = new RoundedBoxGeometry(8.66, .23, 8.66, 2, .11);
 const icing = '#fff0ca';
 
 export function FloorStuds() {
@@ -265,11 +286,11 @@ export function FloorStuds() {
       <mesh geometry={shadow} position={[0, -.075, 0]} receiveShadow raycast={() => null}>
         <meshStandardMaterial color="#713723" />
       </mesh>
-      <mesh geometry={edge} position={[0, -.056, 0]} receiveShadow raycast={() => null}>
+      <mesh geometry={edge} position={[0, -.073, 0]} receiveShadow raycast={() => null}>
         <meshStandardMaterial color="#cd8041" roughness={.43} />
       </mesh>
       <mesh geometry={pad} position={[0, -.041, 0]} receiveShadow raycast={() => null}>
-        <meshStandardMaterial color={icing} roughness={.44} />
+        <meshStandardMaterial color={icing} bumpMap={biscuit} bumpScale={.04} roughness={.44} />
       </mesh>
       <mesh geometry={sockets} position={[0, .054, 0]} castShadow receiveShadow raycast={() => null}>
         <meshStandardMaterial color={icing} vertexColors roughness={.37} />

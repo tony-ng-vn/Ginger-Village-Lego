@@ -6,6 +6,10 @@ const plain = new Set<BrickKind>([
   'butter_brick', 'biscuit_square', 'icing_square', 'icing_brick', 'candy_square', 'roof_beam',
 ]);
 
+export function hasPiping(kind: BrickKind) {
+  return kind === 'icing_brick' || kind === 'icing_square';
+}
+
 export function hasStuds(kind: BrickKind) {
   return plain.has(kind) || kind === 'heart_left' || kind === 'heart_right' ||
     kind === 'sugar_pane' || kind === 'door_panel' || kind === 'door_latch';
@@ -16,6 +20,7 @@ export type StudGroup = {
   width: number;
   roof: boolean;
   studs: boolean;
+  piped: boolean;
   bricks: PlacedBrick[];
 };
 
@@ -41,8 +46,9 @@ export function groupStuds(bricks: readonly PlacedBrick[], active: Readonly<Reco
     // Studs below a removable roof must reappear when the roof lifts.
     const studs = getOccupiedCells(above, footprint, brick.rotation).some(key => occupied.get(key) !== roof);
     const width = footprint.w;
-    const key = [width, roof, studs].join('/');
-    const group = groups.get(key) ?? { key, width, roof, studs, bricks: [] as PlacedBrick[] };
+    const piped = hasPiping(brick.brickKind);
+    const key = [width, roof, studs, piped].join('/');
+    const group = groups.get(key) ?? { key, width, roof, studs, piped, bricks: [] as PlacedBrick[] };
     group.bricks.push(brick);
     groups.set(key, group);
   }
