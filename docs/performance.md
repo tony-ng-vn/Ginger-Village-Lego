@@ -280,3 +280,23 @@ The room was echoing poses that a connected browser ignores.
 The final version omits the old pose and unchanged session ID when the device names its current direct partner.
 A different session still receives the normal handshake and the room always passes on fresh clues.
 The phone tests delay a real command receipt, close the link during a move and switch apps with a brick in hand.
+
+### Two hands moving at once
+
+Run `NBR_DRAG=1 node bench/run.mjs bench-results/drag.json hosted build 20` after the production build.
+Run `node bench/report.mjs bench-results/drag.json` and compare `direct`, `packets`, `play.missingHandSignals` and `play.dragByDevice`.
+For the comparison build, keep the runner and install the web and server sources at dd1e891.
+The same mouse and touch paths send a pickup, 24 moves, any final alignment and a drop through the real hit test.
+
+The original sent 248,901 bytes over 1,461 direct messages in 20 paired steps.
+The shorter messages sent 102,138 bytes over 1,464 messages, a 59.0% reduction in direct application payload.
+Both runs showed all 40 pickups and 40 initial drags.
+The count excludes encryption and transport headers.
+This is one part of a session and excludes room saves, graphics and other downloads.
+
+The pointer crossed seven pixels and the sending browser handed off the first movement in under 1 ms in both directions in the new run.
+Median time to the other builder's drag label was 1.5 ms for touch and 61.5 ms for mouse, compared with 2.7 and 67.8 ms before.
+These labels capture the update to the model in local Chromium, before the pixels reach a physical phone.
+A simultaneous touch can defer delivery to the phone layout, and the size change does not consistently reduce that wait.
+In a diagnostic run on the old format with the mouse starting 135 ms later, all 28 drags reached the opposite label within 2.4 ms.
+Keep the standard run simultaneous so that this delay stays visible.
