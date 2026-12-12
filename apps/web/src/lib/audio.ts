@@ -330,6 +330,23 @@ class CozyAudioEngine {
   }
 
   public playWindowChord(): void {
+    const ctx = this.ensureContext();
+    if (ctx?.state !== 'running') return;
+
+    const mix = this.output(ctx);
+    // With reduced motion the snap and light can share a frame. Give the click the first beat.
+    const start = ctx.currentTime + 0.06;
+    scheduleTone(ctx, mix, midiToHz(48), start, 1.64, 0.024, 0.068);
+    // The quiet upper octave carries the bass pitch on small speakers.
+    scheduleTone(ctx, mix, midiToHz(60), start, 0.88, 0.008, 0.047);
+    const { ruby, mint } = WINDOW_VOICES;
+    ringWindowVoice(ctx, mix, ruby.midi, start + 0.018, 0.033, 1.43, ruby.glass);
+    ringWindowVoice(ctx, mix, mint.midi, start + 0.043, 0.026, 1.32, mint.glass);
+    ringWindowVoice(ctx, mix, 64, start + 0.14, 0.013, 1.21);
+    ringWindowVoice(ctx, mix, 67, start + 0.33, 0.009, 1.08);
+  }
+
+  private playHomeCadence(): void {
     if (document.hidden) return;
     // The two window pitches return over the C from the start of the walk.
     for (const [midi, volume, delay] of [[48, 0.047, 0], [72, 0.035, 0], [79, 0.026, 0.02],
@@ -403,7 +420,7 @@ class CozyAudioEngine {
       if (this.muted || document.hidden) return this.stopMusicBox();
       if (beat === MUSIC_BOX_NOTES.length) {
         this.stopMusicBox();
-        this.playWindowChord();
+        this.playHomeCadence();
         return;
       }
       const note = MUSIC_BOX_NOTES[beat++];
