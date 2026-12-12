@@ -9,9 +9,10 @@ import {
 } from '@gingerbread/domain';
 import { glowMap } from './Lanterns';
 import { brickMold, studKnob, studMaterials } from './brickMold';
+import { candlelight, daylight, sashBrick, sugarGlass } from './cottageGlazing';
 import { DoorPosts } from './Confections';
 import { useReducedMotion } from '../lib/useReducedMotion';
-import { biscuit } from './miniatures';
+import { biscuit, paint } from './miniatures';
 import { studFinish, type StudGroup } from './studGroups';
 import { gridToWorldCenter, rotationToRadians } from './coords';
 
@@ -80,6 +81,12 @@ pane.closePath();
 const frame = new THREE.ExtrudeGeometry(pane, {
   depth: 0.055, bevelThickness: 0.02, bevelSize: 0.025, bevelSegments: 2, curveSegments: 9,
 });
+const heartTrim = mergeGeometries([
+  paint(frame.clone().scale(1.12, 1.13, 1), '#ffefc5'),
+  paint(frame.clone().scale(1.01, 1, 1).translate(0, 0, .071), '#a34319'),
+  paint(new RoundedBoxGeometry(.078, 1.34, .08, 1, .022).translate(.039, -.353, .264), '#b44c1c'),
+  paint(new RoundedBoxGeometry(.94, .098, .085, 1, .027).translate(.47, -.023, .264), '#aa451b'),
+]);
 
 function CandleGlow({ size, power }: { size: number; power: number }) {
   const light = useRef<THREE.SpriteMaterial>(null!);
@@ -99,23 +106,12 @@ function CandleGlow({ size, power }: { size: number; power: number }) {
 function HalfWindow({ left, night }: { left: boolean; night: boolean }) {
   return (
     <group position={[left ? 1 : -1, -.12, .5]} scale={[left ? -1 : 1, 1, 1]}>
-      <mesh geometry={frame} scale={[1.12, 1.13, 1]} castShadow>
-        <meshStandardMaterial color="#ffefc5" roughness={.32} />
-      </mesh>
-      <mesh geometry={frame} scale={[1.01, 1, 1]} position={[0, 0, .071]}>
-        <meshStandardMaterial color="#a34319" roughness={.28} />
+      <mesh geometry={heartTrim} castShadow>
+        <meshStandardMaterial vertexColors roughness={.36} />
       </mesh>
       <mesh geometry={frame} scale={[.94, .92, 1]} position={[0, 0, .15]}>
         <meshStandardMaterial color={night ? '#ff7f35' : '#b90f34'} roughness={.23}
           emissive={night ? '#ffae45' : '#ff123c'} emissiveIntensity={night ? 1.45 : .22} />
-      </mesh>
-      <mesh position={[.039, -.353, .264]}>
-        <boxGeometry args={[.078, 1.34, .08]} />
-        <meshStandardMaterial color="#b44c1c" />
-      </mesh>
-      <mesh position={[.47, -.023, .264]}>
-        <boxGeometry args={[.94, .098, .085]} />
-        <meshStandardMaterial color="#aa451b" />
       </mesh>
       <mesh position={[.61, .319, .254]} scale={[.58, 1.54, .41]} rotation={[0, 0, .59]}>
         <sphereGeometry args={[.094, 10, 8]} />
@@ -125,42 +121,6 @@ function HalfWindow({ left, night }: { left: boolean; night: boolean }) {
     </group>
   );
 }
-
-// The panes share a single reflection so there are no extra transparent layers.
-function glazing(warm = false) {
-  const size = 64;
-  const pixels = new Uint8Array(size * size * 4);
-  const bottom = new THREE.Color('#86d7e7');
-  const top = new THREE.Color('#34759e');
-  const sky = new THREE.Color('#ffffff');
-  const pane = new THREE.Color();
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      const t = y / size;
-      const diagonal = y - 1.3 * x;
-      const glint = diagonal > 8 && diagonal < 19 ? 0.58 : diagonal > 1 && diagonal < 4 ? 0.42 : 0;
-      if (warm) {
-        // Light falls off under the sash, with the diagonal sky reflection still visible.
-        const distance = Math.hypot((x - 31.5) / 43, (y - 28) / 50);
-        const edge = Math.min(x, y, size - 1 - x, size - 1 - y);
-        const light = (1 - 0.67 * distance ** 2) * (0.6 + 0.4 * Math.min(1, edge / 6));
-        pane.setRGB(light, light ** 1.45, light ** 2).lerp(sky, glint * 0.37);
-      } else {
-        pane.copy(bottom).lerp(top, t).lerp(sky, glint);
-      }
-      pixels.set([pane.r * 255, pane.g * 255, pane.b * 255, 255], (y * size + x) * 4);
-    }
-  }
-  const texture = new THREE.DataTexture(pixels, size, size);
-  texture.generateMipmaps = true;
-  texture.minFilter = THREE.LinearMipmapLinearFilter;
-  texture.magFilter = THREE.LinearFilter;
-  texture.needsUpdate = true;
-  return texture;
-}
-
-const daylight = glazing();
-const candlelight = glazing(true);
 
 export function StudBrick({ kind, width, variant, night }: {
   kind: BrickKind;
@@ -173,22 +133,21 @@ export function StudBrick({ kind, width, variant, night }: {
   const finish = studFinish(kind);
   return (
     <>
-      <mesh castShadow receiveShadow geometry={brickMold(width, true, finish)}>
+      <mesh castShadow receiveShadow geometry={glass ? sashBrick : brickMold(width, true, finish)}>
         <meshStandardMaterial {...studMaterials[finish]} color={glass ? '#fff7da' : variant.primaryHex} />
       </mesh>
       {(kind === 'heart_left' || kind === 'heart_right') && (
         <HalfWindow left={kind === 'heart_left'} night={night} />
       )}
-      {glass && [-0.455, 0.455].map((x) => (
-        <mesh key={x} position={[x, 0, 0.495]}>
-          <boxGeometry args={[0.79, 0.85, 0.074]} />
+      {glass && (
+        <mesh geometry={sugarGlass}>
           <meshStandardMaterial key={night ? 'lit' : 'glass'} map={night ? candlelight : daylight}
             emissiveMap={night ? candlelight : null}
-            color={night ? '#ffb22e' : '#ffffff'} roughness={0.17}
-            emissive={night ? variant.emissiveHex : '#80c3e2'} emissiveIntensity={night ? 1.58 : 0.05} />
+            color={night ? '#ffce67' : '#ffffff'} roughness={.23}
+            emissive={night ? variant.emissiveHex : '#80c3e2'} emissiveIntensity={night ? 1.22 : .05} />
         </mesh>
-      ))}
-      {glass && night && <CandleGlow size={3.45} power={.27} />}
+      )}
+      {glass && night && <CandleGlow size={3.15} power={.19} />}
       {door && <DoorPosts color={variant.primaryHex} />}
       {kind === 'door_latch' && (
         <mesh position={[0.39, 0, 0.55]} castShadow>
