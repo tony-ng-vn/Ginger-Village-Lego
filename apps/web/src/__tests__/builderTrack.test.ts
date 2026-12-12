@@ -50,6 +50,26 @@ it('uses the same travel time when the room saves before the other screen sees a
   expect(remote.at(remote.duration).position.distanceTo(hover)).toBeLessThan(.001);
 });
 
+it('catches up a late room read without skipping the first step or counting the same wait twice', () => {
+  const clock = 1200;
+  const track = new BuilderTrack(1);
+  const hold = liftPiece(track.base, 1000);
+  const hover = new Vector3(3, 1.22, -3.5);
+  track.carry('far', hold, clock);
+  const full = track.send('far', hover, clock);
+  const late = track.send('far', hover, clock, 300);
+  expect(late.duration).toBeCloseTo(full.duration - 300);
+  expect(late.at(0).position).toEqual(hold.position);
+  expect(late.at(late.duration).position.distanceTo(hover)).toBeLessThan(.001);
+  const stale = track.send('far', hover, clock, 5000);
+  expect(stale.duration).toBeGreaterThanOrEqual(full.duration / 2);
+  track.approach('far', hover, clock);
+  const step = track.approach('far', hover, clock + 400);
+  const live = track.send('far', hover, clock + 400, 300);
+  expect(live.duration).toBeCloseTo(full.duration - 400);
+  expect(live.at(0).position).toEqual(step.position);
+});
+
 it('bends over the roof instead of sinking into the last row while pressing', () => {
   const track = new BuilderTrack(-1);
   const target = 'piece_6_6_10';
