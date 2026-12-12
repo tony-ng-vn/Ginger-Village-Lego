@@ -2,6 +2,7 @@ export * from './types.js';
 export * from './bricks.js';
 export * from './blueprint.js';
 export * from './housePlans.js';
+export * from './pictureBook.js';
 export * from './replay.js';
 export * from './surprises.js';
 export * from './state.js';
