@@ -93,3 +93,24 @@ test('a lost join response preserves a private seat and the invitation alone can
     await other.context().close();
   }
 });
+
+test('leaving a mistaken seat in an older house offers a fresh name without losing the house', async ({ page, request }) => {
+  const created = await request.post('/api/plots', { data: { nickname: 'Tony' } });
+  const { pairKey, plot } = await created.json();
+  await page.addInitScript(id => {
+    if (!localStorage.getItem('seen')) {
+      localStorage.setItem('gingerbread:slot:' + id, JSON.stringify({ plotId: id, slot: 'A' }));
+      localStorage.setItem('seen', 'true');
+    }
+  }, plot.plotId);
+  await page.goto('/plot/' + pairKey);
+  await page.getByTestId('build-menu').click();
+  await page.getByRole('button', { name: 'Change builder' }).click({ timeout: 2000 });
+  await page.getByTestId('join-nickname-input').fill('Mai');
+  await page.getByTestId('join-claim-btn').click();
+  await expect(page.getByText('Tony away')).toBeVisible();
+  await page.reload();
+  await expect(page.getByText('Tony away')).toBeVisible();
+  const room = await request.get('/api/plots/' + pairKey);
+  expect((await room.json()).builders).toMatchObject({ A: { nickname: 'Tony' }, B: { nickname: 'Mai' } });
+});
