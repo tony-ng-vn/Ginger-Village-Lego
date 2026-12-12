@@ -106,6 +106,15 @@ describe('Building book', () => {
       expect(vi.getTimerCount()).toBeGreaterThan(0);
       view.unmount();
       expect(vi.getTimerCount()).toBe(0);
+
+      // Opening the same house later should keep the glow without restarting the finale.
+      const resumed = render(show(true, []));
+      expect(screen.getByTestId('cottage')).toHaveAttribute('data-lit', 'true');
+      expect(song).toHaveBeenCalledTimes(1);
+      fireEvent.keyDown(window, { key: 'n' });
+      resumed.rerender(show(true, ['present']));
+      expect(screen.getByTestId('cottage')).toHaveAttribute('data-lit', 'false');
+      resumed.unmount();
     } finally {
       song.mockRestore();
       vi.useRealTimers();
