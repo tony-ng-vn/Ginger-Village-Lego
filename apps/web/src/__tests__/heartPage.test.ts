@@ -1,6 +1,6 @@
 import { act, renderHook } from '@testing-library/react';
 import { CANONICAL_BLUEPRINT, getBuildStep } from '@gingerbread/domain';
-import { useHeartPage } from '../lib/useHeartPage';
+import { pressDelay, useHeartPage } from '../lib/useHeartPage';
 
 const start = CANONICAL_BLUEPRINT.findIndex(t => t.brickKind === 'heart_left');
 const before = CANONICAL_BLUEPRINT.slice(0, start);
@@ -44,4 +44,18 @@ it('restores a parked half without needing a cursor, and never celebrates a comp
 it('leaves replay and earlier pages in control of the book', () => {
   const { result } = renderHook(() => usePage(before, true));
   expect(result.current.frame).toBeNull();
+});
+
+it('aligns the press across one polling interval and bounds delays from a skewed clock', () => {
+  const saved = Date.UTC(2026, 11, 11);
+  const early = saved + 35;
+  const late = saved + 455;
+  const instant = new Date(saved).toISOString();
+  expect(early + pressDelay(instant, early)).toBe(late + pressDelay(instant, late));
+  expect(pressDelay(instant, late)).toBeGreaterThanOrEqual(165);
+  for (const skew of [60000, -60000]) {
+    const delay = pressDelay(instant, saved + skew);
+    expect(delay).toBeGreaterThanOrEqual(165);
+    expect(delay).toBeLessThanOrEqual(680);
+  }
 });
