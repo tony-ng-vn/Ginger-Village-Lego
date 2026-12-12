@@ -106,3 +106,34 @@ it('parks a held piece once during page sleep and refreshes immediately past a s
     vi.unstubAllGlobals();
   }
 });
+
+it('restores the current piece if the sleep notice reaches the room after the phone wakes', async () => {
+  vi.useFakeTimers();
+  const writes: Array<string | null> = [];
+  vi.stubGlobal('fetch', async (_: string, init: RequestInit) => {
+    const { heartbeat, hand } = JSON.parse(String(init.body));
+    if (init.keepalive) await new Promise(resolve => setTimeout(resolve, 1400));
+    if (heartbeat) writes.push(hand.cursor?.targetId ?? null);
+    return Response.json({ messages: [] });
+  });
+  const sync = browserSync('house', 'B', 0, () => {});
+  try {
+    const piece = {
+      type: 'cursor_move', slot: 'B', brickKind: 'butter_brick', rotation: 0,
+      grid: { x: 10, y: 0, z: 4 }, targetId: 'piece_10_0_4',
+    } as const;
+    sync.send(piece);
+    await vi.advanceTimersByTimeAsync(150);
+    window.dispatchEvent(new Event('pagehide'));
+    await vi.advanceTimersByTimeAsync(330);
+    window.dispatchEvent(new Event('pageshow'));
+    await vi.advanceTimersByTimeAsync(200);
+    sync.send({ ...piece, targetId: 'new-piece' });
+    await vi.advanceTimersByTimeAsync(1100);
+    expect(writes.slice(-2)).toEqual([null, 'new-piece']);
+  } finally {
+    sync.close();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  }
+});
