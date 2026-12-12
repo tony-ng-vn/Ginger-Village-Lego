@@ -506,6 +506,9 @@ test.describe('Gingerbread Village End-to-End Journeys', () => {
     await noahPage.getByTestId('keepsake-close-btn').click();
 
     await miaPage.getByRole('button', { name: 'Decorate together' }).click();
+    const gift = miaPage.getByTestId('kit-brick-gift_pile');
+    await expect.soft(gift).toBeInViewport({ ratio: 0.9, timeout: 1200 });
+    await expect.soft(gift).toHaveAttribute('aria-pressed', 'true', { timeout: 1200 });
     await miaPage.getByTestId('kit-brick-butter_brick').click();
     await miaPage.mouse.move(478, 500);
     const decorating = noahPage.getByText('Mia', { exact: true });
@@ -513,7 +516,18 @@ test.describe('Gingerbread Village End-to-End Journeys', () => {
     const before = (await decorating.boundingBox())!;
     await miaPage.mouse.move(966, 500, { steps: 20 });
     await expect.poll(async () => (await decorating.boundingBox())!.x - before.x).toBeGreaterThan(130);
+    const drops: string[] = [];
+    miaPage.on('request', request => {
+      if (request.url().endsWith('/commands') && request.method() === 'POST') {
+        const command = request.postDataJSON().command;
+        if (command.type === 'place_brick') drops.push(command.brickKind);
+      }
+    });
+    await miaPage.mouse.down();
+    await miaPage.mouse.move(710, 510, { steps: 15 });
+    await miaPage.mouse.up();
     await miaPage.getByRole('button', { name: 'Done', exact: true }).click();
+    expect(drops).toEqual([]);
     await expect(decorating).toHaveCount(0);
 
     await openMenu(miaPage);
