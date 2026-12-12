@@ -1,10 +1,10 @@
 import {
-  isValidEmoteKind, isValidRotation, projectPlotForBuilder,
+  isValidEmoteKind, projectPlotForBuilder,
   type BuilderCursorState, type BuilderSlot, type PlotState, type WsServerMessage,
 } from '@gingerbread/domain';
 import type { Env } from './env.js';
 import { errorResponse, jsonResponse } from './errors.js';
-import { isValidGridCoord, PlotRoom } from './plotRoom.js';
+import { readCursor, isValidGridCoord, PlotRoom } from './plotRoom.js';
 
 const stateKey = (id: string) => 'rooms/' + id + '/state';
 const handKey = (id: string, slot: BuilderSlot) => 'rooms/' + id + '/hand-' + slot;
@@ -61,13 +61,7 @@ function readHand(slot: BuilderSlot, value: unknown): Hand {
   const { cursor, gesture } = value as Hand;
   const now = new Date().toISOString();
   if (cursor && isValidGridCoord(cursor.grid)) {
-    const { x, y, z } = cursor.grid;
-    hand.cursor = {
-      slot, grid: { x, y, z }, updatedAt: now,
-      brickKind: typeof cursor.brickKind === 'string' ? cursor.brickKind : null,
-      rotation: isValidRotation(cursor.rotation) ? cursor.rotation : 0,
-      targetId: typeof cursor.targetId === 'string' ? cursor.targetId.slice(0, 128) : null,
-    };
+    hand.cursor = readCursor(slot, cursor);
   }
   if (gesture?.type === 'emote' && isValidEmoteKind(gesture.emote) && typeof gesture.emoteId === 'string') {
     hand.gesture = {

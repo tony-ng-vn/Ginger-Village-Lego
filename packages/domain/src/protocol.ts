@@ -193,7 +193,15 @@ export interface ApiErrorResponse {
 // Realtime WebSocket Protocol (Cloudflare Durable Object per Plot)
 // ============================================================================
 
+// Short, ordered samples in the same stud coordinates used by both cameras.
+export interface BrickCarry {
+  readonly grip: 'drag' | 'aligned' | 'held';
+  readonly points: readonly (readonly [number, number, number])[];
+}
+
 export interface BuilderCursorState {
+  readonly carry?: BrickCarry;
+  readonly colorVariant?: string;
   readonly slot: BuilderSlot;
   readonly brickKind: BrickKind | null;
   readonly grid: GridCoord | null;
@@ -210,6 +218,8 @@ export type WsClientMessage =
     }
   | {
       readonly type: 'cursor_move';
+      readonly carry?: BrickCarry;
+      readonly colorVariant?: string;
       readonly slot: BuilderSlot;
       readonly brickKind: BrickKind | null;
       readonly grid: GridCoord | null;

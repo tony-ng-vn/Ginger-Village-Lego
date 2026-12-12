@@ -1,5 +1,6 @@
 import {
   acknowledgeReplay,
+  BRICK_CATALOG_BY_KIND,
   applyPlotCommand,
   canViewerReadSurprisePhoto,
   claimBuilderSlot,
@@ -12,6 +13,7 @@ import {
   type ApiErrorCode,
   type BuilderCursorState,
   type BuilderSlot,
+  type BrickCarry,
   type GetPlotResponse,
   type PlotCommand,
   type PlotEvent,
@@ -70,6 +72,28 @@ export function isValidGridCoord(value: unknown): value is { x: number; y: numbe
     typeof value.z === 'number' &&
     Number.isFinite(value.z)
   );
+}
+
+// Nothing in a hand update can commit a brick. Ignore unknown fields and invalid coordinates.
+export function readCursor(
+  slot: BuilderSlot, { carry, colorVariant, brickKind, rotation, grid, targetId }: Omit<BuilderCursorState, 'slot' | 'updatedAt'>,
+): BuilderCursorState {
+  const details: { carry?: BrickCarry; colorVariant?: string } = {};
+  if (typeof colorVariant === 'string') details.colorVariant = colorVariant.slice(0, 64);
+  if (carry && (carry.grip === 'drag' || carry.grip === 'aligned' || carry.grip === 'held') &&
+      Array.isArray(carry.points) && carry.points.length <= 8 &&
+      (carry.grip !== 'drag' || carry.points.length > 0) &&
+      carry.points.every(point => Array.isArray(point) && point.length === 3 &&
+        point.every(n => Number.isFinite(n) && Math.abs(n) <= 64))) {
+    details.carry = { grip: carry.grip, points: carry.points };
+  }
+  return {
+    ...details, slot, updatedAt: new Date().toISOString(),
+    grid: isValidGridCoord(grid) ? { x: grid.x, y: grid.y, z: grid.z } : null,
+    brickKind: typeof brickKind === 'string' && Object.hasOwn(BRICK_CATALOG_BY_KIND, brickKind) ? brickKind : null,
+    rotation: isValidRotation(rotation) ? rotation : 0,
+    targetId: typeof targetId === 'string' ? targetId.slice(0, 128) : null,
+  };
 }
 
 // The hosted Worker reuses the same command validation without a socket runtime.
@@ -906,17 +930,7 @@ export class PlotRoom implements DurableObject {
       case 'cursor_move': {
         if (msg.slot !== boundSlot) return;
         const nowMs = Date.now();
-        const rotation = isValidRotation(msg.rotation) ? msg.rotation : 0;
-        const grid = msg.grid === null ? null : isValidGridCoord(msg.grid) ? msg.grid : null;
-        const cursor: BuilderCursorState = {
-          slot: boundSlot,
-          brickKind: typeof msg.brickKind === 'string' ? msg.brickKind : null,
-          grid,
-          rotation,
-          targetId: typeof msg.targetId === 'string' ? msg.targetId : null,
-          updatedAt: new Date(nowMs).toISOString(),
-        };
-        this.cursors.set(boundSlot, cursor);
+        this.cursors.set(boundSlot, readCursor(boundSlot, msg));
         // Coalesce rapid moves but always deliver the last pickup or release.
         if (this.pendingCursors.has(boundSlot)) return;
         const sinceLast = nowMs - (this.lastCursorBroadcastAt.get(boundSlot) ?? 0);
