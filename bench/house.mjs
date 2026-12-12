@@ -6,7 +6,8 @@ const app = resolve('apps/worker');
 const { buildSync } = createRequire(app + '/package.json')('esbuild');
 const { outputFiles } = buildSync({
   stdin: {
-    contents: "export * from './packages/domain/src/index.ts';",
+    contents: `export * from './packages/domain/src/index.ts';
+      export { housePlans, planStamp } from './apps/web/src/lib/housePlans.ts';`,
     resolveDir: process.cwd(),
   },
   bundle: true, write: false, platform: 'node', format: 'esm',

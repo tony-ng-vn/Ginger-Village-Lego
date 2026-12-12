@@ -18,10 +18,13 @@ const script = readFileSync('dist/server/index.js', 'utf8');
 const hash = input => createHash('sha256').update(input).digest('hex');
 const publicId = i => 'public-' + String(i).padStart(6, '0');
 
+const styles = process.argv.includes('--mixed') ? game.housePlans.slice(1).map(game.planStamp) : [];
+
 function listing(i) {
   const id = publicId(i);
+  const stamp = styles.length ? styles[i % styles.length] : 'brk_';
   const bricks = finished.placedBricks.map(b => ({
-    ...b, brickId: 'brk_' + hash(id + b.targetId).slice(0, 10),
+    ...b, brickId: stamp + hash(id + b.targetId).slice(0, 10),
   }));
   return [id, 'room-' + i, JSON.stringify(bricks)];
 }
@@ -146,7 +149,8 @@ try {
     }
   }
   mkdirSync(dirname(output), { recursive: true });
-  writeFileSync(output, JSON.stringify({ node: process.version, browser: browser?.version(), bundle: hash(script), rows }) + '\n');
+  writeFileSync(output, JSON.stringify({ node: process.version, browser: browser?.version(), styles,
+    bundle: hash(script), rows }) + '\n');
 } finally {
   await browser?.close();
   await app.dispose();
