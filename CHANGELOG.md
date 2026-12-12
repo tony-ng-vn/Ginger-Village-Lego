@@ -1,5 +1,21 @@
 # Changelog
 
+## v0.32.5
+
+2026-12-12
+
+**Building together**
+
+- When a direct connection is unavailable, picking up a brick now sends the first hand position immediately.
+- Fast taps keep their lift and release in order while an earlier update finishes.
+- Stale pickups expire so an old gesture cannot play after a long stall.
+
+**Performance**
+
+- The build report counts pickups that reach your partner before the placement click and those that last through a drawn frame.
+
+---
+
 ## v0.32.4
 
 2026-12-12
