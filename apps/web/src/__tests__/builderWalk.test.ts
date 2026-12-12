@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Vector3 } from 'three';
-import { builderAt, delivery, liftPiece, station, walkHome } from '../three/builderWalk';
+import { builderAt, delivery, liftHalf, liftPiece, station, walkHome } from '../three/builderWalk';
 
 describe('working together', () => {
   it('leaves the next piece where it was tapped while its builder finishes walking back', () => {
@@ -21,6 +21,27 @@ describe('working together', () => {
           expect(Math.hypot(firstStep.x - feet.x, firstStep.y - feet.y, firstStep.z - feet.z)).toBeLessThan(.2);
           expect(liftPiece(base, 1600, start)).toEqual(liftPiece(base, 1600));
         }
+      }
+    }
+  });
+
+  it('lifts the heart by its frame and clears the front corner before crossing the wall', () => {
+    for (const wide of [false, true]) {
+      for (const side of [-1, 1]) {
+        const base = station(side, wide, false, false);
+        const hover = new Vector3(side * 2.56, 7.99, 5.31);
+        const start = { ...base, y: 0, bend: 0, z: base.z + 1 };
+        const waiting = liftHalf(base, 0, hover, start);
+        expect(waiting.position.x).toBeCloseTo(liftPiece(base, 0).position.x);
+        expect(builderAt(waiting, base)).toEqual(start);
+        for (let ms = 0; ms < 1300; ms += 16) {
+          const half = liftHalf(base, ms, hover, start);
+          expect(half.position.y).toBeGreaterThanOrEqual(1.39 * half.scale);
+          if (half.position.z < 4.7) expect(half.position.x * side).toBeGreaterThan(5);
+        }
+        const raised = liftHalf(base, Infinity, hover, start);
+        expect(raised.position.toArray()).toEqual(hover.toArray());
+        expect(raised.scale).toBe(1);
       }
     }
   });
