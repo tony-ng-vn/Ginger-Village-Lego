@@ -1,4 +1,4 @@
-import { liftPiece, returnCorner, station, wideTable } from './builderWalk';
+import { liftPiece, returnCorner, station, wideTable, type walkHome } from './builderWalk';
 import { Box3, MathUtils, Vector3, type Camera, type PerspectiveCamera } from 'three';
 import {
   PLOT_GRID_SIZE,
@@ -98,17 +98,20 @@ export function getVillageHousePlacement(
 }
 
 // Meet outside the gate before turning up the narrow path between the candy canes.
-export function homecomingPose(t: number, side: number) {
-  const across = MathUtils.smoothstep(t, 0.45, 3.15);
-  const towardDoor = MathUtils.smoothstep(t, 2.9, 4.95);
-  const turn = MathUtils.smoothstep(t, 2.65, 3.4);
-  const faceOut = MathUtils.smoothstep(t, 4.85, 5.9);
+export function homecomingPose(t: number, side: number, returning?: ReturnType<typeof walkHome>) {
+  const gate = 1.25;
+  if (returning && t < gate) return returning.at(returning.duration * t / gate);
+  const across = MathUtils.smoothstep(t, gate, 3.35);
+  const towardDoor = MathUtils.smoothstep(t, 3.15, 5.05);
+  const turn = MathUtils.smoothstep(t, 2.9, 3.6);
+  const faceOut = MathUtils.smoothstep(t, 4.95, 5.9);
   return {
     x: side * MathUtils.lerp(4.7, 0.46, across),
-    z: MathUtils.lerp(6.95, 4.8, towardDoor),
-    yaw: -side * (MathUtils.lerp(0.55, Math.PI / 2, MathUtils.smoothstep(t, 0, 0.5)) +
+    y: 0,
+    z: MathUtils.lerp(7.15, 4.8, towardDoor),
+    yaw: -side * (MathUtils.lerp(.48, Math.PI / 2, MathUtils.smoothstep(t, gate, 1.65)) +
       Math.PI / 2 * turn - (Math.PI - 0.18) * faceOut),
-    stride: Math.sin(t * 12) * Math.sin((across + towardDoor) * Math.PI / 2),
+    bend: 0,
   };
 }
 
