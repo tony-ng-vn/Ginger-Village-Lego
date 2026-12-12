@@ -295,9 +295,9 @@ if (process.env.GINGER_HOSTED === '1') {
       await expect(left.locator('.toast-pill')).toHaveCount(0);
       await expect(left.locator('body')).toHaveAttribute('data-clicks', '1', { timeout: 1200 });
 
-      const acknowledged = left.waitForResponse('**/ack-replay');
+      const updated = left.waitForResponse('**/sync');
       release();
-      await acknowledged;
+      expect((await updated).ok()).toBe(true);
       await right.getByTestId('pick-brick').click();
       await expect(left.getByText('Milo', { exact: true })).toBeVisible();
       await right.getByTestId('place-brick').click();
@@ -578,6 +578,10 @@ if (process.env.GINGER_HOSTED === '1') {
     try {
       await joinPair(request, left, right, false);
       await switchApps(left, true);
+      // Block standalone receipts on both devices using this seat.
+      for (const page of [left, laptop]) {
+        await page.route('**/ack-replay', route => route.abort('failed'));
+      }
       await laptop.goto(left.url());
       await laptop.getByTestId('pick-builder-a-btn').click();
       await buildTogether(laptop, right, 1, 4);
@@ -591,6 +595,11 @@ if (process.env.GINGER_HOSTED === '1') {
       await expect(left.locator('body')).toHaveAttribute('data-clicks', '2', { timeout: 2000 });
       await buildTogether(left, right, 5, 5);
       await expect(left.getByTestId('book-step')).toHaveText('Step 6 of 115');
+      const key = new URL(left.url()).pathname.split('/').pop();
+      const saved = await request.get('/api/plots/' + key + '?slot=A');
+      const { plot } = await saved.json();
+      expect(plot.builders.A.lastSeenSeq).toBeGreaterThanOrEqual(8);
+      expect(plot.unseenReplayEvents.every((event: { seq: number }) => event.seq > 8)).toBe(true);
     } finally {
       await Promise.all([left, right, laptop].map(page => page.context().close()));
     }
