@@ -38,7 +38,7 @@ export function StartHouseModal({ onClose, onCreate }: StartHouseModalProps) {
   };
 
   return (
-    <dialog ref={dialog} className="start-dialog" aria-label="Start a house"
+    <dialog ref={dialog} className="invitation-dialog" aria-label="Start a house"
       onCancel={(event) => {
         event.preventDefault();
         if (!submitting) onClose();

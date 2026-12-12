@@ -286,7 +286,7 @@
   cursor: pointer;
 }
 
-.start-dialog {
+.invitation-dialog {
   border: 0;
   padding: 12px;
   width: min(100%, 451px);
@@ -296,10 +296,9 @@
   overflow: visible;
 }
 
-.start-dialog .invitation-note { margin-inline: auto; }
+.invitation-dialog .invitation-note { margin-inline: auto; }
 
-.start-dialog::backdrop,
-.invitation-backdrop {
+.invitation-dialog::backdrop {
   z-index: 56;
   padding: 12px;
   background: #02192b80;

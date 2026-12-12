@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { Arrival } from './Arrival';
 import { BuilderPortrait } from './BuilderPortrait';
 import {
@@ -123,46 +123,75 @@ export function SharePairLinkModal({
   partnerJoined,
   onClose,
 }: SharePairLinkModalProps) {
-  const [copied, setCopied] = useState(false);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const [notice, setNotice] = useState<'copied' | 'manual' | null>(null);
 
-  const handleCopy = async () => {
+  useLayoutEffect(() => {
+    const node = dialog.current!;
+    node.showModal();
+    return () => node.close();
+  }, []);
+
+  useEffect(() => {
+    if (notice !== 'copied') return;
+    const timer = setTimeout(() => setNotice(null), 2000);
+    return () => clearTimeout(timer);
+  }, [notice]);
+
+  function selectLink() {
+    const field = input.current;
+    if (!field) return;
+    field.focus({ preventScroll: true });
+    field.select();
+    field.setSelectionRange(0, field.value.length);
+  }
+
+  async function handleCopy() {
     try {
       await navigator.clipboard.writeText(pairUrl);
     } catch {
-      // Fallback selection copy
-      const input = document.createElement('input');
-      input.value = pairUrl;
-      document.body.appendChild(input);
-      input.select();
-      document.execCommand('copy');
-      document.body.removeChild(input);
-    }
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
-
-  const handleShare = async () => {
-    if (typeof navigator !== 'undefined' && navigator.share) {
+      if (!input.current) return;
+      selectLink();
       try {
-        await navigator.share({
-          title: 'Build a Gingerbread House with me!',
-          text: 'I have half the pieces. Will you build the other half?',
-          url: pairUrl,
-        });
+        if (!document.execCommand('copy')) return setNotice('manual');
       } catch {
-        // User cancelled native share
+        return setNotice('manual');
       }
     }
-  };
+    setNotice('copied');
+  }
+
+  async function handleShare() {
+    try {
+      await navigator.share({
+        title: 'Build a Gingerbread House with me!',
+        text: 'I have half the pieces. Will you build the other half?',
+        url: pairUrl,
+      });
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') return;
+      selectLink();
+      setNotice('manual');
+    }
+  }
 
   return (
-    <div className="modal-backdrop invitation-backdrop" role="dialog" aria-modal="true" aria-label="Share Pair Link">
-      <div className="invitation-note share-note">
+    <dialog ref={dialog} className="invitation-dialog" aria-label="Share Pair Link"
+      onCancel={event => {
+        event.preventDefault();
+        onClose();
+      }}>
+      <div className="invitation-note">
         <div className="invitation-picture" aria-hidden="true" />
         <h2>{partnerJoined ? 'Your house key' : 'A seat for two'}</h2>
-        <p>{partnerJoined ? 'Keep this link to come back to your house.' :
-          'Send this link to your partner. You each have half the pieces.'}</p>
+        <p role="status">
+          {notice === 'manual' ? 'Copy the selected link and send it to your partner.' :
+            partnerJoined ? 'Keep this link to come back to your house.' :
+            'Send this link to your partner. You each have half the pieces.'}
+        </p>
         <input
+          ref={input}
           className="cozy-input"
           type="text"
           aria-label="Invitation link"
@@ -176,13 +205,14 @@ export function SharePairLinkModal({
           {typeof navigator.share === 'function' && (
             <button type="button" className="brick-button" data-seat="B" onClick={handleShare}>Share</button>
           )}
-          <button type="button" className="brick-button" data-testid="pair-link-copy-btn" onClick={handleCopy}>
-            {copied ? 'Copied' : 'Copy invitation'}
+          <button type="button" className="brick-button" data-testid="pair-link-copy-btn" onClick={handleCopy}
+            autoFocus aria-live="polite">
+            {notice === 'copied' ? 'Copied' : 'Copy invitation'}
           </button>
         </div>
         <small>Anyone with the link can join as either builder.</small>
         <button type="button" className="text-link" onClick={onClose} aria-label="Close">Back to the book</button>
       </div>
-    </div>
+    </dialog>
   );
 }
