@@ -45,6 +45,8 @@ test('both builders pick their own piece and a partner can light up the answer',
     }));
     await page.getByRole('button', { name: 'Help Jo' }).click();
     await expect(partner.getByRole('button', { name: /Hearth Fireplace/ })).toHaveAttribute('data-hint', 'true');
+    await expect(partner.getByRole('button', { name: /Hearth Fireplace/ }))
+      .toHaveAccessibleDescription('Try this piece', { timeout: 2600 });
     await partner.getByRole('button', { name: /Hearth Fireplace/ }).tap();
     await partner.getByTestId('place-brick').tap();
     await page.locator('.piece-choice').filter({ hasNot: page.getByAltText(/Festive Rug/) }).first().click();
