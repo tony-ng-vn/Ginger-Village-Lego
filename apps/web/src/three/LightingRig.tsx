@@ -10,7 +10,7 @@ interface LightingRigProps {
   staticScene?: object | 'cover';
 }
 
-const DAY_SKY = new THREE.Color('#94cdea');
+const DAY_SKY = new THREE.Color('#77bce1');
 const NIGHT_SKY = new THREE.Color('#101935');
 const DAY_FOG = new THREE.Color('#ffe4c9');
 const NIGHT_FOG = new THREE.Color('#354873');
@@ -22,7 +22,7 @@ const DAY_DIR_COLOR = new THREE.Color('#ffe9c3');
 const NIGHT_DIR_COLOR = new THREE.Color('#b3ceff');
 
 export function LightingRig({ isNight, hearthPosition = null, centerX = 0, centerZ = 0, staticScene }: LightingRigProps) {
-  const { scene } = useThree();
+  const { scene, size } = useThree();
   const nightMixRef = useRef(isNight ? 1 : 0);
   const hemiRef = useRef<THREE.HemisphereLight>(null);
   const dirRef = useRef<THREE.DirectionalLight>(null);
@@ -41,7 +41,7 @@ export function LightingRig({ isNight, hearthPosition = null, centerX = 0, cente
   // Orbiting the camera or changing the lamp color does not move a shadow caster.
   useLayoutEffect(() => {
     if (dirRef.current) dirRef.current.shadow.needsUpdate = true;
-  }, [centerX, centerZ, staticScene]);
+  }, [centerX, centerZ, staticScene, size.width, size.height]);
 
   // Crisp twinkling starfield dome for Cozy Night
   const starGeo = useMemo(() => {

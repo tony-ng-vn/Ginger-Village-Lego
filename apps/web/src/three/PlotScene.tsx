@@ -140,8 +140,7 @@ function PlotBaseplate({
 
       {showGrid && <FloorStuds />}
 
-      {/* Subtle 16x16 stud grid guide lines */}
-      {showGrid && (
+      {showFreeRemixCursor && (
         <gridHelper
           args={[
             PLOT_GRID_SIZE,

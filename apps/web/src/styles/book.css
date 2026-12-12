@@ -21,7 +21,7 @@
   align-items: center;
   justify-content: space-between;
   text-align: center;
-  background: linear-gradient(#fffcf3bf, transparent 42%, transparent 73%, #d9f4ff9e);
+  background: linear-gradient(#fff4db66, transparent 33%, transparent 71%, #e3f4ffce);
   padding: max(6vh, env(safe-area-inset-top)) 12px max(4vh, env(safe-area-inset-bottom));
 }
 
@@ -36,9 +36,9 @@
 }
 
 .cover h1 {
-  font-size: clamp(2.35rem, min(12vw, 9.4vh), 6.5rem);
+  font-size: clamp(2.35rem, min(12vw, 8.5vh), 6.5rem);
   color: var(--jam);
-  line-height: 0.92;
+  line-height: 1.02;
   paint-order: stroke fill;
   -webkit-text-stroke: 0.095em var(--paper);
   filter: drop-shadow(0 4px 0 #723423) drop-shadow(0 4px 10px #58392c36);
@@ -46,7 +46,7 @@
 
 .cover p {
   display: inline-block;
-  margin: 2.6vh 0 0;
+  margin: 1.7vh 0 0;
   font-size: clamp(1rem, 2vh, 1.25rem);
   font-weight: 800;
   color: var(--green);
