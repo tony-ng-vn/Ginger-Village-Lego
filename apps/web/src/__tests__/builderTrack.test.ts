@@ -19,6 +19,22 @@ it('keeps a delivery in the mittens through contact, then walks back after relea
   expect(track.sample(3000 + run.duration, false).feet.z).toBeCloseTo(track.base.z);
 });
 
+it('continues to the original studs when a save lands between the first two frames', () => {
+  const track = new BuilderTrack(-1);
+  track.moveTo(station(-1, true, false, false));
+  const held = liftPiece(track.base, 1000);
+  track.carry('ridge', held, 900);
+  const hover = new Vector3(-1, 7.22, 2.5);
+  // The carried mesh reuses its position buffer every frame.
+  const buffer = hover.clone();
+  const step = track.approach('ridge', buffer, 1000);
+  buffer.copy(step.position);
+  track.carry('ridge', step, 1000);
+  const saved = track.send('ridge', hover, 1010);
+  expect(saved.at(saved.duration / 2).position.y).toBeGreaterThan(held.position.y + 2);
+  expect(saved.at(saved.duration).position.distanceTo(hover)).toBeLessThan(.001);
+});
+
 it('never takes the next piece away to finish a previous snap', () => {
   const track = new BuilderTrack(1);
   const run = track.send('first', new Vector3(1, 8.22, 0), 400);
