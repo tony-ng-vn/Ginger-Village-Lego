@@ -62,6 +62,7 @@ export function Pines({ lane = false }: { lane?: boolean }) {
 }
 
 export function WinterClearing({
+  footsteps,
   reactions,
   press,
   rear,
@@ -74,6 +75,7 @@ export function WinterClearing({
   beforeGarden = false,
   isNight,
 }: {
+  footsteps: boolean;
   press: LastPress;
   reactions: readonly ActiveEmote[];
   rear: boolean;
@@ -116,7 +118,7 @@ export function WinterClearing({
       {(['A', 'B'] as const).map(slot => (slot === 'A' || paired) && (
         <CookieBuilder key={slot} away={away === slot} track={tracks[slot]}
           reaction={reactions.find(e => e.actorSlot === slot)}
-          press={press} rear={rear} partnerHolding={slot === 'A' ? tealHolding : redHolding}
+          footsteps={footsteps} press={press} rear={rear} partnerHolding={slot === 'A' ? tealHolding : redHolding}
           finished={finished} beforeGarden={beforeGarden} />
       ))}
     </>

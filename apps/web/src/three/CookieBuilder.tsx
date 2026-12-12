@@ -1,6 +1,7 @@
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
-import { Group, MathUtils, Mesh, MeshStandardMaterial } from 'three';
+import { Group, MathUtils, Mesh, MeshStandardMaterial, Vector3 } from 'three';
+import { cozyAudio } from '../lib/audio';
 import { useReducedMotion } from '../lib/useReducedMotion';
 import { BootMarks } from './BootMarks';
 import { SnowTrail } from './snowTrail';
@@ -98,6 +99,7 @@ interface BuilderProps {
   press: LastPress;
   rear?: boolean;
   portrait?: boolean;
+  footsteps?: boolean;
   reaction?: BuilderReaction;
 }
 
@@ -105,7 +107,7 @@ const doorstepTime = 6.65;
 
 export function CookieBuilder({
   track, away = false, portrait = false, finished = false, beforeGarden = true, partnerHolding = false, press, rear = false,
-  reaction,
+  reaction, footsteps = false,
 }: BuilderProps) {
   const body = useRef<Group>(null!);
   const coat = useRef<Group>(null!);
@@ -123,6 +125,7 @@ export function CookieBuilder({
   const reactionMotion = useRef<{ event?: BuilderReaction; allowed: boolean; posed: boolean }>({
     allowed: false, posed: false,
   });
+  const foot = useMemo(() => new Vector3(), []);
   const trail = useMemo(() => new SnowTrail(), []);
   const gait = useRef({ phase: 0, speed: 0, forward: 0, across: 0, grip: 0 });
   const reduced = useReducedMotion();
@@ -148,7 +151,7 @@ export function CookieBuilder({
     body.current.rotation.y = track.base.yaw;
   }, [track, side, wide, beforeGarden, rear, trail, finished]);
 
-  useFrame(({ gl, clock }, delta) => {
+  useFrame(({ gl, clock, camera }, delta) => {
     const dt = Math.min(.08, delta);
     const now = performance.now();
     const t = reduced ? 0 : clock.elapsedTime;
@@ -215,7 +218,11 @@ export function CookieBuilder({
     root.rotation.y = yaw;
     if (finished) root.scale.setScalar(MathUtils.lerp(1.12, .88, MathUtils.smoothstep(elapsed.current, .1, 2)));
     if (!portrait && !reduced) {
-      trail.step(root.position, root.rotation.y, root.scale.x, stride, t);
+      const mark = trail.step(root.position, root.rotation.y, root.scale.x, stride, t);
+      // Hear the trip home too, but keep idle wandering quiet.
+      if (mark && footsteps && !away && !finished && (holding || now - track.time < 1350)) {
+        cozyAudio.playSnowStep(foot.set(mark.x, 0, mark.z).project(camera).x);
+      }
     }
     platform.current.visible = riding > .01;
     platform.current.scale.setScalar(riding);

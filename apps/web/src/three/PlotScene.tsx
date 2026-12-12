@@ -378,6 +378,7 @@ export function PlotScene({
       <BookCamera space={space} joining={heart.frame?.joining} section={view.section}
         rear={view.rear} decorating={Boolean(selectedBrickKind)} />
       <WinterClearing
+        footsteps={!isReplaying && Boolean(step) && !heart.frame?.joining && toolMode === 'build'}
         reactions={activeEmotes}
         tracks={grips}
         press={press}
