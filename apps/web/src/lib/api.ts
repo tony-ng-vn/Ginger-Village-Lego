@@ -112,29 +112,32 @@ export async function createPlot(
   return parseResponse<CreatePlotResponse>(res);
 }
 
-export async function getPlot(
-  pairKey: string,
-  slot?: BuilderSlot | null,
-): Promise<GetPlotResponse> {
-  const query = slot ? `?slot=${encodeURIComponent(slot)}` : '';
+async function invitationRequest<T>(url: string, init: RequestInit): Promise<T> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 10_000);
   try {
-    const res = await fetch(`/api/plots/${encodeURIComponent(pairKey)}${query}`, {
-      headers: pairHeaders(pairKey, { Accept: 'application/json' }),
-      signal: controller.signal,
-    });
-    return await parseResponse<GetPlotResponse>(res);
+    const res = await fetch(url, { ...init, signal: controller.signal });
+    return await parseResponse<T>(res);
   } finally {
     clearTimeout(timeout);
   }
 }
 
-export async function claimPlotSlot(
+export function getPlot(
+  pairKey: string,
+  slot?: BuilderSlot | null,
+): Promise<GetPlotResponse> {
+  const query = slot ? `?slot=${encodeURIComponent(slot)}` : '';
+  return invitationRequest(`/api/plots/${encodeURIComponent(pairKey)}${query}`, {
+    headers: pairHeaders(pairKey, { Accept: 'application/json' }),
+  });
+}
+
+export function claimPlotSlot(
   pairKey: string,
   payload: ClaimPlotSlotRequest,
 ): Promise<ClaimPlotSlotResponse> {
-  const res = await fetch(`/api/plots/${encodeURIComponent(pairKey)}/claim`, {
+  return invitationRequest(`/api/plots/${encodeURIComponent(pairKey)}/claim`, {
     method: 'POST',
     headers: pairHeaders(pairKey, {
       'Content-Type': 'application/json',
@@ -142,7 +145,6 @@ export async function claimPlotSlot(
     }),
     body: JSON.stringify(payload),
   });
-  return parseResponse<ClaimPlotSlotResponse>(res);
 }
 
 export async function executePlotCommand(

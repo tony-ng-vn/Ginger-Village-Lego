@@ -62,6 +62,7 @@ export function PlotPage({
   const [plotMeta, setPlotMeta] = useState<GetPlotResponse | null>(null);
   const [plot, setPlot] = useState<BuilderPlotView | null>(null);
   const viewerSlot = plot?.viewerSlot ?? null;
+  const [joining, setJoining] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [loadError, setLoadError] = useState<'link' | 'connection' | null>(null);
 
@@ -158,6 +159,26 @@ export function PlotPage({
     setPlot(resp.plot);
   }, [pairKey]);
 
+  async function joinHouse(nickname: string) {
+    setJoining(true);
+    try {
+      const claimed = await claimPlotSlot(pairKey, { slot: 'B', nickname });
+      saveBuilderSlot(claimed.plot.plotId, claimed.slot);
+      setPlot(claimed.plot);
+    } catch (error) {
+      const conflict = error instanceof ApiClientError && error.status === 409;
+      if (!conflict && error instanceof ApiClientError && error.status < 500) throw error;
+      // A lost reply can hide a successful join. Read the room before offering
+      // another attempt, but never infer identity from a rejected claim.
+      const meta = await getPlot(pairKey);
+      if (!meta.builders.B) throw error;
+      if (conflict || meta.builders.B.nickname !== nickname) setPlotMeta(meta);
+      else await loadPlotForSlot('B');
+    } finally {
+      setJoining(false);
+    }
+  }
+
   const retry = useCallback(() => {
     setLoadError(null);
     setAttempt(n => n + 1);
@@ -191,7 +212,7 @@ export function PlotPage({
     return () => { active = false; };
   }, [pairKey, attempt]);
 
-  const choosing = !viewerSlot && !!plotMeta;
+  const choosing = !viewerSlot && !joining && !!plotMeta;
   useEffect(() => {
     if (!choosing) return;
     let active = true;
@@ -498,11 +519,7 @@ export function PlotPage({
         <JoinPartnerModal
           slotAName={plotMeta.builders.A.nickname}
           houseTitle={plotMeta.title}
-          onClaimB={async (nickname) => {
-            const claimed = await claimPlotSlot(pairKey, { slot: 'B', nickname });
-            saveBuilderSlot(claimed.plot.plotId, claimed.slot);
-            setPlot(claimed.plot);
-          }}
+          onClaimB={joinHouse}
           onSelectExistingA={() => loadPlotForSlot('A')}
         />
       );

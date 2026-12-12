@@ -35,8 +35,8 @@ export function JoinPartnerModal({
     setError(null);
     try {
       await onClaimB(trimmed);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not join the house. Please try again.');
+    } catch {
+      setError("We couldn't connect. Try joining again.");
       setSubmitting(false);
     }
   };
@@ -61,7 +61,7 @@ export function JoinPartnerModal({
           onChange={e => setNickname(e.target.value)} required autoComplete="nickname" />
         {error && <p role="alert" className="error-text">{error}</p>}
         <button type="submit" className="brick-button" data-seat="B" data-testid="join-claim-btn"
-          disabled={submitting}>Build together</button>
+          disabled={submitting} aria-busy={submitting}>{submitting ? 'Opening the book...' : 'Build together'}</button>
         <button type="button" className="text-link" data-testid="resume-slot-a-btn"
           onClick={resume} disabled={submitting}>I&apos;m {slotAName}</button>
       </form>
