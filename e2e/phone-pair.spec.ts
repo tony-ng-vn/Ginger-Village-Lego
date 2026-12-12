@@ -149,6 +149,36 @@ if (process.env.GINGER_HOSTED === '1') {
     }
   });
 
+  test('the first frame of each name is on the builder who picked up the piece', async ({ browser, request }) => {
+    const left = await browser.newPage(phone);
+    const right = await browser.newPage({ ...phone, reducedMotion: 'reduce' });
+    const pages = [left, right];
+    try {
+      await joinPair(request, left, right, false);
+      await expect(left.getByText('Milo live')).toBeVisible();
+      // A later screenshot misses a name that flashes in the middle of the board.
+      await Promise.all(pages.map(page => page.evaluate(() => {
+        const observer = new MutationObserver(() => {
+          const label = document.querySelector('.hand-name');
+          const box = label?.getBoundingClientRect();
+          if (!box?.width) return;
+          document.body.dataset.firstNameX = String((box.left + box.width / 2) / innerWidth);
+          observer.disconnect();
+        });
+        observer.observe(document.body, { childList: true, subtree: true });
+      })));
+      await Promise.all(pages.map(page => page.getByTestId('pick-brick').tap()));
+      const firstX = await Promise.all(pages.map(async page => {
+        await page.locator('body[data-first-name-x]').waitFor();
+        return Number(await page.locator('body').getAttribute('data-first-name-x'));
+      }));
+      expect(firstX[0]).toBeGreaterThan(.6);
+      expect(firstX[1]).toBeLessThan(.4);
+    } finally {
+      await Promise.all(pages.map(page => page.context().close()));
+    }
+  });
+
   // Emulate the browser lifecycle, keeping the real room and data channel in use.
   async function switchApps(page: Page, hidden: boolean) {
     await page.evaluate(paused => {

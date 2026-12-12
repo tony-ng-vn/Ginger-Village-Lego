@@ -14,9 +14,10 @@ import { BrickMesh } from './BrickMesh';
 import { carryPoint, gridToWorldCenter } from './coords';
 import { Html } from '@react-three/drei';
 import type { BuilderTrack } from './builderTrack';
-import { approachYaw, builderAt, liftPiece, station, turnTo, wideTable } from './builderWalk';
+import { approachYaw, liftPiece, station, turnTo, wideTable } from './builderWalk';
 import type { GripPose } from './handMotion';
-import { HandGrip, wool } from './Mitten';
+import { HandGrip } from './Mitten';
+import { BuilderName } from './BuilderName';
 import { useHandMotion, type ShareCarry } from './useHandMotion';
 
 export type Hand = MutableRefObject<{
@@ -125,7 +126,6 @@ export function CarriedBrick({ hand, pending, target, isNight, onCarry, remote, 
   const desired = useMemo(() => new Vector3(), []);
   const inverted = useMemo(() => origin.clone().negate(), [origin]);
   const partner = !hand;
-  const label = useRef<Group>(null);
   const side = target.kit === 'A' ? -1 : 1;
 
   useFrame(({ camera, size }, delta) => {
@@ -183,10 +183,6 @@ export function CarriedBrick({ hand, pending, target, isNight, onCarry, remote, 
     pose.twist = group.rotation.y;
     pose.scale = group.scale.x;
     pose.carry(target.targetId, { position: group.position, yaw: carrying }, now);
-    if (label.current) {
-      const feet = builderAt(pose, base);
-      label.current.position.set(feet.x, feet.y + base.size * (2.58 - .16 * feet.bend), feet.z);
-    }
     motion.publish(group.position, pointer, now, walking);
   }, -3);
 
@@ -199,14 +195,7 @@ export function CarriedBrick({ hand, pending, target, isNight, onCarry, remote, 
             isNight={isNight} />
         </group>
       </group>
-      {name && (
-        <group ref={label}>
-          <Html center zIndexRange={[4, 3]} pointerEvents="none" style={{ pointerEvents: 'none' }}>
-            <span className="heart-name hand-name" data-grip={remote?.grip ?? 'held'}
-              style={{ backgroundColor: wool[target.kit] }}>{name}</span>
-          </Html>
-        </group>
-      )}
+      {name && <BuilderName track={pose} slot={target.kit} name={name} grip={remote?.grip ?? 'held'} />}
     </>
   );
 }
