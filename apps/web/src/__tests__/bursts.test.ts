@@ -15,7 +15,7 @@ it('removes snap particles at the end of the press without cutting off a second 
     result.current.addBurst({ kind: 'sparkle', position: [2, 0, 1] });
   });
   expect(result.current.bursts).toHaveLength(2);
-  act(() => vi.advanceTimersByTime(261));
+  act(() => { vi.advanceTimersByTime(261); });
   expect(result.current.bursts.map(b => b.kind)).toEqual(['sparkle']);
   unmount();
   expect(vi.getTimerCount()).toBe(0);

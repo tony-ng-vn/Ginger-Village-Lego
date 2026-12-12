@@ -1,14 +1,7 @@
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-
-export interface JuiceBurst {
-  readonly id: string;
-  readonly kind: 'snap' | 'sparkle' | 'doorbell';
-  readonly position: [number, number, number];
-  readonly createdAt: number;
-  readonly color?: string;
-}
+import { burstMs, type JuiceBurst } from '../lib/bursts';
 
 interface SingleBurstProps {
   burst: JuiceBurst;
@@ -17,7 +10,7 @@ interface SingleBurstProps {
 function SingleBurst({ burst }: SingleBurstProps) {
   const groupRef = useRef<THREE.Group>(null);
   const ringRef = useRef<THREE.Mesh>(null);
-  const duration = burst.kind === 'snap' ? 0.26 : burst.kind === 'doorbell' ? 1.15 : 1.25;
+  const duration = burstMs[burst.kind] / 1000;
 
   const particles = useMemo(() => {
     const count = burst.kind === 'snap' ? 6 : burst.kind === 'sparkle' ? 20 : 10;

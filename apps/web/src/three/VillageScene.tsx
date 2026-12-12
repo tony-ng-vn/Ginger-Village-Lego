@@ -10,7 +10,8 @@ import { DioramaCamera } from './DioramaCamera';
 import { Pines } from './WinterClearing';
 import { LightingRig } from './LightingRig';
 import { Snowfall } from './Snowfall';
-import { BakingJuiceLayer, type JuiceBurst } from './BakingJuice';
+import { BakingJuiceLayer } from './BakingJuice';
+import type { JuiceBurst } from '../lib/bursts';
 import { getVillageHousePlacement } from './coords';
 
 interface VillageSceneProps {

@@ -27,7 +27,8 @@ import { Html } from '@react-three/drei';
 import { BookCamera, WinterClearing } from './WinterClearing';
 import { LightingRig } from './LightingRig';
 import { Snowfall } from './Snowfall';
-import { BakingJuiceLayer, type JuiceBurst } from './BakingJuice';
+import { BakingJuiceLayer } from './BakingJuice';
+import type { JuiceBurst } from '../lib/bursts';
 import { SurpriseAnchorPad, SurpriseMesh } from './SurpriseMesh';
 import {
   PartnerMittens,
