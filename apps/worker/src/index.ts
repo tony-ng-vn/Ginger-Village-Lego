@@ -39,6 +39,11 @@ const MIME_TO_EXT: Record<AllowedPhotoMimeType, string> = {
   'image/webp': 'webp',
 };
 
+function pageNumber(text: string) {
+  const number = Number(text);
+  return /^[0-9]+$/.test(text) && Number.isSafeInteger(number) ? number : null;
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
@@ -258,25 +263,13 @@ export default {
 
       // GET /api/village/houses
       if (request.method === 'GET' && pathname === '/api/village/houses') {
-        const limitRaw = url.searchParams.get('limit');
-        const cursorRaw = url.searchParams.get('cursor');
-
-        let limit = 20;
-        if (limitRaw !== null) {
-          const parsed = Number.parseInt(limitRaw, 10);
-          if (!Number.isInteger(parsed) || parsed < 1 || parsed > 50) {
-            return errorResponse(request, env, 400, 'BAD_REQUEST', 'limit must be an integer between 1 and 50.');
-          }
-          limit = parsed;
+        const limit = pageNumber(url.searchParams.get('limit') ?? '20');
+        const offset = pageNumber(url.searchParams.get('cursor') || '0');
+        if (limit === null || limit < 1 || limit > 50) {
+          return errorResponse(request, env, 400, 'BAD_REQUEST', 'limit must be an integer between 1 and 50.');
         }
-
-        let offset = 0;
-        if (cursorRaw !== null && cursorRaw !== '') {
-          const parsed = Number.parseInt(cursorRaw, 10);
-          if (!Number.isInteger(parsed) || parsed < 0) {
-            return errorResponse(request, env, 400, 'BAD_REQUEST', 'Invalid pagination cursor.');
-          }
-          offset = parsed;
+        if (offset === null) {
+          return errorResponse(request, env, 400, 'BAD_REQUEST', 'Invalid pagination cursor.');
         }
 
         const result = await listPublicHouses(env.VILLAGE_DB, { limit, offset });
