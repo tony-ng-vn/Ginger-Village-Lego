@@ -75,3 +75,36 @@ test('a phone can carry a decoration to the yard while a partner watches', async
     await phone.close();
   }
 });
+
+test('a tap on an added brick stacks the next piece and a full spot stays unchanged', async ({ browser, request }) => {
+  const phone = await browser.newPage({
+    hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 }, reducedMotion: 'reduce',
+  });
+  try {
+    await phone.goto(await finishedHouse(request));
+    await phone.getByTestId('pick-builder-a-btn').tap();
+    await phone.getByRole('button', { name: 'Decorate together' }).tap();
+    await phone.getByTestId('kit-brick-butter_brick').tap();
+    const placements: number[] = [];
+    phone.on('request', req => {
+      if (req.url().endsWith('/commands')) placements.push(req.postDataJSON().command.grid.y);
+    });
+    const place = async (x: number, y: number) => {
+      const saved = phone.waitForResponse(res => res.url().endsWith('/commands'), { timeout: 3500 });
+      await phone.touchscreen.tap(x, y);
+      const result = await saved;
+      expect(result.ok()).toBe(true);
+      return result.request().postDataJSON().command.grid;
+    };
+    const base = await place(106, 486);
+    await phone.getByRole('button', { name: 'Frosted Cocoa' }).tap();
+    expect(await place(106, 477)).toEqual({ ...base, y: 1 });
+    await phone.getByTestId('kit-brick-gift_pile').tap();
+    expect(await place(106, 461)).toMatchObject({ y: 2 });
+    await phone.touchscreen.tap(106, 444);
+    await expect(phone.getByText('Try the snow or an open stud.')).toBeVisible({ timeout: 2000 });
+    expect(placements).toEqual([0, 1, 2]);
+  } finally {
+    await phone.close();
+  }
+});
