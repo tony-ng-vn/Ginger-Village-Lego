@@ -1,8 +1,14 @@
-import { createRoot, extend, type RootState } from '@react-three/fiber';
+import { createRoot, extend } from '@react-three/fiber';
 import { act } from '@testing-library/react';
 import * as THREE from 'three';
 import { expect, it, vi } from 'vitest';
 import { Snowfall } from '../three/Snowfall';
+
+// Use the same Three.js build as the test renderer.
+vi.mock('three', async () => {
+  const { createRequire } = await import('node:module');
+  return createRequire(import.meta.url)('three') as typeof THREE;
+});
 
 extend(THREE);
 
@@ -17,10 +23,11 @@ it('animates one static point batch and stops updating it for reduced motion', a
   });
 
   try {
-    let state!: RootState;
+    let store!: ReturnType<typeof root.render>;
     await act(async () => {
-      state = root.render(<Snowfall count={355} />).getState();
+      store = root.render(<Snowfall count={355} />);
     });
+    const state = store.getState();
     expect(state.scene.children).toHaveLength(1);
     const snow = state.scene.children[0] as THREE.Points;
     expect(snow.isPoints).toBe(true);
@@ -30,23 +37,24 @@ it('animates one static point batch and stops updating it for reduced motion', a
     expect(geometry.drawRange.count).toBe(60);
     expect(state.internal.subscribers).toHaveLength(0);
 
-    const setReducedMotion = (matches: boolean) => act(() => {
+    const setReducedMotion = (matches: boolean) => act(async () => {
       preference.matches = matches;
       preference.dispatchEvent(Object.assign(new Event('change'), { matches }));
     });
-    setReducedMotion(false);
+    await setReducedMotion(false);
     expect(geometry.drawRange.count).toBe(355);
     const version = position.version;
-    state.advance(.016, false, state);
+    state.advance(.016, false);
     const material = snow.material;
     expect(material).toHaveProperty('uniforms.time.value', .016);
     expect(position.version).toBe(version);
 
-    setReducedMotion(true);
+    await setReducedMotion(true);
     expect(snow.geometry).toBe(geometry);
+    expect(geometry.getAttribute('position')).toBe(position);
     expect(geometry.drawRange.count).toBe(60);
     expect(state.internal.subscribers).toHaveLength(0);
-    state.advance(.032, false, state);
+    state.advance(.032, false);
     expect(material).toHaveProperty('uniforms.time.value', .016);
     expect(material).toHaveProperty('uniforms.glintEnabled.value', 0);
   } finally {
