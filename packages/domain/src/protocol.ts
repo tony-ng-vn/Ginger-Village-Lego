@@ -108,6 +108,7 @@ export interface CreatePlotResponse {
  * while `builders` lets the client render the warm join / "Which Builder are you?" prompt.
  */
 export interface GetPlotResponse {
+  readonly onlineSlots?: readonly BuilderSlot[];
   readonly plotId: string;
   readonly publicId: string;
   readonly title: string;

@@ -537,7 +537,19 @@ export class PlotRoom implements DurableObject {
           return internalError(400, 'BAD_REQUEST', 'Invalid Builder slot. Expected "A" or "B".');
         }
 
+        // The invitation only needs seat availability, never hand or surprise data.
+        let onlineSlots: BuilderSlot[] | undefined;
+        if (!slot) {
+          if (this.env.PLOT_ROOMS) onlineSlots = this.getOnlineSlots();
+          else {
+            const seats = await this.env.VILLAGE_DB.prepare(
+              'SELECT slot FROM private_hands WHERE plot_id = ? AND updated_ms > ?',
+            ).bind(state.plotId, Date.now() - 18000).all<{ slot: BuilderSlot }>();
+            onlineSlots = seats.results.map(row => row.slot);
+          }
+        }
         const response: GetPlotResponse = {
+          onlineSlots,
           plotId: state.plotId,
           publicId: state.publicId,
           title: state.title,
