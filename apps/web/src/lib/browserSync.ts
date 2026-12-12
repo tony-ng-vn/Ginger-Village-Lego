@@ -10,6 +10,7 @@ const pausedSession = '00000000-0000-0000-0000-000000000000';
 // Hosts without a socket binding still use the same server-authoritative command stream.
 export function browserSync(
   pairKey: string, slot: BuilderSlot, initialSeq: number, receive: (message: WsServerMessage) => void,
+  onReconnecting?: (waiting: boolean) => void,
 ) {
   let after = initialSeq;
   let version: string | undefined;
@@ -27,6 +28,7 @@ export function browserSync(
   let active: AbortController | null = null;
   let reading = false;
   let failures = 0;
+  let reconnecting = false;
   let due = Infinity;
   let paired = false;
   let lastPoll = 0;
@@ -36,6 +38,17 @@ export function browserSync(
   let inTransit = false;
   let release: ReturnType<typeof setTimeout> | undefined;
   let refreshPending = false;
+
+  function reportConnection(waiting: boolean) {
+    if (stopped || waiting === reconnecting) return;
+    reconnecting = waiting;
+    onReconnecting?.(waiting);
+  }
+
+  function offline() {
+    reportConnection(true);
+    active?.abort('offline');
+  }
 
   function refresh() {
     refreshPending = true;
@@ -107,7 +120,7 @@ export function browserSync(
     refreshPending = false;
     const controller = new AbortController();
     active = controller;
-    const timeout = setTimeout(() => controller.abort(), 12000);
+    const timeout = setTimeout(() => controller.abort(), 6000);
     const sending = revision;
     const sentGesture = gesture;
     const releasing = release;
@@ -161,12 +174,12 @@ export function browserSync(
       if (releasing !== undefined && release === releasing) finishRelease();
       version = data.version;
       failures = 0;
+      reportConnection(false);
     } catch {
-      if (controller.signal.reason === 'pickup' || controller.signal.reason === 'pause') return;
-      if (!stopped && ++failures === 2 && !link?.connected) {
-        lastPresence = '';
-        receive({ type: 'presence_update', cursors: {}, onlineSlots: [slot] });
-      }
+      if (stopped || ['pickup', 'pause', 'offline'].includes(controller.signal.reason)) return;
+      // The room may be unreachable while the two hands still have a direct link.
+      failures++;
+      if (failures >= 2 || controller.signal.aborted) reportConnection(true);
     } finally {
       clearTimeout(timeout);
       active = null;
@@ -221,6 +234,7 @@ export function browserSync(
   document.addEventListener('visibilitychange', visibility);
   window.addEventListener('pagehide', pause);
   window.addEventListener('pageshow', visibility);
+  window.addEventListener('offline', offline);
   window.addEventListener('online', resume);
   resume();
 
@@ -267,6 +281,7 @@ export function browserSync(
       link?.close();
       clearTimeout(timer);
       active?.abort();
+      window.removeEventListener('offline', offline);
       window.removeEventListener('online', resume);
       document.removeEventListener('visibilitychange', visibility);
       window.removeEventListener('pagehide', pause);
