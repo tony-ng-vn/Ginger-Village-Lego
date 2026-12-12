@@ -139,7 +139,10 @@ A offers and B answers.
 The invitation key encrypts the connection descriptions for the two current sessions.
 On HTTPS the browser uses [Cloudflare STUN](https://developers.cloudflare.com/realtime/turn/) to discover a network route.
 The game never requests the camera or microphone.
-Only the 3D position and the held piece travel directly.
+The direct channel sends the held piece, its position and a short message that tells the other browser when to check for edits.
+After the connection opens, each phone checks the room about once a second while both hands are idle.
+When a partner lets go, the browser requests the latest room state and holds their last pose for up to 550 milliseconds.
+A new pickup takes over immediately.
 The Worker still checks every placement and saves the house.
 
 While the connection opens, or if a network blocks it, the game shares short hand paths through the same room requests that fetch the house.
