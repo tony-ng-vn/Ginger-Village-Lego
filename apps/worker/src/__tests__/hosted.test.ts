@@ -63,18 +63,23 @@ it('keeps both simultaneous placements and lets a browser catch up after reconne
     await sync({ slot: 'A', after: 0, heartbeat: true, hand: { cursor: null } });
     const released = await sync({ slot: 'B', after: 0, version: initial.data.version });
     expect(released.data.messages[0]).toMatchObject({ cursors: {} });
-    const moves = await Promise.all(getStageTargets(1).slice(0, 2).map(t =>
-      httpJson(baseUrl, path + '/commands', {
+    const stage = getStageTargets(1);
+    const place = (index: number, id = index) => {
+      const t = stage[index]!;
+      return httpJson(baseUrl, path + '/commands', {
         body: {
           slot: t.kit,
           command: {
-            type: 'place_brick', brickId: 'piece_' + t.targetId, actorSlot: t.kit,
+            type: 'place_brick', brickId: 'piece_' + stage[id]!.targetId, actorSlot: t.kit,
             targetId: t.targetId, brickKind: t.brickKind, grid: t.grid, rotation: t.requiredRotation,
           },
         },
-      }),
-    ));
+      });
+    };
+    const moves = await Promise.all([place(0), place(1)]);
     expect(moves.map(m => m.status)).toEqual([200, 200]);
+    // Reusing an id for the next page would collapse two pieces into one on replay.
+    expect((await place(2, 0)).status).toBe(409);
     const next = await sync({ slot: 'B', after: 0, version: initial.data.version });
     const update = next.data.messages.find(m => m.type === 'event_applied');
     expect(update?.events.filter(e => e.kind === 'brick_placed')).toHaveLength(2);
