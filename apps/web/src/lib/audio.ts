@@ -17,6 +17,7 @@ interface ContactSource {
 
 type WebAudioWindow = Window & {
   webkitAudioContext?: typeof AudioContext;
+  webkitOfflineAudioContext?: typeof OfflineAudioContext;
 };
 
 // A rest at each end leaves room for the last two snaps and the window chord.
@@ -50,17 +51,22 @@ class CozyAudioEngine {
         ctx.onstatechange = () => {
           if (ctx !== this.ctx) return;
           if (ctx.state !== 'running') return this.silence();
-          const touch = this.waitingPickup;
-          this.waitingPickup = undefined;
-          if (touch && performance.now() - touch.at < 70) {
-            this.playContact('pickup', touch.studs, touch.source);
-          }
+          this.playWaitingPickup();
         };
       } catch {
         return null;
       }
     }
     return this.ctx;
+  }
+
+  private playWaitingPickup(): void {
+    if (this.ctx?.state !== 'running' || !this.recordings) return;
+    const touch = this.waitingPickup;
+    this.waitingPickup = undefined;
+    if (touch && performance.now() - touch.at < 70) {
+      this.playContact('pickup', touch.studs, touch.source);
+    }
   }
 
   private output(ctx: AudioContext) {
@@ -89,13 +95,17 @@ class CozyAudioEngine {
   }
 
   public async preload(): Promise<void> {
-    if (this.loading || this.recordings || typeof OfflineAudioContext === 'undefined') return;
+    if (this.loading || this.recordings || typeof window === 'undefined') return;
+    const Offline = window.OfflineAudioContext ?? (window as WebAudioWindow).webkitOfflineAudioContext;
     this.loading = true;
     try {
+      const decoder = Offline ? new Offline(1, 1, 44100) : this.ctx;
+      if (!decoder || decoder.state === 'closed') return;
       const response = await fetch(bankUrl);
       if (!response.ok) return;
       const data = await response.arrayBuffer();
-      this.recordings = await new OfflineAudioContext(1, 1, 44100).decodeAudioData(data);
+      this.recordings = await decoder.decodeAudioData(data);
+      this.playWaitingPickup();
     } catch {
       // A missing sound must never interrupt a move or play late over the next one.
     } finally {
@@ -165,14 +175,15 @@ class CozyAudioEngine {
     const index = variant ?? this.variations.get(kind) ?? 0;
     const take = recordedTake(kind, index, studs);
     const ctx = this.ensureContext();
-    if (!ctx || !this.recordings) return take.lockMs;
-    // The audio clock stops during an interruption. Only the touch that woke
-    // it can still be timely when it starts again.
-    if (ctx.state !== 'running') {
-      if (kind === 'pickup' && !partner) this.waitingPickup = { at: performance.now(), studs, source: origin };
+    if (!ctx) return take.lockMs;
+    // A fresh local lift can survive startup, but a later local contact supersedes it.
+    if (!this.recordings || ctx.state !== 'running') {
+      if (!partner) {
+        this.waitingPickup = kind === 'pickup' ? { at: performance.now(), studs, source: origin } : undefined;
+      }
       return take.lockMs;
     }
-    this.waitingPickup = undefined;
+    if (!partner) this.waitingPickup = undefined;
     if (variant === undefined) this.variations.set(kind, index + 1);
 
     const source = ctx.createBufferSource();

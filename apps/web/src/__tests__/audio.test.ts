@@ -37,7 +37,7 @@ class TestAudioContext {
   createGain = vi.fn(() => ({
     context: this,
     gain: audioParam(),
-    connect: vi.fn(),
+    connect: vi.fn((_destination: object) => {}),
     disconnect: vi.fn(),
   }));
 
@@ -99,7 +99,7 @@ describe('brick cue playback', () => {
 
     cozyAudio.playContact('pickup', 1);
     expect(TestAudioContext.latest.createBufferSource).toHaveBeenCalledOnce();
-    const [{ value: source }] = TestAudioContext.latest.createBufferSource.mock.results;
+    const source = TestAudioContext.latest.createBufferSource.mock.results[0]?.value;
     expect(source?.start).toHaveBeenCalledExactlyOnceWith(0, 0, 0.14);
     expect(source?.playbackRate.value).toBe(1.04);
   });
@@ -107,10 +107,10 @@ describe('brick cue playback', () => {
   it('uses the live decoder if the phone has no offline decoder', async () => {
     vi.stubGlobal('OfflineAudioContext', undefined);
     cozyAudio.unlock();
-    await vi.waitFor(() => expect(TestAudioContext.latest.decodeAudioData).toHaveBeenCalledOnce());
-
     cozyAudio.playContact('pickup');
-    expect(TestAudioContext.latest.createBufferSource).toHaveBeenCalledOnce();
+    const ctx = TestAudioContext.latest;
+    await vi.waitFor(() => expect(ctx.createBufferSource).toHaveBeenCalledOnce());
+    expect(ctx.decodeAudioData).toHaveBeenCalledOnce();
   });
 
   it('keeps the latest recent pick on resume and skips a pick the builder already released', async () => {
@@ -148,8 +148,10 @@ describe('brick cue playback', () => {
     await cozyAudio.preload();
     cozyAudio.playLightsOnFinale();
     const ctx = TestAudioContext.latest;
-    const firstMix = ctx.createGain.mock.results.find(({ value }) =>
-      value.connect.mock.calls.some(([destination]) => destination === ctx.destination),
+    const firstMix = ctx.createGain.mock.results.find(result =>
+      result.type === 'return' && result.value.connect.mock.calls.some(([destination]) =>
+        destination === ctx.destination,
+      ),
     )?.value;
 
     cozyAudio.setMuted(true);
