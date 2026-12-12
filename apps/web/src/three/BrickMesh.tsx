@@ -164,19 +164,6 @@ export function BrickMesh({
   const Furnishing = furnishings[brickKind];
   const studded = hasStuds(brickKind);
   const gumdrop = brickKind === 'rooftop_gumdrop' || brickKind === 'gumdrop_cluster' || brickKind === 'gumdrop_garden_border';
-  const textures = useMemo(() => {
-    if (isGhost || studded || gumdrop || Furnishing || brickKind === 'light_strip' || brickKind === 'hearth_fireplace') return null;
-    return {
-      gingerbread: getPixelTexture('gingerbread', primary, accent, icing, Math.max(1, Math.round(def.footprint.w / 2)), Math.max(1, def.footprint.h)),
-      icing: getPixelTexture('icing', icing, accent, '#FFFFFF', Math.max(1, Math.round(def.footprint.w / 2)), 1),
-      peppermint: getPixelTexture('peppermint', primary, accent, icing, 1, Math.max(1, def.footprint.h)),
-      windowPane: getPixelTexture(isNight ? 'window_night' : 'window_day', primary, accent, icing, 1, 1),
-      chimney: getPixelTexture('chimney_brick', primary, accent, icing, 1, 1),
-      snowRoof: getPixelTexture('snow_roof', primary, accent, icing, 1, Math.max(1, Math.round(def.footprint.d / 2))),
-      gift: getPixelTexture('gift_wrap', primary, accent, icing, 1, 1),
-    };
-  }, [brickKind, studded, gumdrop, Furnishing, isGhost, primary, accent, icing, isNight, def.footprint.w, def.footprint.h, def.footprint.d]);
-
   useFrame(({ clock, camera }) => {
     const group = groupRef.current;
     if (!group) return;
@@ -296,6 +283,12 @@ export function BrickMesh({
   const raycastProp = isLiftedRoof ? NOOP_RAYCAST : THREE.Mesh.prototype.raycast;
   const hoverTint = highlightRemovable ? '#ff6b6b' : highlightRecolor ? '#66e0a3' : undefined;
 
+  // Request only the patterns a piece displays. The texture cache shares them across houses.
+  const repeat = Math.max(1, Math.round(w / 2));
+  const biscuitMap = () => getPixelTexture('gingerbread', primary, accent, icing, repeat, h);
+  const icingMap = () => getPixelTexture('icing', icing, accent, '#FFFFFF', repeat);
+  const peppermintMap = () => getPixelTexture('peppermint', primary, accent, icing, 1, h);
+  const snowMap = () => getPixelTexture('snow_roof', primary, accent, icing, 1, Math.max(1, Math.round(d / 2)));
   const renderDetailGeometry = () => {
     if (gumdrop) return <Gumdrops kind={brickKind} color={primary} night={isNight} raycast={raycastProp} />;
     if (studded) return <StudBrick kind={brickKind} width={w} variant={variant} night={isNight} />;
@@ -308,12 +301,12 @@ export function BrickMesh({
           <>
             <mesh castShadow receiveShadow raycast={raycastProp}>
               <boxGeometry args={[w, h * 0.84, d]} />
-              <meshStandardMaterial map={textures!.gingerbread} roughness={0.82} />
+              <meshStandardMaterial map={biscuitMap()} roughness={0.82} />
             </mesh>
             {/* Whipped icing border rim */}
             <mesh position={[0, h * 0.44, 0]} receiveShadow raycast={raycastProp}>
               <boxGeometry args={[w - 0.02, 0.14, d - 0.02]} />
-              <meshStandardMaterial map={textures!.icing} roughness={0.45} />
+              <meshStandardMaterial map={icingMap()} roughness={0.45} />
             </mesh>
             <LegoStuds w={w} d={d} y={h * 0.5} color={icing} opacity={1} transparent={false} maxStuds={8} />
           </>
@@ -338,16 +331,16 @@ export function BrickMesh({
           <>
             <mesh castShadow receiveShadow raycast={raycastProp}>
               <boxGeometry args={[w, h, d]} />
-              <meshStandardMaterial map={textures!.gingerbread} roughness={0.82} />
+              <meshStandardMaterial map={biscuitMap()} roughness={0.82} />
             </mesh>
             {/* Piped icing crown & baseboard */}
             <mesh position={[0, h / 2 - 0.12, 0]} raycast={raycastProp}>
               <boxGeometry args={[w + 0.04, 0.2, d + 0.08]} />
-              <meshStandardMaterial map={textures!.icing} roughness={0.45} />
+              <meshStandardMaterial map={icingMap()} roughness={0.45} />
             </mesh>
             <mesh position={[0, -h / 2 + 0.12, 0]} raycast={raycastProp}>
               <boxGeometry args={[w + 0.04, 0.2, d + 0.08]} />
-              <meshStandardMaterial map={textures!.icing} roughness={0.45} />
+              <meshStandardMaterial map={icingMap()} roughness={0.45} />
             </mesh>
             <LegoStuds w={w} d={d} y={h / 2} color={icing} opacity={1} transparent={false} maxStuds={6} />
           </>
@@ -361,16 +354,16 @@ export function BrickMesh({
           <>
             <mesh castShadow receiveShadow raycast={raycastProp}>
               <boxGeometry args={[w, h, d]} />
-              <meshStandardMaterial map={textures!.gingerbread} roughness={0.82} />
+              <meshStandardMaterial map={biscuitMap()} roughness={0.82} />
             </mesh>
             {/* Icing top/bottom trim */}
             <mesh position={[0, h / 2 - 0.11, 0]} raycast={raycastProp}>
               <boxGeometry args={[w + 0.04, 0.18, d + 0.08]} />
-              <meshStandardMaterial map={textures!.icing} roughness={0.45} />
+              <meshStandardMaterial map={icingMap()} roughness={0.45} />
             </mesh>
             <mesh position={[0, -h / 2 + 0.11, 0]} raycast={raycastProp}>
               <boxGeometry args={[w + 0.04, 0.18, d + 0.08]} />
-              <meshStandardMaterial map={textures!.icing} roughness={0.45} />
+              <meshStandardMaterial map={icingMap()} roughness={0.45} />
             </mesh>
             {/* Glowing paned sugar-glass windows on both exterior (+z) & interior (-z) faces */}
             {winPositions.map((wxOff, idx) => (
@@ -378,7 +371,7 @@ export function BrickMesh({
                 <mesh position={[0, 0, d / 2 + 0.02]} raycast={raycastProp}>
                   <boxGeometry args={[1.38, 1.38, 0.12]} />
                   <meshStandardMaterial
-                    map={textures!.windowPane}
+                    map={getPixelTexture(isNight ? 'window_night' : 'window_day', primary, accent, icing)}
                     emissive={isNight ? emissive : '#000000'}
                     emissiveIntensity={isNight ? 1.15 : 0}
                     roughness={0.3}
@@ -387,7 +380,7 @@ export function BrickMesh({
                 <mesh position={[0, 0, -d / 2 - 0.02]} raycast={raycastProp}>
                   <boxGeometry args={[1.38, 1.38, 0.12]} />
                   <meshStandardMaterial
-                    map={textures!.windowPane}
+                    map={getPixelTexture(isNight ? 'window_night' : 'window_day', primary, accent, icing)}
                     emissive={isNight ? emissive : '#000000'}
                     emissiveIntensity={isNight ? 0.9 : 0}
                     roughness={0.3}
@@ -405,12 +398,12 @@ export function BrickMesh({
             {/* Gingerbread surrounding wall */}
             <mesh castShadow receiveShadow raycast={raycastProp}>
               <boxGeometry args={[w, h, d]} />
-              <meshStandardMaterial map={textures!.gingerbread} roughness={0.82} />
+              <meshStandardMaterial map={biscuitMap()} roughness={0.82} />
             </mesh>
             {/* Piped peppermint door arch frame */}
             <mesh position={[0, -0.22, d / 2 + 0.04]} castShadow raycast={raycastProp}>
               <boxGeometry args={[1.48, 2.38, 0.16]} />
-              <meshStandardMaterial map={textures!.peppermint} roughness={0.45} />
+              <meshStandardMaterial map={peppermintMap()} roughness={0.45} />
             </mesh>
             {/* Warm chocolate/candy door leaf */}
             <mesh position={[0, -0.28, d / 2 + 0.09]} raycast={raycastProp}>
@@ -440,7 +433,7 @@ export function BrickMesh({
           <>
             <mesh castShadow receiveShadow raycast={raycastProp}>
               <boxGeometry args={[w * 0.92, h, d * 0.92]} />
-              <meshStandardMaterial map={textures!.icing} roughness={0.42} />
+              <meshStandardMaterial map={icingMap()} roughness={0.42} />
             </mesh>
             {/* Candy stud beads stacked up the pillar */}
             {[-0.9, 0, 0.9].map((py, i) => (
@@ -457,7 +450,7 @@ export function BrickMesh({
           <>
             <mesh position={[0, 0.08, -0.2]} castShadow raycast={raycastProp}>
               <boxGeometry args={[w - 0.1, 0.34, 0.56]} />
-              <meshStandardMaterial map={textures!.icing} roughness={0.45} />
+              <meshStandardMaterial map={icingMap()} roughness={0.45} />
             </mesh>
             <Holly color={primary} />
           </>
@@ -473,20 +466,20 @@ export function BrickMesh({
             {/* Chunky LEGO stepped pitched roof: lower at -x (outer eaves), higher at +x (inner peak) */}
             <mesh position={[-0.45, -0.12, 0]} castShadow receiveShadow raycast={raycastProp}>
               <boxGeometry args={[1.1, 0.68, d]} />
-              <meshStandardMaterial map={textures!.snowRoof} roughness={0.74} />
+              <meshStandardMaterial map={snowMap()} roughness={0.74} />
             </mesh>
             <mesh position={[0.45, 0.14, 0]} castShadow receiveShadow raycast={raycastProp}>
               <boxGeometry args={[1.1, 0.72, d]} />
-              <meshStandardMaterial map={textures!.snowRoof} roughness={0.74} />
+              <meshStandardMaterial map={snowMap()} roughness={0.74} />
             </mesh>
             {/* Snowy scalloped royal-icing overhang along eaves */}
             <mesh position={[-0.94, -0.34, 0]} castShadow raycast={raycastProp}>
               <boxGeometry args={[0.26, 0.34, d + 0.14]} />
-              <meshStandardMaterial map={textures!.icing} roughness={0.42} />
+              <meshStandardMaterial map={icingMap()} roughness={0.42} />
             </mesh>
             <mesh position={[0.45, 0.52, 0]} raycast={raycastProp}>
               <boxGeometry args={[1.06, 0.12, d]} />
-              <meshStandardMaterial map={textures!.icing} roughness={0.45} />
+              <meshStandardMaterial map={icingMap()} roughness={0.45} />
             </mesh>
           </>
         );
@@ -496,12 +489,12 @@ export function BrickMesh({
           <>
             <mesh castShadow receiveShadow raycast={raycastProp}>
               <boxGeometry args={[w, h, d]} />
-              <meshStandardMaterial map={textures!.gingerbread} roughness={0.82} />
+              <meshStandardMaterial map={biscuitMap()} roughness={0.82} />
             </mesh>
             {/* Decorative icing scallop line */}
             <mesh position={[0, -h / 2 + 0.12, 0]} raycast={raycastProp}>
               <boxGeometry args={[w + 0.06, 0.18, d + 0.1]} />
-              <meshStandardMaterial map={textures!.icing} roughness={0.45} />
+              <meshStandardMaterial map={icingMap()} roughness={0.45} />
             </mesh>
           </>
         );
@@ -512,17 +505,17 @@ export function BrickMesh({
             {/* Lower gable core */}
             <mesh position={[0, -0.35, 0]} castShadow receiveShadow raycast={raycastProp}>
               <boxGeometry args={[w, 1.15, d]} />
-              <meshStandardMaterial map={textures!.snowRoof} roughness={0.75} />
+              <meshStandardMaterial map={snowMap()} roughness={0.75} />
             </mesh>
             {/* Upper pitched crest */}
             <mesh position={[0, 0.45, 0]} castShadow receiveShadow raycast={raycastProp}>
               <boxGeometry args={[w * 0.62, 0.78, d]} />
-              <meshStandardMaterial map={textures!.snowRoof} roughness={0.72} />
+              <meshStandardMaterial map={snowMap()} roughness={0.72} />
             </mesh>
             {/* Frosted snow blanket along crest */}
             <mesh position={[0, 0.88, 0]} raycast={raycastProp}>
               <boxGeometry args={[w * 0.66, 0.16, d + 0.08]} />
-              <meshStandardMaterial map={textures!.icing} roughness={0.42} />
+              <meshStandardMaterial map={icingMap()} roughness={0.42} />
             </mesh>
           </>
         );
@@ -532,12 +525,12 @@ export function BrickMesh({
           <>
             <mesh castShadow receiveShadow raycast={raycastProp}>
               <boxGeometry args={[w * 0.84, h - 0.2, d * 0.84]} />
-              <meshStandardMaterial map={textures!.chimney} roughness={0.82} />
+              <meshStandardMaterial map={getPixelTexture('chimney_brick', primary, accent, icing)} roughness={0.82} />
             </mesh>
             {/* Thick snowy frosting chimney cap */}
             <mesh position={[0, h / 2 - 0.14, 0]} castShadow raycast={raycastProp}>
               <boxGeometry args={[w * 0.98, 0.34, d * 0.98]} />
-              <meshStandardMaterial map={textures!.icing} roughness={0.42} />
+              <meshStandardMaterial map={icingMap()} roughness={0.42} />
             </mesh>
             {/* Dark soot flue opening */}
             <mesh position={[0, h / 2 + 0.04, 0]} raycast={raycastProp}>
@@ -552,7 +545,7 @@ export function BrickMesh({
           <>
             <mesh position={[0, -0.22, 0]} castShadow raycast={raycastProp}>
               <boxGeometry args={[0.92, 0.44, d]} />
-              <meshStandardMaterial map={textures!.icing} roughness={0.4} />
+              <meshStandardMaterial map={icingMap()} roughness={0.4} />
             </mesh>
             {/* Piped royal-icing pearls along the ridge */}
             {[-1.5, -0.5, 0.5, 1.5].map((pz, idx) => (
@@ -610,7 +603,7 @@ export function BrickMesh({
             {/* Striped post */}
             <mesh position={[0, -0.32, 0]} castShadow raycast={raycastProp}>
               <boxGeometry args={[0.28, 1.32, 0.28]} />
-              <meshStandardMaterial map={textures!.peppermint} roughness={0.45} />
+              <meshStandardMaterial map={peppermintMap()} roughness={0.45} />
             </mesh>
             {/* Festive mailbox box */}
             <mesh position={[0, 0.54, 0]} castShadow raycast={raycastProp}>
@@ -638,11 +631,11 @@ export function BrickMesh({
           <>
             <mesh position={[0, -0.22, 0]} castShadow receiveShadow raycast={raycastProp}>
               <boxGeometry args={[w, 0.52, d]} />
-              <meshStandardMaterial map={textures!.gingerbread} roughness={0.8} />
+              <meshStandardMaterial map={biscuitMap()} roughness={0.8} />
             </mesh>
             <mesh position={[0, 0.06, 0]} receiveShadow raycast={raycastProp}>
               <boxGeometry args={[w + 0.04, 0.12, d + 0.04]} />
-              <meshStandardMaterial map={textures!.icing} roughness={0.45} />
+              <meshStandardMaterial map={icingMap()} roughness={0.45} />
             </mesh>
           </>
         );
@@ -654,7 +647,7 @@ export function BrickMesh({
               <group key={i} position={[fx, 0, 0]}>
                 <mesh castShadow raycast={raycastProp}>
                   <boxGeometry args={[0.28, 0.92, 0.24]} />
-                  <meshStandardMaterial map={textures!.gingerbread} roughness={0.78} />
+                  <meshStandardMaterial map={biscuitMap()} roughness={0.78} />
                 </mesh>
                 <mesh position={[0, 0.48, 0]} raycast={raycastProp}>
                   <boxGeometry args={[0.32, 0.12, 0.28]} />
@@ -674,7 +667,7 @@ export function BrickMesh({
           <>
             <mesh position={[0, -0.45, 0]} castShadow raycast={raycastProp}>
               <boxGeometry args={[0.88, 0.88, 0.88]} />
-              <meshStandardMaterial map={textures!.gift} roughness={0.45} />
+              <meshStandardMaterial map={getPixelTexture('gift_wrap', primary, accent, icing)} roughness={0.45} />
             </mesh>
             <mesh position={[0.04, 0.34, -0.04]} rotation={[0, 0.22, 0]} castShadow raycast={raycastProp}>
               <boxGeometry args={[0.64, 0.64, 0.64]} />
@@ -692,7 +685,7 @@ export function BrickMesh({
           <>
             <mesh position={[0, -0.1, 0]} castShadow receiveShadow raycast={raycastProp}>
               <boxGeometry args={[w - 0.1, 0.2, 0.72]} />
-              <meshStandardMaterial map={textures!.gingerbread} roughness={0.8} />
+              <meshStandardMaterial map={biscuitMap()} roughness={0.8} />
             </mesh>
             <mesh position={[0, 0.04, 0]} raycast={raycastProp}>
               <boxGeometry args={[w - 0.14, 0.1, 0.68]} />
@@ -741,7 +734,7 @@ export function BrickMesh({
         return (
           <mesh position={[0, -0.1, 0]} rotation={[Math.PI / 2, 0, 0]} castShadow raycast={raycastProp}>
             <cylinderGeometry args={[0.42, 0.42, 0.28, 12]} />
-            <meshStandardMaterial map={textures!.peppermint} roughness={0.35} />
+            <meshStandardMaterial map={peppermintMap()} roughness={0.35} />
           </mesh>
         );
 
