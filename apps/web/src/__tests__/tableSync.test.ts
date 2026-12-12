@@ -6,12 +6,18 @@ const peer = vi.hoisted(() => ({
   connected: false,
   show: (_hand: BuilderCursorState | null) => {},
   changed: () => {},
+  refresh: () => {},
+  notify: vi.fn(),
 }));
 
 vi.mock('../lib/handLink', () => ({
-  handLink(_key: string, _slot: string, changed: typeof peer.changed, show: typeof peer.show) {
-    Object.assign(peer, { changed, show });
-    return { signal: { id: 'local' }, get connected() { return peer.connected; }, discover() {}, close() {} };
+  handLink(_key: string, _slot: string, changed: typeof peer.changed, show: typeof peer.show, refresh: typeof peer.refresh) {
+    Object.assign(peer, { changed, show, refresh });
+    return {
+      signal: { id: 'local' }, notify: peer.notify,
+      get connected() { return peer.connected; },
+      discover() {}, close() {},
+    };
   },
 }));
 
@@ -75,6 +81,30 @@ it('follows a release during an older read without waiting another idle interval
     expect(check).toHaveBeenCalledTimes(2);
     await vi.advanceTimersByTimeAsync(520);
     expect(check).toHaveBeenCalledTimes(2);
+  } finally {
+    sync.close();
+  }
+});
+
+it('signals a saved gesture without sending its contents and coalesces partner notifications', async () => {
+  vi.useFakeTimers();
+  const check = vi.fn(async () => Response.json({ messages: [] }));
+  vi.stubGlobal('fetch', check);
+  const sync = browserSync('house', 'A', 0, () => {});
+  try {
+    peer.connected = true;
+    peer.show(null);
+    await vi.advanceTimersByTimeAsync(100);
+    sync.send({ type: 'emote', slot: 'A', emote: 'cocoa' });
+    expect(peer.notify).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(80);
+    expect(peer.notify.mock.calls).toEqual([[]]);
+    check.mockClear();
+    peer.refresh();
+    peer.refresh();
+    peer.refresh();
+    await vi.advanceTimersByTimeAsync(100);
+    expect(check).toHaveBeenCalledTimes(1);
   } finally {
     sync.close();
   }
