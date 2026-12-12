@@ -23,3 +23,27 @@ export function builderGesture(seconds: number, mine: boolean, still: boolean) {
     blink: beat(seconds, turnAt, turnAt + .065, turnAt + .144),
   };
 }
+
+const idleAttention = { turn: .07, glance: .016, dip: 0 };
+const loadAttention = { turn: .03, glance: 0, dip: .085 };
+
+export function builderAttention(
+  gesture: ReturnType<typeof builderGesture>, watch: number, partnerHolding: boolean, holding: boolean, still: boolean,
+) {
+  if (still) return idleAttention;
+  if (holding) return loadAttention;
+
+  // The pickup draws a brief head dip. The gaze lingers until the piece is set down.
+  const pickup = partnerHolding ? 4 * watch * (1 - watch) : 0;
+  return {
+    turn: idleAttention.turn + .24 * watch + .24 * gesture.turn,
+    glance: idleAttention.glance + .063 * watch + .04 * gesture.turn,
+    dip: .055 * watch + .115 * pickup + .23 * gesture.nod,
+  };
+}
+
+export function cookieBlink(seconds: number, side: number, still: boolean) {
+  if (still) return 0;
+  const t = (seconds + (side < 0 ? 0 : 2.35)) % (side < 0 ? 11.9 : 12.8);
+  return Math.max(beat(t, 1.88, 1.94, 2.08), beat(t, 6.61, 6.67, 6.81));
+}

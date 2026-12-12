@@ -7,7 +7,7 @@ import { SnowTrail } from './snowTrail';
 import { station, walkHome, wideTable } from './builderWalk';
 import type { BuilderTrack } from './builderTrack';
 import { homecomingPose } from './coords';
-import { builderGesture, type LastPress } from './builderGesture';
+import { builderAttention, builderGesture, type LastPress } from './builderGesture';
 import { Expression, type FacePose } from './Expressions';
 import { biscuit, clay, flour, type Bead } from './miniatures';
 import { wool } from './Mitten';
@@ -99,13 +99,14 @@ export function CookieBuilder({
   const body = useRef<Group>(null!);
   const coat = useRef<Group>(null!);
   const head = useRef<Group>(null!);
-  const pose = useRef<FacePose>({ gesture: builderGesture(0, false, true), lean: 0, rest: 0 });
+  const pose = useRef<FacePose>({ gesture: builderGesture(0, false, true), glance: 0, lean: 0, rest: 0 });
   const leftArm = useRef<Mesh>(null!);
   const rightArm = useRef<Mesh>(null!);
   const left = useRef<Mesh>(null!);
   const right = useRef<Mesh>(null!);
   const platform = useRef<Mesh>(null!);
   const elapsed = useRef(0);
+  const attention = useRef({ watch: 0, dip: 0 });
   const returning = useRef<ReturnType<typeof walkHome>>();
   const trail = useMemo(() => new SnowTrail(), []);
   const gait = useRef({ phase: 0, speed: 0, forward: 0, across: 0, grip: 0 });
@@ -180,9 +181,17 @@ export function CookieBuilder({
     coat.current.position.set(.042 * stride, hop - .17 * bend, .11 * bend);
     coat.current.rotation.set(.18 * bend + Math.abs(step) * .064, 0, -.046 * stride);
     pose.current.lean = lean;
-    const look = portrait ? -.34 : holding ? .03 : partnerHolding ? .52 : .07;
-    head.current.rotation.y = damp(head.current.rotation.y, -side * (look + turn * .72 + lean * .12), 9);
-    head.current.rotation.x = tilt + nod * .34 - cheer * .11 + breath + .13 * lean + .38 * bend + .51 * rest;
+    const scripted = portrait || finished;
+    const watching = partnerHolding && !scripted && !away && !holding && !reduced;
+    const focus = attention.current;
+    const watch = focus.watch = damp(focus.watch, watching ? 1 : 0, watching ? 9 : 5);
+    const gaze = builderAttention(pose.current.gesture, watch, watching, holding, reduced);
+    focus.dip = damp(focus.dip, gaze.dip, 18);
+    const look = scripted ? (portrait ? -.34 : .07) + turn * .72 : gaze.turn;
+    const dip = scripted ? nod * .34 : focus.dip;
+    pose.current.glance = scripted ? .016 + turn * .035 : gaze.glance;
+    head.current.rotation.y = damp(head.current.rotation.y, -side * (look + lean * .12), 9);
+    head.current.rotation.x = tilt + dip - cheer * .11 + breath + .13 * lean + .38 * bend + .51 * rest;
     head.current.rotation.z = -side * (.09 + cheer * .17 - lean * .33) + breath + stride * .079 + side * .24 * rest;
     head.current.position.x = -side * .035 * lean;
     head.current.position.y = 1.235 + breath + cheer * .063 - nod * .081 - .115 * rest;
@@ -197,7 +206,8 @@ export function CookieBuilder({
       arm.rotation.z = sign * MathUtils.lerp(wave, .37, walk.grip);
       arm.scale.y = 1 + .53 * walk.grip;
     }
-    if (!reduced && ((finished ? !track.atDoor : moved) || age < 1.28 || walk.grip > .02 || (rest > .01 && rest < .99))) {
+    if (!reduced && ((finished ? !track.atDoor : moved) || age < 1.28 || walk.grip > .02 ||
+      (rest > .01 && rest < .99) || (watch > .01 && watch < .99))) {
       gl.shadowMap.needsUpdate = true;
     }
   }, -1);
@@ -211,7 +221,7 @@ export function CookieBuilder({
           <mesh geometry={suit.coat} material={material} castShadow />
           <group ref={head} position={[0, 1.235, .03]} rotation={[tilt, 0, -side * .09]}>
             <mesh geometry={suit.head} material={material} castShadow />
-            <Expression side={side} still={reduced} pose={pose} looking={partnerHolding} />
+            <Expression side={side} still={reduced} pose={pose} />
           </group>
           {[-1, 1].map(sign => (
             <mesh key={sign} ref={sign < 0 ? leftArm : rightArm} geometry={suit.arm} material={material}
