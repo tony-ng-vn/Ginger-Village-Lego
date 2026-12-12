@@ -30,7 +30,7 @@
     }
   ],
   "rewrites": [
-    { "source": "/api/:path*", "destination": "https://gingerbread-village.arcane-aphid-8889.chatgpt.site/api/:path*" },
+    { "source": "/api/:path*", "destination": "https://gingerbread-village.tonythiennguyen17.chatgpt.site/api/:path*" },
     { "source": "/village", "destination": "/index.html" },
     { "source": "/plot/:key*", "destination": "/index.html" }
   ]
