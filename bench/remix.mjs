@@ -22,10 +22,10 @@ let bytes = 0, compactBytes = 0, packed = 0;
 for (const [i, level] of levels.entries()) {
   if (!i) continue;
   const after = levels[i - 1].latestSeq;
-  const state = { ...level, revision: i };
+  const state = { ...level, revision: i, updatedAt: '2026-12-12T09:31:00.000Z' };
   for (const slot of ['A', 'B']) {
     const ordinary = game.roomChanges(state, slot, after);
-    const compact = game.roomChanges(state, slot, after, i - 1);
+    const compact = game.roomChanges(state, slot, after, i - 1, true);
     const measure = changes => Buffer.byteLength(JSON.stringify({ type: 'changes', changes }));
     bytes += measure(ordinary);
     compactBytes += measure(compact);

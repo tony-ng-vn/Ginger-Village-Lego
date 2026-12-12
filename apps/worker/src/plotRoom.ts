@@ -218,7 +218,7 @@ export class PlotRoom implements DurableObject {
       const id = ws === senderWs ? requestId : undefined;
       const revision = attachment.placementRows ? this.sentRevision.get(ws) : undefined;
       const changes = attachment.changes
-        ? roomChanges(state, attachment.slot, state.latestSeq - events.length, revision) : null;
+        ? roomChanges(state, attachment.slot, state.latestSeq - events.length, revision, attachment.placementRows) : null;
       this.sendWs(ws, changes
         ? { type: 'changes', changes, requestId: id }
         : { type: 'event_applied', events, requestId: id, plot: projectPlotForBuilder(state, attachment.slot) });
