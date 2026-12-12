@@ -5,7 +5,6 @@ export * from './replay.js';
 export * from './surprises.js';
 export * from './state.js';
 export * from './samples.js';
-export * from './soloDemo.js';
 export * from './protocol.js';
 export * from './changes.js';
 export * from './placementCodec.js';

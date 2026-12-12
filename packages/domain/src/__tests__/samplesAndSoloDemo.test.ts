@@ -2,25 +2,18 @@ import { describe, expect, it } from 'vitest';
 import {
   BRICK_CATALOG_BY_KIND,
   CANONICAL_BLUEPRINT,
-  createSoloDemoState,
+  createInitialPlotState,
   getOccupiedCells,
   getSeededSampleHouse,
-  getStageTargets,
   isColorVariantValid,
   isWithinPlotBounds,
-  placeBrick,
-  projectPlotForBuilder,
   SEEDED_SAMPLE_HOUSES,
   setPlotPublished,
-  SOLO_DEMO_SURPRISE_ID,
-  switchSoloDemoKit,
-  unwrapSurprise,
-  type StageNumber,
 } from '../index.js';
 
 const NOW = '2026-12-10T20:00:00.000Z';
 
-describe('Seeded Sample Houses & Isolated Solo Demo', () => {
+describe('Public samples and private demos', () => {
   it('provides 4 valid handcrafted seeded sample Houses with zero overlaps and zero Surprises', () => {
     expect(SEEDED_SAMPLE_HOUSES.length).toBe(4);
     const expectedIds = [
@@ -69,55 +62,13 @@ describe('Seeded Sample Houses & Isolated Solo Demo', () => {
     }
   });
 
-  it('creates an isolated Solo Demo with a pre-hidden interior Surprise and full Kit A/B walkthrough', () => {
-    let demo = createSoloDemoState(NOW);
-    expect(demo.plot.isSoloDemo).toBe(true);
-    expect(demo.plot.pairKeyHash).toBeNull();
-    expect(demo.activeKit).toBe('A');
-
-    // Solo Demo cannot be published to the Village
-    const publishAttempt = setPlotPublished(demo.plot, { isPublished: true, now: NOW });
-    expect(publishAttempt.ok).toBe(false);
-    if (!publishAttempt.ok) expect(publishAttempt.error.code).toBe('SOLO_DEMO_PUBLISH_FORBIDDEN');
-
-    // Pre-seeded interior demo Surprise is ready for Kit A to unwrap after Lift-off Roof
-    const viewA = projectPlotForBuilder(demo.plot, 'A');
-    const elfSurprise = viewA.surprises.find((s) => s.surpriseId === SOLO_DEMO_SURPRISE_ID);
-    expect(elfSurprise).toBeDefined();
-    expect(elfSurprise?.layer).toBe('interior');
-    expect(elfSurprise?.canUnwrap).toBe(true);
-
-    const unwrapped = unwrapSurprise(demo.plot, {
-      surpriseId: SOLO_DEMO_SURPRISE_ID,
-      actorSlot: 'A',
-      now: NOW,
+  it('keeps retired demo rooms private', () => {
+    const demo = createInitialPlotState({
+      plotId: 'demo', publicId: 'demo', creatorNickname: 'Ruby', isSoloDemo: true, now: NOW,
     });
-    expect(unwrapped.ok).toBe(true);
-    if (unwrapped.ok) {
-      demo = { ...demo, plot: unwrapped.value.state };
-    }
-
-    // Solo Demo still enforces Kit A / Kit B interdependence. switching kits completes all 4 Stages
-    for (const stage of [1, 2, 3, 4] as StageNumber[]) {
-      for (const target of getStageTargets(stage)) {
-        demo = switchSoloDemoKit(demo, target.kit);
-        const res = placeBrick(demo.plot, {
-          brickId: `demo_${target.targetId}`,
-          actorSlot: demo.activeKit,
-          brickKind: target.brickKind,
-          targetId: target.targetId,
-          grid: target.grid,
-          rotation: target.requiredRotation,
-          now: NOW,
-        });
-        expect(res.ok).toBe(true);
-        if (res.ok) demo = { ...demo, plot: res.value.state };
-      }
-
-    }
-
-    expect(demo.plot.placedBricks.length).toBe(CANONICAL_BLUEPRINT.length);
-    expect(demo.plot.mode).toBe('free_remix');
-    expect(demo.plot.lightsOnFinaleTriggered).toBe(true);
+    expect(demo.pairKeyHash).toBeNull();
+    expect(setPlotPublished(demo, { isPublished: true, now: NOW })).toMatchObject({
+      ok: false, error: { code: 'SOLO_DEMO_PUBLISH_FORBIDDEN' },
+    });
   });
 });
