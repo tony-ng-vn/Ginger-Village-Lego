@@ -3,6 +3,10 @@ import type { BuilderSlot, HandSignal, WsClientMessage, WsServerMessage } from '
 
 type Gesture = Extract<WsServerMessage, { type: 'spot_ping' | 'emote' }>;
 
+// Reserve the nil UUID for a paused seat. Unlike a browser session it can never
+// receive an offer, and existing room servers can relay it without a migration.
+const pausedSession = '00000000-0000-0000-0000-000000000000';
+
 // Hosts without a socket binding still use the same server-authoritative command stream.
 export function browserSync(
   pairKey: string, slot: BuilderSlot, initialSeq: number, receive: (message: WsServerMessage) => void,
@@ -17,6 +21,8 @@ export function browserSync(
   let sent = -1;
   let nextHeartbeat = 0;
   let stopped = false;
+  let suspended = document.hidden;
+  let peerAway = false;
   let timer: ReturnType<typeof setTimeout>;
   let active: AbortController | null = null;
   let reading = false;
@@ -51,9 +57,16 @@ export function browserSync(
     lastPresence = '';
     revision++;
     schedule(0);
-  }, hand => {
+  }, (hand, away = false) => {
     if (stopped) return;
-    paired = true;
+    peerAway = away;
+    paired = !away;
+    if (away) {
+      cancelRelease();
+      partnerHolding = inTransit = false;
+      receive({ type: 'presence_update', onlineSlots: [slot], cursors: {} });
+      return;
+    }
     // An empty hand can mean either a save or a cancellation. Check the room
     // before changing the house, even if an older request is already on its way.
     cancelRelease();
@@ -73,10 +86,19 @@ export function browserSync(
   function schedule(delay: number) {
     // A stream of pointer moves can bring the next send forward, never postpone it.
     const next = Date.now() + delay;
-    if (stopped || active || document.hidden || next >= due) return;
+    if (stopped || active || suspended || next >= due) return;
     clearTimeout(timer);
     due = next;
     timer = setTimeout(poll, delay);
+  }
+
+  function checkRoom(body: object, options: RequestInit) {
+    return fetch('/api/plots/' + encodeURIComponent(pairKey) + '/sync', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      ...options,
+    });
   }
 
   async function poll() {
@@ -92,31 +114,31 @@ export function browserSync(
     const heartbeat = sending !== sent || Date.now() >= nextHeartbeat;
     reading = !heartbeat;
     try {
-      const result = await fetch('/api/plots/' + encodeURIComponent(pairKey) + '/sync', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        signal: controller.signal,
-        body: JSON.stringify({
-          slot, after, version, heartbeat, session: link?.signal.id,
-          hand: heartbeat ? { cursor, gesture, signal: link?.signal } : undefined,
-        }),
-      });
+      const result = await checkRoom({
+        slot, after, version, heartbeat, session: link?.signal.id,
+        hand: heartbeat ? { cursor, gesture, signal: link?.signal } : undefined,
+      }, { signal: controller.signal });
       if (!result.ok) throw new Error('Room unavailable');
       const data: { version: string; signal?: HandSignal; messages: WsServerMessage[] } = await result.json();
-      if (stopped) return;
+      if (stopped || suspended || controller.signal.aborted) return;
       if (heartbeat) {
         sent = sending;
         nextHeartbeat = Date.now() + 6000;
         if (sentGesture) link?.notify();
         if (gesture === sentGesture) gesture = null;
       }
-      if (link && data.signal && data.signal.id !== peerSession) {
+      const parked = data.signal?.id === pausedSession;
+      if (link && !parked && data.signal && data.signal.id !== peerSession) {
         // Keep the first few moves responsive while the phones exchange offers.
         peerSession = data.signal.id;
         fastChecksUntil = Date.now() + 2200;
       }
-      link?.discover(data.signal);
-      for (const message of data.messages) {
+      if (!parked) link?.discover(data.signal);
+      for (let message of data.messages) {
+        if ((message.type === 'snapshot' || message.type === 'presence_update') &&
+          (link?.connected ? peerAway : parked)) {
+          message = { ...message, onlineSlots: [slot] };
+        }
         if (message.type === 'snapshot' || message.type === 'event_applied') {
           after = message.plot.latestSeq;
         } else if (message.type === 'presence_update') {
@@ -140,7 +162,7 @@ export function browserSync(
       version = data.version;
       failures = 0;
     } catch {
-      if (controller.signal.reason === 'pickup') return;
+      if (controller.signal.reason === 'pickup' || controller.signal.reason === 'pause') return;
       if (!stopped && ++failures === 2 && !link?.connected) {
         lastPresence = '';
         receive({ type: 'presence_update', cursors: {}, onlineSlots: [slot] });
@@ -157,13 +179,48 @@ export function browserSync(
     }
   }
 
+  function pause() {
+    if (suspended || stopped) return;
+    suspended = true;
+    clearTimeout(timer);
+    due = Infinity;
+    active?.abort('pause');
+    link?.setAway(true);
+    // Only the ephemeral hand is parked. An accepted placement can still finish.
+    if (sent !== -1) {
+      void checkRoom({
+        slot, after, version, heartbeat: true,
+        hand: { cursor: null, signal: { id: pausedSession } },
+      }, { keepalive: true }).then(() => {
+        // A fast app switch can let the old pause overtake the new pose.
+        if (stopped || suspended) return;
+        revision++;
+        refresh();
+      }).catch(() => {});
+    }
+  }
+
   function resume() {
-    nextHeartbeat = 0;
+    if (document.hidden || stopped) return;
+    if (suspended) {
+      suspended = false;
+      link?.setAway(false);
+    }
+    failures = 0;
+    lastPoll = nextHeartbeat = 0;
     clearTimeout(timer);
     due = Infinity;
     schedule(0);
   }
-  document.addEventListener('visibilitychange', resume);
+
+  function visibility() {
+    if (document.hidden) pause();
+    else if (suspended) resume();
+  }
+
+  document.addEventListener('visibilitychange', visibility);
+  window.addEventListener('pagehide', pause);
+  window.addEventListener('pageshow', visibility);
   window.addEventListener('online', resume);
   resume();
 
@@ -204,13 +261,16 @@ export function browserSync(
       if (!failures) schedule(Math.max(0, lastPoll + 65 - Date.now()));
     },
     close() {
+      pause();
       stopped = true;
       cancelRelease();
       link?.close();
       clearTimeout(timer);
       active?.abort();
       window.removeEventListener('online', resume);
-      document.removeEventListener('visibilitychange', resume);
+      document.removeEventListener('visibilitychange', visibility);
+      window.removeEventListener('pagehide', pause);
+      window.removeEventListener('pageshow', visibility);
     },
   };
 }

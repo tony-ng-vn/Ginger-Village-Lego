@@ -70,3 +70,70 @@ it('lets a new pickup interrupt a slow read while keeping writes in order', asyn
     vi.unstubAllGlobals();
   }
 });
+
+it('parks a held piece once during page sleep and refreshes immediately past a stalled read', async () => {
+  vi.useFakeTimers();
+  const calls: Array<{ keepalive?: boolean; cursor?: unknown; signal?: AbortSignal | null }> = [];
+  vi.stubGlobal('fetch', async (_: string, init: RequestInit) => {
+    const { heartbeat, hand } = JSON.parse(String(init.body));
+    calls.push({ keepalive: init.keepalive, cursor: hand?.cursor, signal: init.signal });
+    if (!heartbeat) {
+      await new Promise((_, reject) => init.signal!.addEventListener('abort', () => reject(init.signal!.reason)));
+    }
+    return Response.json({ messages: [] });
+  });
+  const sync = browserSync('house', 'A', 0, () => {});
+  try {
+    const piece = {
+      type: 'cursor_move', slot: 'A', brickKind: 'butter_brick', rotation: 0,
+      grid: { x: 4, y: 0, z: 4 }, targetId: 'piece_4_0_4',
+    } as const;
+    sync.send(piece);
+    await vi.advanceTimersByTimeAsync(130);
+    expect(calls).toHaveLength(2);
+    window.dispatchEvent(new Event('pagehide'));
+    window.dispatchEvent(new Event('pagehide'));
+    await vi.advanceTimersByTimeAsync(1800);
+    expect(calls[1]!.signal?.aborted).toBe(true);
+    expect(calls).toHaveLength(3);
+    expect(calls[2]).toMatchObject({ keepalive: true, cursor: null });
+    window.dispatchEvent(new Event('pageshow'));
+    await vi.advanceTimersByTimeAsync(16);
+    expect(calls[3]?.cursor).toEqual(piece);
+  } finally {
+    sync.close();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  }
+});
+
+it('restores the current piece if the sleep notice reaches the room after the phone wakes', async () => {
+  vi.useFakeTimers();
+  const writes: Array<string | null> = [];
+  vi.stubGlobal('fetch', async (_: string, init: RequestInit) => {
+    const { heartbeat, hand } = JSON.parse(String(init.body));
+    if (init.keepalive) await new Promise(resolve => setTimeout(resolve, 1400));
+    if (heartbeat) writes.push(hand.cursor?.targetId ?? null);
+    return Response.json({ messages: [] });
+  });
+  const sync = browserSync('house', 'B', 0, () => {});
+  try {
+    const piece = {
+      type: 'cursor_move', slot: 'B', brickKind: 'butter_brick', rotation: 0,
+      grid: { x: 10, y: 0, z: 4 }, targetId: 'piece_10_0_4',
+    } as const;
+    sync.send(piece);
+    await vi.advanceTimersByTimeAsync(150);
+    window.dispatchEvent(new Event('pagehide'));
+    await vi.advanceTimersByTimeAsync(330);
+    window.dispatchEvent(new Event('pageshow'));
+    await vi.advanceTimersByTimeAsync(200);
+    sync.send({ ...piece, targetId: 'new-piece' });
+    await vi.advanceTimersByTimeAsync(1100);
+    expect(writes.slice(-2)).toEqual([null, 'new-piece']);
+  } finally {
+    sync.close();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  }
+});

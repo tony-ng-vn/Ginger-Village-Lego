@@ -42,3 +42,21 @@ it('does not skate across the house on a camera change or leave a cancelled pick
   track.sample(120, true);
   expect(track.sample(140, true).feet.x).toBe(track.base.x);
 });
+
+it('returns a resting partner to their station and wakes for the next real pickup', () => {
+  const track = new BuilderTrack(-1);
+  track.sample(0, false);
+  const wandering = track.sample(5600, false).feet;
+  expect(wandering.x).toBeGreaterThan(track.base.x);
+  expect(track.sample(5600, false, true).feet.x).toBeCloseTo(wandering.x);
+  for (const time of [7100, 17000, 53000]) {
+    const resting = track.sample(time, false, true);
+    expect(resting.feet.x).toBeCloseTo(track.base.x);
+    expect(resting.feet.z).toBeCloseTo(track.base.z);
+    expect(resting.resting).toBe(true);
+  }
+  expect(track.sample(53100, false).resting).toBe(false);
+  expect(track.sample(53120, false).feet.x).toBeCloseTo(track.base.x);
+  track.carry('new', liftPiece(track.base, 650), 53200);
+  expect(track.sample(53200, false)).toMatchObject({ resting: false, holding: true });
+});

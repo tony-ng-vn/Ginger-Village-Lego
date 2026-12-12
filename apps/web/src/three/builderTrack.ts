@@ -39,12 +39,16 @@ export class BuilderTrack {
     this.feet = rest(this.base);
   }
 
+  private get pause() {
+    return this.base.side < 0 ? 3100 : 5450;
+  }
+
   moveTo(base: Station) {
     this.base = base;
     this.trip = undefined;
     this.feet = rest(base);
     this.home = undefined;
-    this.idleAt = performance.now() + (base.side < 0 ? 3100 : 5450);
+    this.idleAt = performance.now() + this.pause;
     this.carrying = false;
   }
 
@@ -88,7 +92,7 @@ export class BuilderTrack {
     };
   }
 
-  sample(now: number, still: boolean) {
+  sample(now: number, still: boolean, away = false) {
     const holding = this.carrying;
     this.carrying = false;
     if (holding) {
@@ -98,16 +102,20 @@ export class BuilderTrack {
     } else if (still) {
       this.feet = rest(this.base);
       this.home = undefined;
+      this.idleAt = undefined;
     } else {
-      if (this.idleAt === undefined) {
+      const wandering = this.idleAt !== undefined && now >= this.idleAt;
+      if (this.idleAt === undefined || (away && wandering)) {
         this.home = { at: now, path: walkHome(this.base, this.feet) };
-        this.idleAt = now + this.home.path.duration + (this.base.side < 0 ? 3100 : 5450);
+        this.idleAt = now + this.home.path.duration + this.pause;
       }
+      if (away) this.idleAt = Infinity;
+      else if (this.idleAt === Infinity) this.idleAt = now + this.pause;
       if (this.home && now - this.home.at >= this.home.path.duration) this.home = undefined;
       this.feet = this.home
         ? this.home.path.at(now - this.home.at)
         : wander(this.base, Math.max(0, now - this.idleAt));
     }
-    return { feet: this.feet, holding };
+    return { feet: this.feet, holding, resting: away && !holding && !this.home };
   }
 }

@@ -556,6 +556,7 @@ export function PlotWorkspace({
             }}
             rear={mine?.grid.z === 3 || mine?.targetId === 's3_gable_back'}
             paired={Boolean(partner)}
+            partnerOnline={partnerOnline}
             selectedBrickKind={customizing ? selectedBrickKind : null}
             selectedRotation={selectedRotation}
             selectedColorVariant={selectedColorVariant}
@@ -814,6 +815,7 @@ export function PlotWorkspace({
             slot={plot.viewerSlot}
             partner={partner}
             partnerHolding={partnerHolding}
+            partnerAway={!partnerOnline}
             held={Boolean(held)}
             onInvite={onOpenShareModal}
             onPick={(target) => {

@@ -16,7 +16,7 @@ vi.mock('../lib/handLink', () => ({
     return {
       signal: { id: 'local' }, notify: peer.notify,
       get connected() { return peer.connected; },
-      discover() {}, close() {},
+      discover() {}, setAway() {}, close() {},
     };
   },
 }));

@@ -37,6 +37,7 @@ const mouth = curve(0, 0, .055, -.067, .015);
 export interface FacePose {
   gesture: ReturnType<typeof builderGesture>;
   lean: number;
+  rest: number;
 }
 
 export function Expression({ side, still, pose, looking }: {
@@ -57,7 +58,7 @@ export function Expression({ side, still, pose, looking }: {
     focus.current.rotation.y = still ? glance : MathUtils.damp(focus.current.rotation.y, glance, 29, dt);
     const slowBlink = Math.max(0, 1 - Math.abs((t + side * .79) % (4.65 + side * .54) - 2.3) * 10);
     const beaming = cheer > .18;
-    const eyesClosed = beaming || lean > .55 || (side === 1 && !looking && turn === 0 && (still || t % 7 < 1.7));
+    const eyesClosed = pose.current.rest > .45 || beaming || lean > .55 || (side === 1 && !looking && turn === 0 && (still || t % 7 < 1.7));
     const openness = eyesClosed ? 0 : 1 - Math.max(blink, slowBlink) * .94;
     const lid = still ? openness : MathUtils.damp(open.current.scale.y, openness, 35, dt);
     open.current.scale.y = lid;
