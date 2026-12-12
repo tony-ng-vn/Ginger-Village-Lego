@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
-  getStageTargets,
+  applyRoomChanges, getStageTargets,
   type AckReplayResponse,
   type ClaimPlotSlotResponse,
   type CreatePlotResponse,
@@ -198,7 +198,11 @@ describe('Dual-Client Live WebSocket Co-Play & Async Replay Convergence', () => 
     // Live co-players had lastSeenSeq advanced -> zero redundant Replay on refresh!
     expect(viewB.data.plot!.unseenReplayEvents).toEqual([]);
 
-    // Anti-spoiler check over live WebSocket broadcast: A hides a Surprise while B is online
+    // A switches to compact updates while B keeps its original socket.
+    wsA.send({ type: 'hello', slot: 'A', changes: true });
+    const base = await wsA.waitForMessage<Extract<WsServerMessage, { type: 'snapshot' }>>(
+      m => m.type === 'snapshot' && m.plot.stage === 2,
+    );
     wsA.send({
       type: 'command',
       requestId: 'req-live-surp',
@@ -213,6 +217,11 @@ describe('Dual-Client Live WebSocket Co-Play & Async Replay Convergence', () => 
         now: new Date().toISOString(),
       },
     });
+    const update = await wsA.waitForMessage(m => 'requestId' in m && m.requestId === 'req-live-surp');
+    expect(update.type).toBe('changes');
+    if (update.type !== 'changes') throw new Error('Missing changes');
+    const sender = applyRoomChanges(base.plot, update.changes);
+    expect(sender?.surprises.at(-1)?.note).toBe('Top secret live WebSocket note!');
     const bLiveSurpEvent = await wsB.waitForMessage<
       Extract<WsServerMessage, { type: 'event_applied' }>
     >(
