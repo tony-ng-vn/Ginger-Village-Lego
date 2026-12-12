@@ -2,9 +2,89 @@ import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { burstMs, type JuiceBurst } from '../lib/bursts';
+import { snapContact, snapGrainCount, snapGrainHeight } from './snapContact';
 
 interface SingleBurstProps {
   burst: JuiceBurst;
+}
+
+const snapGrainGeometry = new THREE.OctahedronGeometry(0.5);
+const snapGrainMaterial = new THREE.MeshBasicMaterial({ toneMapped: false });
+const snapGlintGeometry = new THREE.CircleGeometry(0.5, 4);
+const snapGlintMaterial = new THREE.MeshBasicMaterial({
+  color: '#ffd190',
+  transparent: true,
+  opacity: 0.88,
+  depthWrite: false,
+  toneMapped: false,
+});
+const grainPose = new THREE.Object3D();
+const grainColor = new THREE.Color();
+const ignoreRaycast = () => null;
+
+function SnapBurst({ burst }: SingleBurstProps) {
+  const grainRef = useRef<THREE.InstancedMesh>(null);
+  const glintRef = useRef<THREE.Mesh>(null);
+  const contact = useRef<ReturnType<typeof snapContact> | null>(null);
+
+  useFrame(({ camera }) => {
+    const mesh = grainRef.current;
+    const glint = glintRef.current;
+    if (!mesh || !glint) return;
+
+    if (!contact.current) {
+      // Pick the facing stud once so a moving camera cannot drag the grains across the brick.
+      contact.current = snapContact(
+        burst.base,
+        camera.position.x - burst.position[0],
+        camera.position.z - burst.position[2],
+      );
+      const edge = contact.current.glint;
+      glint.position.set(edge.x, 0, edge.z);
+      glint.rotation.y = edge.yaw;
+      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      contact.current.grains.forEach((grain, i) => {
+        mesh.setColorAt(i, grainColor.set(grain.color));
+      });
+    }
+
+    const duration = burstMs.snap / 1000;
+    const elapsed = THREE.MathUtils.clamp((performance.now() - burst.createdAt) / 1000, 0, duration);
+    const progress = elapsed / duration;
+    const glintSize = 1 - THREE.MathUtils.smoothstep(progress, 0.06, 0.35);
+    glint.visible = glintSize > 0;
+    glint.scale.set(0.27 * Math.sqrt(glintSize), 0.11 * glintSize, 1);
+
+    const grainSize = 1 - THREE.MathUtils.smoothstep(progress, 0.3, 0.96);
+    mesh.visible = grainSize > 0;
+    if (mesh.visible) {
+      contact.current.grains.forEach((grain, i) => {
+        grainPose.position.set(
+          grain.x + grain.vx * elapsed,
+          snapGrainHeight(grain.y, grain.lift, elapsed),
+          grain.z + grain.vz * elapsed,
+        );
+        grainPose.rotation.set(i + elapsed * 7, i * 2 + elapsed * 9, elapsed * 4);
+        grainPose.scale.setScalar(grain.size * grainSize);
+        grainPose.updateMatrix();
+        mesh.setMatrixAt(i, grainPose.matrix);
+      });
+      mesh.instanceMatrix.needsUpdate = true;
+    }
+  });
+
+  return (
+    <group position={burst.position}>
+      <instancedMesh
+        ref={grainRef}
+        args={[snapGrainGeometry, snapGrainMaterial, snapGrainCount]}
+        frustumCulled={false}
+        visible={false}
+        raycast={ignoreRaycast}
+      />
+      <mesh ref={glintRef} geometry={snapGlintGeometry} material={snapGlintMaterial} visible={false} raycast={ignoreRaycast} />
+    </group>
+  );
 }
 
 function SingleBurst({ burst }: SingleBurstProps) {
@@ -13,26 +93,17 @@ function SingleBurst({ burst }: SingleBurstProps) {
   const duration = burstMs[burst.kind] / 1000;
 
   const particles = useMemo(() => {
-    const count = burst.kind === 'snap' ? 6 : burst.kind === 'sparkle' ? 20 : 10;
+    const count = burst.kind === 'sparkle' ? 20 : 10;
     return Array.from({ length: count }, (_, i) => {
       const angle = (i / count) * Math.PI * 2 + (i % 3) * 0.25;
-      const speed =
-        burst.kind === 'snap'
-          ? 3.6 + (i % 4) * 0.8
-          : burst.kind === 'sparkle'
-            ? 2.2 + (i % 5) * 0.65
-            : 1.5 + (i % 3) * 0.5;
+      const speed = burst.kind === 'sparkle' ? 2.2 + (i % 5) * 0.65 : 1.5 + (i % 3) * 0.5;
       const up = burst.kind === 'sparkle' ? 2.4 + (i % 4) * 0.7 : 1.5 + (i % 3) * 0.4;
       const color =
-        burst.kind === 'snap'
+        burst.kind === 'doorbell'
           ? i % 2 === 0
-            ? '#fffaf0'
-            : '#ffcf68'
-          : burst.kind === 'doorbell'
-            ? i % 2 === 0
-              ? '#ffbe55'
-              : '#fff3c4'
-            : ['#ffd966', '#ffffff', '#8be4ff', '#ff8bb3'][i % 4]!;
+            ? '#ffbe55'
+            : '#fff3c4'
+          : ['#ffd966', '#ffffff', '#8be4ff', '#ff8bb3'][i % 4]!;
       return {
         vx: Math.cos(angle) * speed,
         vy: up,
@@ -62,7 +133,7 @@ function SingleBurst({ burst }: SingleBurstProps) {
       });
     }
     if (ringRef.current) {
-      const scale = burst.kind === 'snap' ? 0.75 + progress * 1.3 : 0.4 + progress * (burst.kind === 'doorbell' ? 3.2 : 2.1);
+      const scale = 0.4 + progress * (burst.kind === 'doorbell' ? 3.2 : 2.1);
       ringRef.current.scale.set(scale, scale, 1);
       const mat = ringRef.current.material as THREE.MeshBasicMaterial;
       mat.opacity = Math.max(0, (1 - progress) * 0.75);
@@ -71,17 +142,10 @@ function SingleBurst({ burst }: SingleBurstProps) {
 
   return (
     <group position={burst.position} raycast={() => null}>
-      {/* Piped icing squish ring / warm doorbell chime ring */}
       <mesh ref={ringRef} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.08, 0]}>
-        <ringGeometry args={[burst.kind === 'snap' ? 0.65 : 0.45, 0.72, 32]} />
+        <ringGeometry args={[0.45, 0.72, 32]} />
         <meshBasicMaterial
-          color={
-            burst.kind === 'doorbell'
-              ? '#ffbe55'
-              : burst.kind === 'sparkle'
-                ? '#ffe285'
-                : burst.color ?? '#fffaf0'
-          }
+          color={burst.kind === 'doorbell' ? '#ffbe55' : '#ffe285'}
           transparent
           opacity={0.75}
           side={THREE.DoubleSide}
@@ -102,9 +166,9 @@ function SingleBurst({ burst }: SingleBurstProps) {
 export function BakingJuiceLayer({ bursts }: { bursts: readonly JuiceBurst[] }) {
   return (
     <>
-      {bursts.map((burst) => (
-        <SingleBurst key={burst.id} burst={burst} />
-      ))}
+      {bursts.map((burst) => burst.kind === 'snap'
+        ? <SnapBurst key={burst.id} burst={burst} />
+        : <SingleBurst key={burst.id} burst={burst} />)}
     </>
   );
 }
