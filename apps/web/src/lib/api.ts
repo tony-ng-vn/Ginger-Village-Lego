@@ -1,5 +1,4 @@
 import {
-  SEEDED_SAMPLE_HOUSES,
   readRoomUpdate,
   type BuilderPlotView,
   type CommandChanges,
@@ -11,11 +10,9 @@ import {
   type CreatePlotResponse,
   type ExecutePlotCommandResponse,
   type GetPlotResponse,
-  type GetVillageHouseResponse,
   type ListVillageHousesResponse,
   type PlotCommand,
   type PostHouseReactionResponse,
-  type PublicHouse,
   type PublishPlotResponse,
   type ReactionKind,
   type UploadSurprisePhotoResponse,
@@ -54,32 +51,13 @@ async function parseResponse<T>(res: Response): Promise<T> {
 // Public Village Surface (Unauthenticated Visitor)
 // ============================================================================
 
-export async function listVillageHouses(): Promise<readonly PublicHouse[]> {
-  try {
-    const res = await fetch('/api/village/houses', {
-      method: 'GET',
-      headers: { Accept: 'application/json' },
-    });
-    if (!res.ok) {
-      return SEEDED_SAMPLE_HOUSES;
-    }
-    const data = (await res.json()) as ListVillageHousesResponse;
-    if (!Array.isArray(data.houses) || data.houses.length === 0) {
-      return SEEDED_SAMPLE_HOUSES;
-    }
-    return data.houses;
-  } catch {
-    return SEEDED_SAMPLE_HOUSES;
-  }
-}
+export const streetSize = 4;
 
-export async function getVillageHouse(publicId: string): Promise<PublicHouse> {
-  const res = await fetch(`/api/village/houses/${encodeURIComponent(publicId)}`, {
-    method: 'GET',
-    headers: { Accept: 'application/json' },
-  });
-  const data = await parseResponse<GetVillageHouseResponse>(res);
-  return data.house;
+export async function listVillageHouses(offset: number, signal: AbortSignal) {
+  const res = await fetch(`/api/village/houses?limit=${streetSize}&cursor=${offset}`, { signal });
+  const page = await parseResponse<ListVillageHousesResponse>(res);
+  if (!Array.isArray(page.houses) || !page.houses.length) throw new Error('Empty street');
+  return page;
 }
 
 export async function postHouseReaction(

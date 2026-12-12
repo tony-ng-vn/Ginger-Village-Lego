@@ -20,6 +20,7 @@ interface VillageSceneProps {
   frame: { top: number; bottom: number };
   houses: readonly PublicHouse[];
   focusedIndex: number;
+  offset: number;
   onSelectHouse: (index: number) => void;
   isNight: boolean;
   bursts: readonly JuiceBurst[];
@@ -42,10 +43,11 @@ function SnowyBaseplate({ isFocused, onClick }: { isFocused: boolean; onClick: (
 }
 
 function VillageLaneDecor({
-  count,
+  count, offset,
   isNight,
 }: {
   count: number;
+  offset: number;
   isNight: boolean;
 }) {
   const snowTex = useMemo(() => getPixelTexture('snow_ground', '#ECF5FF', '#D5E6FA', '#FFFFFF', 24, 16), []);
@@ -55,20 +57,20 @@ function VillageLaneDecor({
     const lanterns: [number, number, number][] = [];
     const trees: [number, number, number, number][] = [];
     for (let i = 0; i < count; i += 1) {
-      const { position } = getVillageHousePlacement(i, count);
+      const { position } = getVillageHousePlacement(offset + i);
       lanterns.push([position[0] + 10.5, -0.75, position[2] + 9.2]);
       trees.push([position[0] - 11.2, -0.75, position[2] - 8.5, 1.15]);
       trees.push([position[0] + 10.8, -0.75, position[2] - 9.4, 0.92]);
     }
     return { lanterns, trees };
-  }, [count]);
+  }, [count, offset]);
 
   const groundWidth = Math.max(120, count * 28 + 80);
 
   return (
     <group raycast={() => null}>
       {/* Wide snowy winter ground plane */}
-      <mesh position={[0, -0.75, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+      <mesh position={[getVillageHousePlacement(offset + (count - 1) / 2).position[0], -0.75, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
         <planeGeometry args={[groundWidth, 120]} />
         <meshStandardMaterial map={snowTex} roughness={0.92} />
       </mesh>
@@ -151,15 +153,15 @@ function Cottage({ house, isNight }: { house: PublicHouse; isNight: boolean }) {
 export function VillageScene({
   frame,
   houses,
-  focusedIndex,
+  focusedIndex, offset,
   onSelectHouse,
   isNight,
   bursts,
 }: VillageSceneProps) {
   const safeIndex = Math.max(0, Math.min(focusedIndex, Math.max(0, houses.length - 1)));
   const focusedPlacement = useMemo(
-    () => getVillageHousePlacement(safeIndex, Math.max(1, houses.length)),
-    [safeIndex, houses.length],
+    () => getVillageHousePlacement(offset + safeIndex),
+    [safeIndex, offset],
   );
 
   const tall = planForRoom(houses[safeIndex]?.placedBricks ?? []) !== cottage;
@@ -201,10 +203,10 @@ export function VillageScene({
         isNight={isNight}
       />
       <DioramaCamera tall={tall} target={cameraTarget} villageFrame={frame} minDistance={12} maxDistance={85} />
-      <VillageLaneDecor count={houses.length} isNight={isNight} />
+      <VillageLaneDecor offset={offset} count={houses.length} isNight={isNight} />
 
       {houses.map((house, idx) => {
-        const { position, yaw } = getVillageHousePlacement(idx, houses.length);
+        const { position, yaw } = getVillageHousePlacement(offset + idx);
         const isFocused = idx === safeIndex;
         return (
           <group key={house.publicId} position={position} rotation={[0, yaw, 0]}>

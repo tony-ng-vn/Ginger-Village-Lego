@@ -85,11 +85,9 @@ export function worldToGridCell(worldX: number, worldZ: number): { x: number; z:
  */
 export function getVillageHousePlacement(
   index: number,
-  total: number,
 ): { position: [number, number, number]; yaw: number } {
-  const spacing = 22;
-  const centerOffset = ((total - 1) * spacing) / 2;
-  const x = index * spacing - centerOffset;
+  // The same address stays put when the visitor turns the page.
+  const x = index * 22;
   const curve = Math.sin(index * 0.72) * 5.5;
   const z = curve;
   const yaw = -Math.cos(index * 0.72) * 0.14;
