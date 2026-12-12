@@ -69,6 +69,22 @@ describe('Dual-Client Live WebSocket Co-Play & Async Replay Convergence', () => 
     );
     expect(cursorMsg.cursors.A?.brickKind).toBe('gingerbread_base_slab');
 
+    // A player can release the last brick and lift a half before the next cursor broadcast.
+    wsA.send({ type: 'cursor_move', slot: 'A', brickKind: null, grid: null, rotation: 0, targetId: null });
+    wsA.send({
+      type: 'cursor_move', slot: 'A', brickKind: 'heart_left',
+      grid: { x: 6, y: 6, z: 11 }, rotation: 0, targetId: 'piece_6_6_11',
+    });
+    await wsB.waitForMessage(
+      m => m.type === 'presence_update' && m.cursors.A?.brickKind === 'heart_left',
+      1500,
+    );
+    wsA.send({ type: 'cursor_move', slot: 'A', brickKind: null, grid: null, rotation: 0, targetId: null });
+    await wsB.waitForMessage(
+      m => m.type === 'presence_update' && m.cursors.A?.grid === null,
+      1500,
+    );
+
     // Live spot_ping
     wsA.send({
       type: 'spot_ping',
