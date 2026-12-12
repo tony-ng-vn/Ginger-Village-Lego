@@ -64,9 +64,11 @@ export class BuilderTrack {
   }
 
   // Walk while the room checks the move. Only a saved brick can start the press.
-  approach(id: string, hover: Vector3, now: number) {
+  approach(id: string, hover: Vector3, now: number, departure?: readonly [number, number, number]) {
     if (this.trip?.id !== id) {
-      this.trip = { id, start: now, route: delivery(this.base, this, hover) };
+      const start = this.targetId === id ? this : liftPiece(this.base, 260);
+      const origin = departure && new Vector3(...departure);
+      this.trip = { id, start: now, route: delivery(this.base, start, hover, false, origin) };
     }
     return this.trip.route.at(now - this.trip.start);
   }

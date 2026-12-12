@@ -2,7 +2,7 @@ import type { TakeBrick } from '../components/BuildingBook';
 import type { PartnerHand } from '../lib/usePartnerHand';
 import { useEffect, useMemo, useState } from 'react';
 import { useBuildView } from './useBuildView';
-import { BuilderTrack } from './builderTrack';
+import type { BuilderTrack } from './builderTrack';
 import type { GripPose } from './handMotion';
 import type { ShareCarry } from './useHandMotion';
 import { Canvas, type ThreeEvent } from '@react-three/fiber';
@@ -52,6 +52,7 @@ export type WorkspaceToolMode = 'build' | 'remove' | 'recolor' | 'surprise' | 'p
 export interface PlotSceneProps {
   space?: SceneFrame;
   hand: Hand;
+  grips: Record<BuilderSlot, BuilderTrack>;
   pending: React.RefObject<string>;
   step: ReturnType<typeof getBuildStep>;
   take: React.RefObject<TakeBrick>;
@@ -200,6 +201,7 @@ export function PlotScene({
   step,
   take,
   pickup,
+  grips,
   pending,
   heart,
   viewerName,
@@ -245,7 +247,6 @@ export function PlotScene({
   const view = useBuildView(mode === 'free_remix' ? 5 : stage, rear && mode === 'guided',
     movingBricks && !isReplaying && !guidedTarget && !partnerPiece);
   const press = useMemo(() => ({ slot: viewerSlot, time: -Infinity }), [viewerSlot]);
-  const grips = useMemo(() => ({ A: new BuilderTrack(-1), B: new BuilderTrack(1) }), []);
   const [hoveredBrickId, setHoveredBrickId] = useState<string | null>(null);
 
   // Leave picking to the individual meshes when the tool needs a brick identity.

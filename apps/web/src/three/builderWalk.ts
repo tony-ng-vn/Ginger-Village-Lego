@@ -167,12 +167,14 @@ function around(base: Station, start: { x: number; z: number }, end: { x: number
 }
 
 // Both endpoints come from reusable frame buffers. The trip outlives the held mesh.
-export function delivery(base: Station, load: Load, target: Vector3, still = false) {
+export function delivery(base: Station, load: Load, target: Vector3, still = false, departure = load.position) {
   const start = load.position.clone();
   const destination = target.clone();
   const yaw = load.yaw;
   const distance = start.distanceTo(destination);
-  const duration = still || distance < .15 ? 0 : Math.min(890, 160 + 71 * distance);
+  // Use the sender's distance for timing even when our station is on a different side.
+  const travel = departure.distanceTo(destination);
+  const duration = still || travel < .15 ? 0 : Math.min(890, 160 + 71 * travel);
   const face = approachYaw(base, destination);
   const route = around(base, start, destination);
   const high = destination.y > 2.1;

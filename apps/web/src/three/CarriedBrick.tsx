@@ -137,12 +137,14 @@ export function CarriedBrick({ hand, pending, target, isNight, onCarry, remote, 
     let handsFree: Stance | undefined;
     desired.copy(origin);
     desired.y += HOVER_HEIGHT;
-    const walking = pending?.current === target.targetId && !aligned && !still;
-    if (!partner && !walking) pose.cancelApproach(target.targetId);
+    // A held piece with a departure point is walking. Each screen owns its route.
+    const departure = remote?.grip === 'held' ? remote.points.current[0] : undefined;
+    const walking = (pending?.current === target.targetId || departure) && !aligned && !still;
+    if (!walking) pose.cancelApproach(target.targetId);
     if (aligned) {
       yaw = approachYaw(base, desired);
     } else if (walking) {
-      const step = pose.approach(target.targetId, desired, now);
+      const step = pose.approach(target.targetId, desired, now, departure);
       desired.copy(step.position);
       yaw = step.yaw;
     } else if (moving) {
@@ -172,7 +174,7 @@ export function CarriedBrick({ hand, pending, target, isNight, onCarry, remote, 
     pose.twist = group.rotation.y;
     pose.scale = group.scale.x;
     pose.carry(target.targetId, { position: group.position, yaw: carrying, handsFree }, now);
-    motion.publish(group.position, pointer, now, walking);
+    if (!walking) motion.publish(group.position, pointer, now);
   }, -3);
 
   return (
