@@ -1,0 +1,81 @@
+import { afterEach, expect, it, vi } from 'vitest';
+import { browserSync } from '../lib/browserSync';
+import type { BuilderCursorState } from '@gingerbread/domain';
+
+const peer = vi.hoisted(() => ({
+  connected: false,
+  show: (_hand: BuilderCursorState | null) => {},
+  changed: () => {},
+}));
+
+vi.mock('../lib/handLink', () => ({
+  handLink(_key: string, _slot: string, changed: typeof peer.changed, show: typeof peer.show) {
+    Object.assign(peer, { changed, show });
+    return { get connected() { return peer.connected; }, discover() {}, close() {} };
+  },
+}));
+
+const holding: BuilderCursorState = {
+  slot: 'B', grid: { x: 5, y: 1, z: 4 }, rotation: 0,
+  targetId: 'brick-1', brickKind: 'butter_brick', updatedAt: new Date(0).toISOString(),
+};
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  peer.connected = false;
+});
+
+it('reduces room checks during a direct hold and reads the saved move on release', async () => {
+  vi.useFakeTimers();
+  const check = vi.fn(async () => Response.json({ messages: [] }));
+  vi.stubGlobal('fetch', check);
+  const sync = browserSync('house', 'A', 0, () => {});
+  try {
+    peer.connected = true;
+    peer.show(null);
+    await vi.advanceTimersByTimeAsync(1950);
+    expect(check.mock.calls.length).toBeLessThanOrEqual(3);
+    check.mockClear();
+    for (let i = 0; i < 60; i++) {
+      peer.show(holding);
+      await vi.advanceTimersByTimeAsync(16);
+    }
+    expect(check.mock.calls.length).toBeLessThanOrEqual(2);
+    check.mockClear();
+    peer.show(null);
+    await vi.advanceTimersByTimeAsync(65);
+    expect(check).toHaveBeenCalledTimes(1);
+    peer.connected = false;
+    peer.changed();
+    check.mockClear();
+    await vi.advanceTimersByTimeAsync(500);
+    expect(check.mock.calls.length).toBeGreaterThanOrEqual(3);
+  } finally {
+    sync.close();
+  }
+});
+
+it('follows a release during an older read without waiting another idle interval', async () => {
+  vi.useFakeTimers();
+  const check = vi.fn(async () => {
+    await new Promise(resolve => setTimeout(resolve, 210));
+    return Response.json({ messages: [] });
+  });
+  vi.stubGlobal('fetch', check);
+  const sync = browserSync('house', 'A', 0, () => {});
+  try {
+    peer.connected = true;
+    peer.show(holding);
+    await vi.advanceTimersByTimeAsync(80);
+    peer.show(null);
+    await vi.advanceTimersByTimeAsync(40);
+    expect(check).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(135);
+    expect(check).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(520);
+    expect(check).toHaveBeenCalledTimes(2);
+  } finally {
+    sync.close();
+  }
+});
