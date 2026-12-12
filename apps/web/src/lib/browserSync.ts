@@ -18,6 +18,9 @@ export function browserSync(
   const recentGestures = new Set<string>();
   let cursor: Extract<WsClientMessage, { type: 'cursor_move' }> | null = null;
   let gesture: Gesture | null = null;
+  // A connection update can overwrite a ping before the other phone reads it.
+  // Keep its original id across nearby writes so the receiver still plays it once.
+  let lastPing: Extract<Gesture, { type: 'spot_ping' }> | null = null;
   let revision = 0;
   let sent = -1;
   let nextHeartbeat = 0;
@@ -143,13 +146,14 @@ export function browserSync(
     const timeout = setTimeout(() => controller.abort(), 6000);
     const sending = revision;
     const sentGesture = gesture;
+    if (lastPing && Date.now() - Date.parse(lastPing.createdAt) > 3000) lastPing = null;
     const releasing = release;
     const heartbeat = sending !== sent || Date.now() >= nextHeartbeat;
     reading = !heartbeat;
     try {
       const result = await checkRoom({
         slot, after, version, heartbeat, session: link?.signal.id,
-        hand: heartbeat ? { cursor, gesture, signal: link?.signal } : undefined,
+        hand: heartbeat ? { cursor, gesture: sentGesture ?? lastPing, signal: link?.signal } : undefined,
       }, { signal: controller.signal });
       if (!result.ok) throw new Error('Room unavailable');
       const data: { version: string; signal?: HandSignal; messages: WsServerMessage[] } = await result.json();
@@ -289,6 +293,7 @@ export function browserSync(
           gesture = { ...common, type: 'spot_ping', pingId: crypto.randomUUID(), grid: message.grid,
             label: message.label, targetId: message.targetId ?? null };
         } else return;
+        lastPing = gesture.type === 'spot_ping' ? gesture : null;
         deliverGesture(gesture);
       }
       revision++;

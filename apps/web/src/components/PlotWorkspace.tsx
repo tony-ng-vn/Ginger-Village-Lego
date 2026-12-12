@@ -1,3 +1,4 @@
+import { puzzleSize } from '../lib/puzzles';
 import { Timelapse } from './Timelapse';
 import { useFirstFire } from '../lib/useFirstFire';
 import type { PostcardPrinter } from '../three/Postcard';
@@ -65,6 +66,8 @@ function makeId(prefix: string): string {
 
 export interface PlotWorkspaceProps {
   plan?: HousePlan;
+  hint?: string | null;
+  onHelp?: (piece: BlueprintTarget) => void;
   onOpenPlans?: (path: string) => void;
   plot: BuilderPlotView;
   roomClock: RoomClock;
@@ -101,6 +104,8 @@ export function PlotWorkspace({
   roomClock,
   displayedBricks: savedBricks,
   plan = cottage,
+  onHelp,
+  hint,
   onOpenPlans,
   isMuted,
   onToggleMute,
@@ -584,7 +589,7 @@ export function PlotWorkspace({
             decorationDrag={decorationDrag}
             fit={fit}
             take={take}
-            step={step}
+            step={step && !puzzleSize(plan, step.number) ? step : null}
             stage={plot.stage}
             mode={plot.mode}
             viewerSlot={plot.viewerSlot}
@@ -882,6 +887,10 @@ export function PlotWorkspace({
           </section>
         ) : step && toolMode === 'build' ? (
           <BuildingBook
+            key={step.number}
+            plan={plan}
+            hint={hint}
+            onHelp={onHelp}
             fit={fit}
             take={take}
             firstFire={firstFire.announce && step.number === 18}
