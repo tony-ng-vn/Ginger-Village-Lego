@@ -51,6 +51,13 @@ function summary({ settings, pages, rows }) {
   const direct = sum(Object.values(pages).map(p => p.sent));
   const bytes = sum(rows.map(r => r.up + r.down)) + direct;
   const result = { settings, bytes, direct, requests: rows.length, wire, scenes: {} };
+  for (const { storage } of rows) {
+    if (!storage) continue;
+    result.storage ??= {};
+    for (const [name, count] of Object.entries(storage)) {
+      result.storage[name] = (result.storage[name] ?? 0) + count;
+    }
+  }
   for (const [name, p] of Object.entries(pages)) {
     const firstPick = events(p, 'pointerdown:pick-brick')[0] - p.start;
     const frames = p.frames.filter(([time, dt]) => dt > 0 && (!firstPick || time >= firstPick));
