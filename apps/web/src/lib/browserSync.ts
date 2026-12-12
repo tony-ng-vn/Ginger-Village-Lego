@@ -191,7 +191,12 @@ export function browserSync(
       void checkRoom({
         slot, after, version, heartbeat: true,
         hand: { cursor: null, signal: { id: pausedSession } },
-      }, { keepalive: true }).catch(() => {});
+      }, { keepalive: true }).then(() => {
+        // A fast app switch can let the old pause overtake the new pose.
+        if (stopped || suspended) return;
+        revision++;
+        refresh();
+      }).catch(() => {});
     }
   }
 
