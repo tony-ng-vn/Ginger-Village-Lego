@@ -52,7 +52,7 @@ class TestAudioContext {
   }));
 
   createStereoPanner = vi.fn(() => ({
-    pan: { value: 0 },
+    pan: { ...audioParam(), value: 0 },
     connect: vi.fn((destination: object) => destination),
   }));
 
@@ -71,7 +71,7 @@ class TestAudioContext {
 
   createOscillator = vi.fn(() => ({
     frequency: audioParam(),
-    connect: vi.fn(),
+    connect: vi.fn((destination: ReturnType<TestAudioContext['createGain']>) => destination),
     start: vi.fn(),
     stop: vi.fn(),
   }));
@@ -106,22 +106,64 @@ beforeEach(async () => {
   ({ cozyAudio, homeChordMs } = await import('../lib/audio'));
 });
 
-it('brings the homecoming back to its opening low C on the window beat', () => {
+it('schedules the closing low C at the window beat without waiting for a timer tick', () => {
   vi.useFakeTimers();
   cozyAudio.playLightsOnFinale();
-  cozyAudio.playLightsOnFinale();
-  const { createOscillator, currentTime } = TestAudioContext.latest;
-  const opening = createOscillator.mock.results[0]?.value;
-  expect(createOscillator).toHaveBeenCalledTimes(8);
-  expect(opening?.frequency.setValueAtTime).toHaveBeenCalledWith(expect.closeTo(130.81), currentTime);
+  const ctx = TestAudioContext.latest;
+  const lowCs = ctx.createOscillator.mock.results.flatMap(({ value }) =>
+    value.frequency.setValueAtTime.mock.calls.filter(([pitch]: [number, number]) => Math.abs(pitch - 130.81) < 0.01),
+  );
+  expect(homeChordMs).toBe(5980);
+  expect(lowCs).toEqual([[expect.closeTo(130.81), ctx.currentTime], [expect.closeTo(130.81), ctx.currentTime + 5.98]]);
 
-  vi.advanceTimersByTime(homeChordMs - 1);
-  expect(createOscillator).toHaveBeenCalledTimes(26);
-  vi.advanceTimersByTime(1);
-  const tonic = createOscillator.mock.results[26]?.value;
-  expect(createOscillator).toHaveBeenCalledTimes(36);
-  expect(tonic?.frequency.setValueAtTime).toHaveBeenCalledWith(expect.closeTo(130.81), currentTime);
+  const scheduled = ctx.createOscillator.mock.calls.length;
+  cozyAudio.playLightsOnFinale();
+  expect(ctx.createOscillator).toHaveBeenCalledTimes(scheduled);
+
+  ctx.currentTime += 7;
+  vi.advanceTimersByTime(7000);
+  expect(ctx.createOscillator).toHaveBeenCalledTimes(scheduled);
   expect(vi.getTimerCount()).toBe(0);
+});
+
+it('trades the original melody between Ruby and Mint and centers both at the house', () => {
+  vi.useFakeTimers();
+  cozyAudio.playLightsOnFinale();
+  const ctx = TestAudioContext.latest;
+  expect(ctx.createStereoPanner).toHaveBeenCalledTimes(2);
+  const ruby = ctx.createStereoPanner.mock.results[0]!.value;
+  const mint = ctx.createStereoPanner.mock.results[1]!.value;
+  expect(ruby.pan.setValueAtTime.mock.calls[0]?.[0]).toBeLessThan(-0.2);
+  expect(mint.pan.setValueAtTime.mock.calls[0]?.[0]).toBeGreaterThan(0.2);
+  for (const voice of [ruby, mint]) {
+    expect(voice.pan.setValueAtTime).toHaveBeenCalledWith(expect.any(Number), ctx.currentTime);
+    expect(voice.pan.linearRampToValueAtTime).toHaveBeenCalledWith(0, ctx.currentTime + 5.98);
+  }
+
+  const tones = ctx.createOscillator.mock.results.map(({ value }) => {
+    const [pitch, start] = value.frequency.setValueAtTime.mock.calls[0]!;
+    const envelope = value.connect.mock.calls[0]![0];
+    const output = envelope.connect.mock.calls[0]![0];
+    return { pitch, age: start - ctx.currentTime, output };
+  });
+  const melody = tones.filter(({ age }) => age >= 0.9 && age < 5.98 - 0.001);
+  for (const [beat, midi, voice] of [
+    [2, 76, ruby], [3, 79, ruby], [4, 84, ruby], [6, 79, mint], [7, 76, mint],
+    [8, 74, mint], [9, 69, ruby], [10, 72, mint], [11, 74, ruby],
+  ] as const) {
+    const strike = melody.filter(({ age }) => Math.abs(age - beat * 0.46) < 0.001);
+    expect(strike).toHaveLength(2);
+    expect(strike).toEqual(expect.arrayContaining([
+      { pitch: expect.closeTo(440 * 2 ** ((midi - 69) / 12)), age: expect.any(Number), output: voice },
+    ]));
+  }
+  expect(melody).toHaveLength(18);
+  const mix = ctx.createGain.mock.results.find(({ value }) =>
+    value.connect.mock.calls.some(([destination]: [object]) => destination === ctx.destination),
+  )?.value;
+  for (const tone of tones.filter(({ age }) => age >= 5.98 - 0.001)) {
+    expect(tone.output).toBe(mix);
+  }
 });
 
 afterEach(() => {
@@ -486,6 +528,7 @@ describe('brick cue playback', () => {
     await cozyAudio.preload();
     cozyAudio.playLightsOnFinale();
     const ctx = TestAudioContext.latest;
+    const scheduled = ctx.createOscillator.mock.calls.length;
     const firstMix = ctx.createGain.mock.results.find(result =>
       result.type === 'return' && result.value.connect.mock.calls.some(([destination]) =>
         destination === ctx.destination,
@@ -500,6 +543,9 @@ describe('brick cue playback', () => {
     expect(vi.getTimerCount()).toBe(0);
 
     cozyAudio.setMuted(false);
+    ctx.currentTime += homeChordMs / 1000;
+    vi.advanceTimersByTime(homeChordMs);
+    expect(ctx.createOscillator).toHaveBeenCalledTimes(scheduled);
     cozyAudio.playContact('snap', 4, { variant: 5 });
     const secondMix = ctx.createGain.mock.results.at(-1)?.value;
     expect(secondMix).not.toBe(firstMix);

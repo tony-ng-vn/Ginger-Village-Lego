@@ -1,7 +1,7 @@
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { Group, MathUtils, Mesh, MeshStandardMaterial, Vector3 } from 'three';
-import { cozyAudio } from '../lib/audio';
+import { cozyAudio, homeChordMs } from '../lib/audio';
 import { useReducedMotion } from '../lib/useReducedMotion';
 import { BootMarks } from './BootMarks';
 import { SnowTrail } from './snowTrail';
@@ -12,6 +12,7 @@ import { builderAttention, builderGesture, builderSeatGesture, seatGestureSecond
 import { builderReactionAge, builderReactionPose, type BuilderReaction } from './builderReaction';
 import { BuilderReactionEffect } from './BuilderReactionEffect';
 import { Expression, type FacePose } from './Expressions';
+import { duetPose, mittenCenterY, poseDuetArm } from './homecomingDuet';
 import { biscuit, clay, flour, type Bead } from './miniatures';
 import { wool } from './Mitten';
 
@@ -63,7 +64,7 @@ function outfit(side: number, yarn: string) {
     arm: clay([
       [dough, 0, -.121, 0, .126, .224],
       [cream, 0, -.24, 0, .143, .066],
-      [yarn, 0, -.376, 0, .156, .171],
+      [yarn, 0, mittenCenterY, 0, .156, .171],
       [yarn, 0, -.316, .124, .071, .092],
     ]),
   };
@@ -93,6 +94,7 @@ const steps = [stepCookie(wool.A), stepCookie(wool.B)];
 interface BuilderProps {
   track: BuilderTrack;
   finished?: boolean;
+  paired?: boolean;
   away?: boolean;
   beforeGarden?: boolean;
   partnerHolding?: boolean;
@@ -107,7 +109,7 @@ const doorstepTime = 6.65;
 
 export function CookieBuilder({
   track, away = false, portrait = false, finished = false, beforeGarden = true, partnerHolding = false, press, rear = false,
-  reaction, footsteps = false,
+  reaction, footsteps = false, paired = false,
 }: BuilderProps) {
   const body = useRef<Group>(null!);
   const coat = useRef<Group>(null!);
@@ -157,8 +159,11 @@ export function CookieBuilder({
     const t = reduced ? 0 : clock.elapsedTime;
     const age = (now - press.time) / 1000;
     const damp = (a: number, b: number, rate = 13) => reduced ? b : MathUtils.damp(a, b, rate, dt);
-    const breath = reduced ? 0 : Math.sin(t * 2.68 + side) * .021;
     elapsed.current = finished ? (reduced ? doorstepTime : Math.min(doorstepTime, elapsed.current + dt)) : 0;
+    const duet = finished && paired && !portrait ? duetPose(elapsed.current, side, homeChordMs / 1000) : undefined;
+    const settle = duet ? 1 - MathUtils.smoothstep(elapsed.current, 6.30, doorstepTime) : 1;
+    const breath = reduced ? 0 : Math.sin(t * 2.68 + side) * .021 * settle;
+    const wasAtDoor = track.atDoor;
     track.atDoor = elapsed.current === doorstepTime;
     const { feet, holding, resting } = finished
       ? { feet: homecomingPose(elapsed.current, side, returning.current), holding: false, resting: false }
@@ -212,7 +217,8 @@ export function CookieBuilder({
     const lift = emotePose?.lift ?? 0;
     const crouch = emotePose?.crouch ?? 0;
     const delight = Math.max(waveLift * .43, raised * .8);
-    pose.current.gesture = delight ? { ...placement, cheer: Math.max(cheer, delight) } : placement;
+    const smile = Math.max(delight, (duet?.squeeze ?? 0) * .18);
+    pose.current.gesture = smile ? { ...placement, cheer: Math.max(cheer, smile) } : placement;
     const lean = MathUtils.smoothstep(elapsed.current, 5.4, 6.6);
     root.position.set(feet.x, feet.y + .02, feet.z);
     root.rotation.y = yaw;
@@ -238,9 +244,10 @@ export function CookieBuilder({
     const watch = focus.watch = damp(focus.watch, watching ? 1 : 0, watching ? 9 : 5);
     const gaze = builderAttention(placement, watch, watching, holding, reduced);
     focus.dip = damp(focus.dip, gaze.dip, 18);
-    const look = scripted ? (portrait ? -.34 : .07) + turn * .72 : gaze.turn;
-    const dip = scripted ? nod * .34 : focus.dip;
-    pose.current.glance = scripted ? .016 + turn * .035 : gaze.glance;
+    const duetLook = duet?.look ?? 0;
+    const look = scripted ? (portrait ? -.34 : .07) + turn * .72 + duetLook * .27 : gaze.turn;
+    const dip = scripted ? nod * .34 + duetLook * .042 : focus.dip;
+    pose.current.glance = scripted ? .016 + turn * .035 + duetLook * .12 : gaze.glance;
     head.current.rotation.y = damp(head.current.rotation.y, -side * (look + lean * .12), 9);
     head.current.rotation.x = tilt + dip - cheer * .11 + breath + .13 * lean + .38 * bend + .51 * rest - delight * .17;
     head.current.rotation.z = -side * (.09 + cheer * .17 - lean * .33 - waveLift * .15) +
@@ -258,12 +265,14 @@ export function CookieBuilder({
       const reach = Math.max(waving, raised);
       const angle = waving ? 2.04 + .33 * (emotePose?.waveSwing ?? 0) : 2.08;
       const pitch = MathUtils.lerp(-.64 - sign * step * .79 - rest * .4, -1.63 + bend * .56, walk.grip);
-      arm.rotation.x = MathUtils.lerp(pitch, .37, reach);
-      arm.rotation.z = sign * MathUtils.lerp(MathUtils.lerp(wave, .37, walk.grip), angle, reach);
+      arm.rotation.set(MathUtils.lerp(pitch, .37, reach), 0,
+        sign * MathUtils.lerp(MathUtils.lerp(wave, .37, walk.grip), angle, reach));
       arm.scale.y = 1 + .53 * walk.grip;
+      if (duet) poseDuetArm(arm, feet, side, sign, sign === side ? duet.firstGrip : duet.finalGrip, duet.squeeze);
     }
     const posing = delight > 0 || lift > 0 || crouch > 0;
-    if (posing || motion.posed || (!reduced && ((finished ? !track.atDoor : moved) || age < seatGestureSeconds || walk.grip > .02 ||
+    if ((duet && track.atDoor && !wasAtDoor) || posing || motion.posed ||
+      (!reduced && ((finished ? !track.atDoor : moved) || age < seatGestureSeconds || walk.grip > .02 ||
       (rest > .01 && rest < .99) || (watch > .01 && watch < .99)))) {
       gl.shadowMap.needsUpdate = true;
     }
