@@ -1,5 +1,5 @@
-import { useFrame, useLoader } from '@react-three/fiber';
-import { useMemo, useRef } from 'react';
+import { useLoader } from '@react-three/fiber';
+import { useMemo } from 'react';
 import * as THREE from 'three';
 import valleyUrl from '../assets/valley.webp';
 import { biscuit, randomSequence } from './miniatures';
@@ -7,22 +7,21 @@ import { biscuit, randomSequence } from './miniatures';
 // Only the distant ridge is painted. The player can look all the way around the clearing.
 export function Valley() {
   const texture = useLoader(THREE.TextureLoader, valleyUrl);
-  const sky = useRef<THREE.Mesh>(null!);
   const uniforms = useMemo(() => {
     texture.colorSpace = THREE.SRGBColorSpace;
     texture.wrapS = THREE.MirroredRepeatWrapping;
     return { ridge: { value: texture } };
   }, [texture]);
-  useFrame(({ camera }) => { sky.current.position.copy(camera.position); });
   return (
-    <mesh ref={sky} raycast={() => null} renderOrder={-1}>
+    <mesh frustumCulled={false} raycast={() => null} renderOrder={-1}>
       <sphereGeometry args={[135, 48, 32]} />
       <shaderMaterial side={THREE.BackSide} depthWrite={false} uniforms={uniforms}
         vertexShader={`
           varying vec3 aim;
           void main() {
             aim = normal;
-            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
+            // Keep the ridge at infinity for both the live and postcard cameras.
+            gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.);
           }
         `}
         fragmentShader={`
