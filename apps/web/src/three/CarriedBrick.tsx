@@ -144,7 +144,7 @@ export function CarriedBrick({ hand, pending, target, isNight, onCarry, remote, 
     if (aligned) {
       yaw = approachYaw(base, desired);
     } else if (walking) {
-      const step = pose.approach(target.targetId, desired, now, departure);
+      const step = pose.approach(target.targetId, desired, now);
       desired.copy(step.position);
       yaw = step.yaw;
     } else if (moving) {

@@ -167,14 +167,16 @@ function around(base: Station, start: { x: number; z: number }, end: { x: number
 }
 
 // Both endpoints come from reusable frame buffers. The trip outlives the held mesh.
-export function delivery(base: Station, load: Load, target: Vector3, still = false, departure = load.position) {
+export function delivery(base: Station, load: Load, target: Vector3, still = false) {
   const start = load.position.clone();
   const destination = target.clone();
   const yaw = load.yaw;
   const distance = start.distanceTo(destination);
-  // Use the sender's distance for timing even when our station is on a different side.
-  const travel = departure.distanceTo(destination);
-  const duration = still || travel < .15 ? 0 : Math.min(890, 160 + 71 * travel);
+  // A room read can skip the departure entirely. Pace both routes from the same
+  // front station even if one player stands beside the house or looks at the back.
+  const reference = station(base.side, false, base.garden, false);
+  const travel = liftPiece(reference, 1000).position.distanceTo(destination);
+  const duration = still || distance < .15 ? 0 : Math.min(890, 160 + 71 * travel);
   const face = approachYaw(base, destination);
   const route = around(base, start, destination);
   const high = destination.y > 2.1;
