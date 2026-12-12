@@ -98,8 +98,8 @@ export function WinterClearing({
       <pointLight position={[1.2, 5.25, 8.75]} color="#ffb674" intensity={isNight ? 44 : 26} distance={14} />
       {finished && isNight && (
         <>
-          <pointLight position={[0, 2.3, 6.9]} color="#ffa144" intensity={35} distance={7.5} />
-          <pointLight position={[0, 5.4, 7.2]} color="#ffbd75" intensity={49} distance={11} />
+          <pointLight position={[0, 2.3, 6.9]} color="#ffa144" intensity={15} distance={7.5} />
+          <pointLight position={[0, 5.4, 7.2]} color="#ffbd75" intensity={26} distance={11} />
           <directionalLight position={[5, 7, 5]} color="#ffdeb0" intensity={0.57} />
         </>
       )}
@@ -147,6 +147,7 @@ export function BookCamera({ section, rear = false, heart = false }: { section: 
   return (
     <DioramaCamera
       key={section}
+      welcomeDistance={section === 5 ? distance : undefined}
       heart={heart}
       target={[0, height, 0]}
       minDistance={distance * 0.75}

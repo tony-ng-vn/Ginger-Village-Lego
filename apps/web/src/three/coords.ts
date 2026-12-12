@@ -125,3 +125,9 @@ export function frameVillage(
   camera.setViewOffset(width, height, 0, (height - top - bottom) / 2, width, height);
   camera.lookAt(target);
 }
+
+// A short screen needs more headroom for the chimney and the invitation to decorate.
+export function porchFrame(start: number, width: number, height: number) {
+  const floor = height < 570 ? 30 : width <= height ? 26 : 28;
+  return { distance: Math.min(start, Math.max(floor, start * .79)), pitch: .226, yaw: .086 };
+}
