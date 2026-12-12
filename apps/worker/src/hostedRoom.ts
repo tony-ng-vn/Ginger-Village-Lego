@@ -1,10 +1,11 @@
 import {
   isValidEmoteKind, projectPlotForBuilder, roomChanges, isValidGridCoord, readCursor,
-  type BuilderCursorState, type BuilderSlot, type HandSignal, type PlotState, type WsServerMessage,
+  type BuilderCursorState, type BuilderSlot, type HandSignal, type WsServerMessage,
 } from '@gingerbread/domain';
 import type { Env } from './env.js';
 import { errorResponse, jsonResponse } from './errors.js';
 import { PlotRoom } from './plotRoom.js';
+import { readRoom } from './roomStorage.js';
 
 const stateKey = (id: string) => 'rooms/' + id + '/state';
 
@@ -26,7 +27,7 @@ export function hostedRoom(env: Env, id: string) {
             async get() {
               const object = await bucket.get(key);
               version = object?.etag;
-              return object?.json<PlotState>();
+              return object ? readRoom(object) : undefined;
             },
             async put(_, state) {
               const saved = await bucket.put(key, JSON.stringify(state), {
@@ -132,7 +133,7 @@ export async function syncBrowser(request: Request, env: Env, id: string) {
     messages.push(partner.gesture);
   }
   if ('body' in room) {
-    const state = await room.json<PlotState>();
+    const state = await readRoom(room);
     const changes = body.changes === true ? roomChanges(state, slot, body.after) : null;
     if (changes) {
       messages.push({ type: 'changes', changes });

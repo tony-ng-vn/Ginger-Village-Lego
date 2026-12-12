@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.32.9
+
+2026-12-12
+
+**Building together**
+
+- A saved house can now open with either the original room data or a compact replay, even if the house plans change later.
+- The game leaves an unreadable save in place so that a failed load cannot replace it with a new house.
+
+---
+
 ## v0.32.8
 
 2026-12-12
