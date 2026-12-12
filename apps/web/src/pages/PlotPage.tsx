@@ -31,6 +31,7 @@ import { clueSignal } from '../lib/puzzles';
 import { recordFinish } from '../lib/album';
 import { cottage, planForRoom } from '../lib/housePlans';
 import type { MovingBricks } from '../lib/brickFeedback';
+import { ReplayReceipts } from '../lib/replayReceipts';
 import { latestView, RoomUpdates } from '../lib/roomUpdates';
 import { RoomClock } from '../lib/roomClock';
 import { usePartnerHand } from '../lib/usePartnerHand';
@@ -249,6 +250,10 @@ export function PlotPage({
     };
   }, [choosing, pairKey]);
 
+  const receipts = useMemo(() => viewerSlot && new ReplayReceipts(
+    async seq => (await ackReplay(pairKey, viewerSlot, seq)).lastSeenSeq,
+  ), [pairKey, viewerSlot]);
+
   // Stop-motion Replay runner
   const stopReplayTimer = useCallback(() => {
     if (replayTimerRef.current) {
@@ -263,11 +268,9 @@ export function PlotPage({
       setIsReplaying(false);
       setReplayBricks(null);
       setCanRewatchReplay(replayQueue.length > 0);
-      if (viewerSlot && ackLatestSeq !== undefined) {
-        void ackReplay(pairKey, viewerSlot, ackLatestSeq).catch(() => {});
-      }
+      if (ackLatestSeq !== undefined) receipts?.finish(ackLatestSeq);
     },
-    [stopReplayTimer, replayQueue.length, viewerSlot, pairKey],
+    [stopReplayTimer, replayQueue.length, receipts],
   );
 
   const startReplaySequence = useCallback(
@@ -289,6 +292,7 @@ export function PlotPage({
       const baseline = computeReplayBaselineBricks(currentBricks, visualEvents);
       const stepDelay = computeReplayStepDelayMs(visualEvents.length);
 
+      receipts?.pause();
       setReplayQueue(visualEvents);
       setReplayBricks(baseline);
       setReplayStepIndex(0);
@@ -303,9 +307,7 @@ export function PlotPage({
           setIsReplaying(false);
           setReplayBricks(null);
           setCanRewatchReplay(true);
-          if (viewerSlot) {
-            void ackReplay(pairKey, viewerSlot, latestSeqToAck).catch(() => {});
-          }
+          receipts?.finish(latestSeqToAck);
           return;
         }
 
@@ -327,7 +329,7 @@ export function PlotPage({
 
       replayTimerRef.current = setTimeout(tick, 450);
     },
-    [stopReplayTimer, viewerSlot, pairKey, animateBrick, addBurst],
+    [stopReplayTimer, receipts, animateBrick, addBurst],
   );
 
   // Trigger Async Stop-Motion Replay once on arrival when partner placed Bricks while away
@@ -340,6 +342,31 @@ export function PlotPage({
   }, [plot, viewerSlot, startReplaySequence]);
 
   useEffect(() => () => stopReplayTimer(), [stopReplayTimer]);
+
+  // Observe the view React accepted, including a recovery read after a lost reply.
+  useEffect(() => {
+    if (!receipts || !plot) return;
+    receipts.confirm(plot.builders[plot.viewerSlot]?.lastSeenSeq ?? 0);
+    if (!document.hidden) receipts.saw(plot.latestSeq);
+  }, [receipts, plot]);
+
+  useEffect(() => {
+    if (!receipts) return;
+    const flush = () => receipts.flush();
+    const visibility = () => {
+      if (document.hidden) flush();
+      else if (plotRef.current) receipts.saw(plotRef.current.latestSeq);
+    };
+    document.addEventListener('visibilitychange', visibility);
+    window.addEventListener('pagehide', flush);
+    window.addEventListener('online', flush);
+    return () => {
+      document.removeEventListener('visibilitychange', visibility);
+      window.removeEventListener('pagehide', flush);
+      window.removeEventListener('online', flush);
+      flush();
+    };
+  }, [receipts]);
 
   useEffect(() => {
     if (!plot || !viewerSlot) return;
@@ -360,7 +387,6 @@ export function PlotPage({
           (ev.kind === 'surprise_placed' || ev.kind === 'surprise_unwrapped'))) {
           cozyAudio.playUnwrapSparkle();
         }
-        if (msg.events.length) void ackReplay(pairKey, viewerSlot, msg.plot.latestSeq).catch(() => {});
       } else if (msg.type === 'presence_update') {
         setOnlineSlots(previous => previous.join() === msg.onlineSlots.join() ? previous : msg.onlineSlots);
         const partnerSlot: BuilderSlot = viewerSlot === 'A' ? 'B' : 'A';
@@ -493,7 +519,7 @@ export function PlotPage({
       if (!viewerSlot) return { ok: false, errorMessage: 'Select a Builder slot first.' };
       try {
         const sent = Date.now();
-        const res = await executePlotCommand(pairKey, viewerSlot, command, plotRef.current);
+        const res = await executePlotCommand(pairKey, viewerSlot, command, plotRef.current, receipts?.next);
         // A guided placement already sends an empty hand on success.
         if (command.type !== 'place_brick' || !command.targetId) notifyPeer.current?.();
         setPlot((prev) => latestView(prev, res.plot));
@@ -526,7 +552,7 @@ export function PlotPage({
         };
       }
     },
-    [pairKey, viewerSlot, deliver, deliverBrick],
+    [pairKey, viewerSlot, deliver, deliverBrick, receipts],
   );
 
   const handleUploadPhoto = useCallback(
