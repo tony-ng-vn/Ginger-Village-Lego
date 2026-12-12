@@ -37,6 +37,11 @@ it('persists the chosen studs for two devices, rewinds once and publishes only t
       type: 'place_brick', brickKind: book[i]!.brickKind, targetId: book[i]!.targetId,
       brickId: 'b' + i, grid: { x, y: 0, z: 2 }, rotation: 0, edition,
     });
+    // A substitute has to be a part in the tray, even when the plan is optional.
+    const first = place(0, 2);
+    for (const brickKind of [[first.brickKind], 'missing']) {
+      expect((await send('A', { ...first, brickKind })).status).toBe(400);
+    }
     const race = await Promise.all([send('A', place(0, 2)), send('B', place(1, 2))]);
     expect(race.map(r => r.status).sort()).toEqual([200, 409]);
     const missed = race.findIndex(r => r.status === 409);
