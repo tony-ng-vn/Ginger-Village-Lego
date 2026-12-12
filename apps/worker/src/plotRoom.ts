@@ -87,15 +87,23 @@ export class PlotRoom implements DurableObject {
       return this.cachedState;
     }
     const stored = await this.ctx.storage.get(STORAGE_KEY_PLOT_STATE);
-    if (stored) {
-      this.cachedState = stored;
-    }
+    if (stored) this.cachedState ??= stored;
     return this.cachedState;
   }
 
   private async saveState(nextState: PlotState): Promise<void> {
-    this.cachedState = nextState;
     await this.ctx.storage.put(STORAGE_KEY_PLOT_STATE, nextState);
+    this.cachedState = nextState;
+  }
+
+  // A room can receive a second request between a read and a write.
+  // Keep hand motion independent and never hold this queue for a request body.
+  private writes = Promise.resolve();
+
+  private change<T>(action: () => Promise<T>): Promise<T> {
+    const result = this.writes.then(action);
+    this.writes = result.then(() => {}, () => {});
+    return result;
   }
 
   private getOnlineSlots(): BuilderSlot[] {
@@ -482,13 +490,18 @@ export class PlotRoom implements DurableObject {
   }
 
   async fetch(request: Request): Promise<Response> {
+    if (request.method !== 'POST') return this.respond(request, null);
+    const body = await request.json().catch(() => null);
+    return this.change(() => this.respond(request, isRecord(body) ? body : null));
+  }
+
+  private async respond(request: Request, body: Record<string, unknown> | null): Promise<Response> {
     const url = new URL(request.url);
     const path = url.pathname;
 
     try {
       // POST /internal/init
       if (request.method === 'POST' && path === '/internal/init') {
-        const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
         if (
           !body ||
           typeof body.plotId !== 'string' ||
@@ -571,7 +584,6 @@ export class PlotRoom implements DurableObject {
           return internalError(404, 'NOT_FOUND', 'Plot not found.');
         }
 
-        const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
         if (!body) {
           return internalError(400, 'BAD_REQUEST', 'Expected JSON body.');
         }
@@ -631,7 +643,6 @@ export class PlotRoom implements DurableObject {
 
       // POST /internal/commands
       if (request.method === 'POST' && path === '/internal/commands') {
-        const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
         if (!body) {
           return internalError(400, 'BAD_REQUEST', 'Expected JSON body.');
         }
@@ -659,7 +670,6 @@ export class PlotRoom implements DurableObject {
           return internalError(404, 'NOT_FOUND', 'Plot not found.');
         }
 
-        const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
         if (!body || typeof body.isPublished !== 'boolean') {
           return internalError(400, 'BAD_REQUEST', 'isPublished boolean is required.');
         }
@@ -706,7 +716,6 @@ export class PlotRoom implements DurableObject {
           return internalError(404, 'NOT_FOUND', 'Plot not found.');
         }
 
-        const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
         if (!body) {
           return internalError(400, 'BAD_REQUEST', 'Expected JSON body.');
         }
@@ -851,6 +860,13 @@ export class PlotRoom implements DurableObject {
     }
 
     const msg = parsed as unknown as WsClientMessage;
+    if (msg.type === 'hello' || msg.type === 'command') {
+      return this.change(() => this.handleMessage(ws, msg));
+    }
+    return this.handleMessage(ws, msg);
+  }
+
+  private async handleMessage(ws: WebSocket, msg: WsClientMessage): Promise<void> {
     const state = await this.loadState();
     if (!state) {
       this.sendWs(ws, { type: 'error', code: 'NOT_FOUND', message: 'Plot not found.' });
@@ -858,7 +874,7 @@ export class PlotRoom implements DurableObject {
     }
 
     if (msg.type === 'hello') {
-      const slot = parseSlot((parsed as Record<string, unknown>).slot);
+      const slot = parseSlot(msg.slot);
       if (!slot || !state.builders[slot]) {
         this.sendWs(ws, {
           type: 'error',
