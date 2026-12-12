@@ -52,6 +52,7 @@ interface PlotPageProps {
   onOpenTown?: (path: string) => void;
   pairKey: string;
   initialPlot?: BuilderPlotView;
+  initialPersonal?: boolean;
   isMuted: boolean;
   onToggleMute: () => void;
   onNavigateVillage: () => void;
@@ -61,6 +62,7 @@ interface PlotPageProps {
 export function PlotPage({
   pairKey,
   initialPlot,
+  initialPersonal,
   isMuted,
   onToggleMute,
   onNavigateVillage,
@@ -72,6 +74,7 @@ export function PlotPage({
 
   const [plotMeta, setPlotMeta] = useState<GetPlotResponse | null>(null);
   const [plot, setPlot] = useState<BuilderPlotView | null>(initialPlot ?? null);
+  const personal = initialPersonal ?? plotMeta?.personal ?? false;
   const viewerSlot = plot?.viewerSlot ?? null;
   const [joining, setJoining] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -184,7 +187,7 @@ export function PlotPage({
     setJoining(true);
     try {
       const claimed = await claimPlotSlot(pairKey, { slot: 'B', nickname });
-      saveBuilderSlot(claimed.plot.plotId, claimed.slot);
+      if (!personal) saveBuilderSlot(claimed.plot.plotId, claimed.slot);
       setPlot(claimed.plot);
     } catch (error) {
       const conflict = error instanceof ApiClientError && error.status === 409;
@@ -193,7 +196,10 @@ export function PlotPage({
       // another attempt, but never infer identity from a rejected claim.
       const meta = await getPlot(pairKey);
       if (!meta.builders.B) throw error;
-      if (conflict || meta.builders.B.nickname !== nickname) setPlotMeta(meta);
+      if (meta.personal) {
+        setPlotMeta(meta);
+        if (meta.plot) setPlot(meta.plot);
+      } else if (conflict || meta.builders.B.nickname !== nickname) setPlotMeta(meta);
       else await loadPlotForSlot('B');
     } finally {
       setJoining(false);
@@ -218,7 +224,7 @@ export function PlotPage({
       try {
         const meta = await getPlot(pairKey);
         if (!active) return;
-        const saved = loadBuilderSlot(meta.plotId);
+        const saved = !meta.personal && loadBuilderSlot(meta.plotId);
         // Wait for the remembered seat before offering the other builder's place.
         const room = saved && meta.builders[saved] ? await getPlot(pairKey, saved) : meta;
         if (!active) return;
@@ -236,7 +242,7 @@ export function PlotPage({
 
   const choosing = !viewerSlot && !joining && !!plotMeta;
   useEffect(() => {
-    if (!choosing) return;
+    if (!choosing || personal) return;
     let active = true;
     let timer: ReturnType<typeof setTimeout>;
     async function refresh() {
@@ -251,7 +257,7 @@ export function PlotPage({
       active = false;
       clearTimeout(timer);
     };
-  }, [choosing, pairKey]);
+  }, [choosing, pairKey, personal]);
 
   const receipts = useMemo(() => viewerSlot && new ReplayReceipts(
     async seq => (await ackReplay(pairKey, viewerSlot, seq)).lastSeenSeq,
@@ -611,11 +617,22 @@ export function PlotPage({
           slotAName={plotMeta.builders.A.nickname}
           houseTitle={plotMeta.title}
           onClaimB={joinHouse}
-          onSelectExistingA={() => loadPlotForSlot('A')}
+          onBack={onNavigateVillage}
+          onSelectExistingA={personal ? undefined : () => loadPlotForSlot('A')}
         />
       );
     }
 
+    if (personal) {
+      return (
+        <Arrival title={plotMeta.title} instruction="Both builders have joined.">
+          <div className="invitation-note join-note">
+            <p>Open this invitation on the phone or computer you used before, or use your private builder link.</p>
+            <button className="brick-button" onClick={onNavigateVillage}>Back to clearing</button>
+          </div>
+        </Arrival>
+      );
+    }
     if (plotMeta.builders.A && plotMeta.builders.B) {
       return (
         <ChooseBuilderModal
@@ -691,6 +708,7 @@ export function PlotPage({
       {showShareModal && (
         <SharePairLinkModal
           pairUrl={pairUrl}
+          personal={personal}
           partnerJoined={partnerJoined}
           onClose={() => setShowShareModal(false)}
         />

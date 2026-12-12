@@ -16,7 +16,7 @@ type RouteState =
   | { kind: 'village' }
   | { kind: 'broken' }
   | { kind: 'clearing' }
-  | { kind: 'plot'; pairKey: string; initialPlot?: BuilderPlotView };
+  | { kind: 'plot'; pairKey: string; initialPlot?: BuilderPlotView; personal?: boolean };
 
 function parsePathname(pathname: string): RouteState {
   const clean = pathname.replace(/\/+$/, '') || '/';
@@ -65,11 +65,11 @@ export function App() {
   }, [navigate]);
 
   const createHouse = useCallback(async (nickname: string, title?: string, plan: HousePlan = cottage) => {
-    const { plot, pairKey, slot } = await createPlot(nickname, title);
-    saveBuilderSlot(plot.plotId, slot);
+    const { plot, pairKey, slot, personal } = await createPlot(nickname, title);
+    if (!personal) saveBuilderSlot(plot.plotId, slot);
     // Only the creator has this first view. The invitation URL carries no seat.
     const query = plan === cottage ? '' : '?plan=' + plan.id;
-    navigate('/plot/' + encodeURIComponent(pairKey) + query, { kind: 'plot', pairKey, initialPlot: plot });
+    navigate('/plot/' + encodeURIComponent(pairKey) + query, { kind: 'plot', pairKey, initialPlot: plot, personal });
   }, [navigate]);
 
   if (route.kind === 'town') {
@@ -97,6 +97,7 @@ export function App() {
         onOpenTown={path => navigate(path, { kind: 'town' })}
         pairKey={route.pairKey}
         initialPlot={route.initialPlot}
+        initialPersonal={route.personal}
         isMuted={isMuted}
         onToggleMute={handleToggleMute}
         onNavigateVillage={handleNavigateVillage}

@@ -105,7 +105,7 @@ export async function createPlot(
   const res = await fetch('/api/plots', {
     method: 'POST',
     headers: jsonHeaders,
-    body: JSON.stringify({ nickname, ...(title ? { title } : {}) }),
+    body: JSON.stringify({ nickname, personal: true, ...(title ? { title } : {}) }),
   });
   return parseResponse<CreatePlotResponse>(res);
 }

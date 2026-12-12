@@ -11,7 +11,8 @@ interface JoinPartnerModalProps {
   slotAName: string;
   houseTitle: string;
   onClaimB: (nickname: string) => Promise<void>;
-  onSelectExistingA: () => Promise<void>;
+  onBack: () => void;
+  onSelectExistingA?: () => Promise<void>;
 }
 
 export function JoinPartnerModal({
@@ -19,6 +20,7 @@ export function JoinPartnerModal({
   houseTitle,
   onClaimB,
   onSelectExistingA,
+  onBack,
 }: JoinPartnerModalProps) {
   const [nickname, setNickname] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -44,7 +46,7 @@ export function JoinPartnerModal({
   async function resume() {
     setSubmitting(true);
     try {
-      await onSelectExistingA();
+      await onSelectExistingA?.();
     } catch {
       setSubmitting(false);
       setError('Could not open your house. Please try again.');
@@ -62,8 +64,11 @@ export function JoinPartnerModal({
         {error && <p role="alert" className="error-text">{error}</p>}
         <button type="submit" className="brick-button" data-seat="B" data-testid="join-claim-btn"
           disabled={submitting} aria-busy={submitting}>{submitting ? 'Opening the book...' : 'Build together'}</button>
-        <button type="button" className="text-link" data-testid="resume-slot-a-btn"
-          onClick={resume} disabled={submitting}>I&apos;m {slotAName}</button>
+        {onSelectExistingA && (
+          <button type="button" className="text-link" data-testid="resume-slot-a-btn"
+            onClick={resume} disabled={submitting}>Return as {slotAName} on this older invitation</button>
+        )}
+        <button type="button" className="text-link" onClick={onBack} disabled={submitting}>Back to clearing</button>
       </form>
     </Arrival>
   );
@@ -113,6 +118,7 @@ export function ChooseBuilderModal({ houseTitle, builderA, builderB, online, onC
 }
 
 interface SharePairLinkModalProps {
+  personal: boolean;
   pairUrl: string;
   partnerJoined: boolean;
   onClose: () => void;
@@ -120,6 +126,7 @@ interface SharePairLinkModalProps {
 
 export function SharePairLinkModal({
   pairUrl,
+  personal,
   partnerJoined,
   onClose,
 }: SharePairLinkModalProps) {
@@ -184,7 +191,7 @@ export function SharePairLinkModal({
       }}>
       <div className="invitation-note">
         <div className="invitation-picture" aria-hidden="true" />
-        <h2>{partnerJoined ? 'Your house key' : 'A seat for two'}</h2>
+        <h2>{partnerJoined ? 'Your house' : 'A seat for two'}</h2>
         <p role="status">
           {notice === 'manual' ? 'Copy the selected link and send it to your partner.' :
             partnerJoined ? 'Keep this link to come back to your house.' :
@@ -210,7 +217,10 @@ export function SharePairLinkModal({
             {notice === 'copied' ? 'Copied' : 'Copy invitation'}
           </button>
         </div>
-        <small>Anyone with the link can join as either builder.</small>
+        <small>{personal
+          ? partnerJoined ? 'Only your saved devices can return. Use My builder key to switch devices.'
+            : 'The first person to join takes the other seat. Your own seat stays on this device.'
+          : 'Anyone with this older link can return as either builder.'}</small>
         <button type="button" className="text-link" onClick={onClose} aria-label="Close">Back to the book</button>
       </div>
     </dialog>
