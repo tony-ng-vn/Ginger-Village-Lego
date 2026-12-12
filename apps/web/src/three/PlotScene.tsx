@@ -1,4 +1,6 @@
 import { useMemo, useState } from 'react';
+import { Vector3 } from 'three';
+import type { ShareCarry } from './useHandMotion';
 import { Canvas, type ThreeEvent } from '@react-three/fiber';
 import {
   BRICK_CATALOG_BY_KIND,
@@ -74,6 +76,9 @@ export interface PlotSceneProps {
   onDropSpotPing: (grid: GridCoord, targetId: string | null) => void;
   onCursorMove?: (grid: GridCoord | null, targetId: string | null) => void;
   guidedTarget: BlueprintTarget | null;
+  partnerPiece: BlueprintTarget | null;
+  matching: boolean;
+  onCarry: ShareCarry;
   partnerFit: BlueprintTarget | null;
   onWrongFit: () => void;
   onContact: (brick: PlacedBrick) => number;
@@ -206,6 +211,9 @@ export function PlotScene({
   onDropSpotPing,
   onCursorMove,
   guidedTarget,
+  partnerPiece,
+  matching,
+  onCarry,
   partnerFit,
   onWrongFit,
   onContact,
@@ -213,6 +221,10 @@ export function PlotScene({
   rear,
   paired,
 }: PlotSceneProps) {
+  const grips = useMemo(() => ({
+    A: { targetId: '', position: new Vector3(), time: 0 },
+    B: { targetId: '', position: new Vector3(), time: 0 },
+  }), []);
   const [hoveredBrickId, setHoveredBrickId] = useState<string | null>(null);
 
   // Leave picking to the individual meshes when the tool needs a brick identity.
@@ -348,11 +360,18 @@ export function PlotScene({
 
       {heart.frame && (
         <HeartWindow frame={heart.frame} hand={hand} viewer={viewerSlot}
+          onCarry={onCarry} remote={partnerPiece ? partnerCursor?.carry : undefined}
           names={viewerSlot === 'A' ? { A: viewerName, B: partnerName } : { A: partnerName, B: viewerName }} />
       )}
       {guidedTarget && !heart.frame && (
         <CarriedBrick key={guidedTarget.targetId + '-in-hand'} hand={hand} target={guidedTarget}
-          puzzle={Boolean(partnerFit)} isNight={isNight} onPlace={onPlaceGuidedTarget} />
+          pose={grips[viewerSlot]} onCarry={onCarry}
+          puzzle={matching} isNight={isNight} onPlace={onPlaceGuidedTarget} />
+      )}
+      {partnerPiece && !heart.frame && (
+        <CarriedBrick key={partnerPiece.targetId + '-across'} target={partnerPiece}
+          pose={grips[partnerPiece.kit]} name={partnerName} remote={partnerCursor?.carry}
+          puzzle={matching} isNight={isNight} />
       )}
       {partnerFit && (
         <Placement
@@ -406,7 +425,7 @@ export function PlotScene({
         })}
 
       {/* Live Partner Presence: Floating Mittens, Spot Pings, & Emotes */}
-      {partnerCursor && !heart.frame && !partnerCursor.brickKind?.startsWith('heart_') && (
+      {partnerCursor && !heart.frame && !partnerCursor.targetId && (
         <PartnerMittens cursor={partnerCursor} partnerName={partnerName} activeEmotes={activeEmotes} />
       )}
       {activePings.map((ping) => (

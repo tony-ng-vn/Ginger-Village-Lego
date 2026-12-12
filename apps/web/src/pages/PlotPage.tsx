@@ -3,17 +3,14 @@ import {
   applyReplayEventToBricks,
   computeReplayBaselineBricks,
   computeReplayStepDelayMs,
-  type BrickKind,
   type BuilderCursorState,
   type BuilderPlotView,
   type BuilderSlot,
   type EmoteKind,
   type GetPlotResponse,
-  type GridCoord,
   type PlacedBrick,
   type PlotCommand,
   type PlotEvent,
-  type RotationDeg,
   type WsClientMessage,
   type WsServerMessage,
 } from '@gingerbread/domain';
@@ -70,7 +67,7 @@ export function PlotPage({
   const sendRef = useRef<((msg: WsClientMessage) => void) | null>(null);
   const plotRef = useRef<BuilderPlotView | null>(null);
   plotRef.current = plot;
-  const lastCursorSentRef = useRef(0);
+  const lastCursor = useRef<Extract<WsClientMessage, { type: 'cursor_move' }> | null>(null);
   const [onlineSlots, setOnlineSlots] = useState<readonly BuilderSlot[]>([]);
   const [partnerCursor, setPartnerCursor] = useState<BuilderCursorState | null>(null);
   const [activePings, setActivePings] = useState<ActiveSpotPing[]>([]);
@@ -300,9 +297,10 @@ export function PlotPage({
         }
         void ackReplay(pairKey, viewerSlot, msg.plot.latestSeq).catch(() => {});
       } else if (msg.type === 'presence_update') {
-        setOnlineSlots(msg.onlineSlots);
+        setOnlineSlots(previous => previous.join() === msg.onlineSlots.join() ? previous : msg.onlineSlots);
         const partnerSlot: BuilderSlot = viewerSlot === 'A' ? 'B' : 'A';
-        setPartnerCursor(msg.cursors[partnerSlot] ?? null);
+        const next = msg.cursors[partnerSlot] ?? null;
+        setPartnerCursor(previous => previous?.updatedAt === next?.updatedAt ? previous : next);
       } else if (msg.type === 'spot_ping') {
         const ping: ActiveSpotPing = {
           pingId: msg.pingId,
@@ -369,6 +367,8 @@ export function PlotPage({
           lastSeenSeq: acknowledgedSeq,
         };
         ws.send(JSON.stringify(hello));
+        const hand = lastCursor.current;
+        if (hand?.slot === viewerSlot) ws.send(JSON.stringify(hand));
       };
 
       ws.onmessage = (event) => {
@@ -383,6 +383,8 @@ export function PlotPage({
       ws.onclose = () => {
         if (!disposed) {
           sendRef.current = null;
+          setPartnerCursor(null);
+          setOnlineSlots([]);
           reconnectAttempt += 1;
           const delay = Math.min(10000, 1000 * Math.pow(1.8, reconnectAttempt - 1));
           reconnectTimer = setTimeout(connect, delay);
@@ -402,24 +404,11 @@ export function PlotPage({
   const sendLive = useCallback((msg: WsClientMessage) => sendRef.current?.(msg), []);
 
   const handleCursorMove = useCallback(
-    (
-      brickKind: BrickKind | null,
-      grid: GridCoord | null,
-      rotation: RotationDeg,
-      targetId: string | null,
-    ) => {
+    (hand: Omit<BuilderCursorState, 'slot' | 'updatedAt'>) => {
       if (!viewerSlot) return;
-      const now = performance.now();
-      if (grid && !targetId && now - lastCursorSentRef.current < 65) return; // ~15 Hz throttle
-      lastCursorSentRef.current = now;
-      sendLive({
-        type: 'cursor_move',
-        slot: viewerSlot,
-        brickKind,
-        grid,
-        rotation,
-        targetId,
-      });
+      const message = { ...hand, type: 'cursor_move' as const, slot: viewerSlot };
+      lastCursor.current = message;
+      sendLive(message);
     },
     [viewerSlot, sendLive],
   );

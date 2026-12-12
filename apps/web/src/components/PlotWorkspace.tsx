@@ -69,12 +69,7 @@ export interface PlotWorkspaceProps {
   onTogglePublish?: (nextPublished: boolean) => Promise<void>;
   onSendSpotPing?: (grid: GridCoord, targetId: string | null) => void;
   onSendEmote?: (emote: EmoteKind) => void;
-  onCursorMove?: (
-    brickKind: BrickKind | null,
-    grid: GridCoord | null,
-    rotation: RotationDeg,
-    targetId: string | null,
-  ) => void;
+  onCursorMove?: (hand: Omit<BuilderCursorState, 'slot' | 'updatedAt'>) => void;
   onNavigateVillage: () => void;
   justPlacedMap: Readonly<Record<string, number>>;
   bursts: readonly JuiceBurst[];
@@ -173,12 +168,7 @@ export function PlotWorkspace({
 
   useEffect(() => {
     if (heldId && !held) setHeldId(null);
-    onCursorMove?.(
-      held?.brickKind ?? null,
-      held?.grid ?? null,
-      held?.requiredRotation ?? 0,
-      held?.targetId ?? null,
-    );
+    if (!held) onCursorMove?.({ brickKind: null, grid: null, rotation: 0, targetId: null });
   }, [held, heldId, onCursorMove]);
 
   // Update color variant default when switching brick kind
@@ -500,9 +490,10 @@ export function PlotWorkspace({
   const activeBrickDef = selectedBrickKind ? BRICK_CATALOG_BY_KIND[selectedBrickKind] : null;
   const nightClass = isNight ? 'night-theme' : '';
   const done = plot.mode === 'free_remix';
-  const partnerHolding = Boolean(
-    partnerCursor?.targetId && partnerCursor.targetId === step?.[partnerSlot]?.targetId,
-  );
+  const other = step?.[partnerSlot];
+  const partnerPiece = partnerOnline && !isReplaying && other && other.targetId === partnerCursor?.targetId
+    ? other : null;
+  const partnerHolding = Boolean(partnerPiece);
 
   const heart = useHeartPage(step, displayedBricks, plot, Boolean(held),
     partnerHolding && partnerOnline, !isReplaying && toolMode === 'build');
@@ -522,6 +513,14 @@ export function PlotWorkspace({
             placedBricks={displayedBricks}
             surprises={plot.surprises}
             guidedTarget={held}
+            partnerPiece={partnerPiece}
+            matching={Boolean(clue)}
+            onCarry={carry => {
+              if (held) onCursorMove?.({
+                brickKind: held.brickKind, grid: held.grid, rotation: held.requiredRotation,
+                targetId: held.targetId, carry,
+              });
+            }}
             partnerFit={held && clue && step ? step[partnerSlot] : null}
             onWrongFit={() => {
               cozyAudio.playContact('miss');
@@ -551,7 +550,7 @@ export function PlotWorkspace({
               onTriggerBurst({ kind: 'snap', position });
             }}
             bursts={bursts}
-            partnerCursor={partnerCursor}
+            partnerCursor={partnerOnline && !isReplaying ? partnerCursor : null}
             partnerName={partnerName}
             activePings={activePings}
             activeEmotes={activeEmotes}
@@ -572,7 +571,8 @@ export function PlotWorkspace({
               setToolMode('build');
             }}
             onCursorMove={(grid, targetId) => {
-              onCursorMove?.(selectedBrickKind, grid, selectedRotation, targetId);
+              onCursorMove?.({ brickKind: selectedBrickKind, grid, rotation: selectedRotation,
+                targetId, colorVariant: selectedColorVariant });
             }}
           />
         </CanvasErrorBoundary>

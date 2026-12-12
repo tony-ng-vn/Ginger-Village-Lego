@@ -403,6 +403,12 @@
   white-space: nowrap;
 }
 
+.hand-name {
+  font-size: 0.78rem;
+  padding: 2px 9px;
+  max-width: min(25vw, 136px);
+}
+
 .heart-story {
   min-height: clamp(100px, 17vh, 165px);
 }
