@@ -39,6 +39,7 @@ import { groupStuds } from './studGroups';
 import { BrickMesh } from './BrickMesh';
 import { Html } from '@react-three/drei';
 import type { ActiveEmote } from './builderReaction';
+import { LightOnSnow } from './LightOnSnow';
 import { BookCamera, WinterClearing } from './WinterClearing';
 import { LightingRig } from './LightingRig';
 import { Snowfall } from './Snowfall';
@@ -493,6 +494,7 @@ export function PlotScene({
         );
       })}
 
+      {heart.lit && windowLit && <LightOnSnow joining={Boolean(heart.frame?.joining)} />}
       {heart.frame && (
         <HeartWindow frame={heart.frame} tracks={grips} hand={hand} viewer={viewerSlot}
           onCarry={onCarry} remote={partnerPiece ? partnerCursor?.carry : undefined}
