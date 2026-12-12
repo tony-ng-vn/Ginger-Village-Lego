@@ -2,7 +2,7 @@ import type { PartnerHand } from '../lib/usePartnerHand';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, ChevronUp, Palette, RotateCw, Trash2 } from 'lucide-react';
 import { BuildingBook, fittingClue } from './BuildingBook';
-import { BuilderPortrait } from './Arrival';
+import { BuilderPortrait } from './BuilderPortrait';
 import {
   BRICK_CATALOG,
   BRICK_CATALOG_BY_KIND,

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { createPlot, saveBuilderSlot } from '../lib/api';
-import { Arrival, BuilderPortrait } from '../components/Arrival';
+import { Arrival } from '../components/Arrival';
+import { BuilderPortrait } from '../components/BuilderPortrait';
 import { StartHouseModal } from '../components/StartHouseModal';
 
 export function ClearingPage({

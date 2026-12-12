@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
-import { Arrival, BuilderPortrait } from './Arrival';
+import { Arrival } from './Arrival';
+import { BuilderPortrait } from './BuilderPortrait';
 import {
   MAX_NICKNAME_LENGTH,
   type BuilderProfile,

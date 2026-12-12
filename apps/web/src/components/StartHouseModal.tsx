@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { BuilderPortrait } from './Arrival';
+import { BuilderPortrait } from './BuilderPortrait';
 import { MAX_NICKNAME_LENGTH } from '@gingerbread/domain';
 
 interface StartHouseModalProps {

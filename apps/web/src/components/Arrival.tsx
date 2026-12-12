@@ -1,13 +1,8 @@
 import type { ReactNode } from 'react';
-import type { BuilderSlot } from '@gingerbread/domain';
 import { useReducedMotion } from '../lib/useReducedMotion';
 import { Canvas } from '@react-three/fiber';
 import { Snowfall } from '../three/Snowfall';
 import { CanvasErrorBoundary } from './CanvasErrorBoundary';
-
-export function BuilderPortrait({ slot }: { slot: BuilderSlot }) {
-  return <span className="baker" data-seat={slot} aria-hidden="true" />;
-}
 
 interface ArrivalProps {
   title: string;
@@ -18,7 +13,7 @@ interface ArrivalProps {
 
 export function Arrival({ title, instruction, children, cover }: ArrivalProps) {
   const still = useReducedMotion();
-  const length = title.length <= 18 ? 'short' : title.length <= 35 ? 'medium' : 'long';
+  const length = title.length <= 19 ? 'short' : title.length <= 35 ? 'medium' : 'long';
   return (
     <main className="arrival" data-testid={cover ? 'clearing' : undefined}>
       <div className="arrival-scene" aria-hidden="true" />
