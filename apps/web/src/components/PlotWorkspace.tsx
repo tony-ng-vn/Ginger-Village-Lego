@@ -57,6 +57,7 @@ export interface PlotWorkspaceProps {
   isMuted: boolean;
   onToggleMute: () => void;
   partnerOnline?: boolean;
+  reconnecting?: boolean;
   partnerCursor?: PartnerHand | null;
   activePings?: readonly ActiveSpotPing[];
   activeEmotes?: readonly ActiveFloatingEmote[];
@@ -88,6 +89,7 @@ export function PlotWorkspace({
   isMuted,
   onToggleMute,
   partnerOnline = false,
+  reconnecting = false,
   partnerCursor = null,
   activePings = [],
   activeEmotes = [],
@@ -267,7 +269,7 @@ export function PlotWorkspace({
   );
   // Both the mesh and the focusable spot can receive a placement.
   const handlePlaceGuidedTarget = async (target: BlueprintTarget) => {
-    if (held?.targetId !== target.targetId || pending.current === target.targetId || menuOpen) return;
+    if (reconnecting || menuOpen || held?.targetId !== target.targetId || pending.current === target.targetId) return;
     pending.current = target.targetId;
     try {
       const res = await onExecuteCommand({
@@ -608,13 +610,14 @@ export function PlotWorkspace({
 
       <div className="hud-layer">
         <header className="build-head">
-          <div className="nameplate" data-online={partnerOnline} data-holding={partnerHolding}>
+          <div className="nameplate" data-online={partnerOnline && !reconnecting} data-holding={partnerHolding}>
             <div className="partner-portrait">
               <BuilderPortrait slot={partnerSlot} />
             </div>
             <strong>{plot.title}</strong>
-            <span>
-              {partner ? `${partner} ${partnerOnline ? 'live' : 'away'}` : 'Waiting for a partner'}
+            <span aria-live="polite">
+              {reconnecting ? 'Reconnecting...' :
+                partner ? `${partner} ${partnerOnline ? 'live' : 'away'}` : 'Waiting for a partner'}
             </span>
           </div>
           <div className="hud-interactive">
@@ -812,6 +815,7 @@ export function PlotWorkspace({
             partner={partner}
             partnerHolding={partnerHolding}
             partnerAway={!partnerOnline}
+            reconnecting={reconnecting}
             held={Boolean(held)}
             onInvite={onOpenShareModal}
             onPick={(target) => {

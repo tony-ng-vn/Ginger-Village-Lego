@@ -19,6 +19,7 @@ interface BookProps {
   partner: string | undefined;
   partnerHolding: boolean;
   partnerAway?: boolean;
+  reconnecting?: boolean;
   held: boolean;
   onPick: (piece: BlueprintTarget) => void;
   onInvite?: () => void;
@@ -68,6 +69,7 @@ export function BuildingBook({
   partner,
   partnerHolding,
   partnerAway = false,
+  reconnecting = false,
   held,
   onPick,
   onInvite,
@@ -83,6 +85,7 @@ export function BuildingBook({
 
   function partnerAction() {
     if (!mine) return heart ? 'Your half is ready.' : 'Your part is in.';
+    if (reconnecting) return held ? 'Still in hand.' : 'One piece each.';
     if (!partner) return 'One piece each.';
     if (!theirs) return `${partner} is ready.`;
     if (partnerAway) return heart ? 'One half each.' : 'You can place yours.';
@@ -205,7 +208,9 @@ export function BuildingBook({
           held ? (
             <div className="holding">
               <Piece target={mine} />
-              <strong>{matching ? 'Match the shape' : drag ? 'Drop on the glow' : 'Tap the glow'}</strong>
+              <strong>
+                {reconnecting ? 'Hold on' : matching ? 'Match the shape' : drag ? 'Drop on the glow' : 'Tap the glow'}
+              </strong>
             </div>
           ) : (
             <button

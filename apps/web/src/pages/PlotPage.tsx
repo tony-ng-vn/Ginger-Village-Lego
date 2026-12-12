@@ -73,6 +73,7 @@ export function PlotPage({
   const plotRef = useRef<BuilderPlotView | null>(null);
   plotRef.current = plot;
   const lastCursor = useRef<Extract<WsClientMessage, { type: 'cursor_move' }> | null>(null);
+  const [reconnecting, setReconnecting] = useState(false);
   const [onlineSlots, setOnlineSlots] = useState<readonly BuilderSlot[]>([]);
   const { cursor: partnerCursor, update: setPartnerCursor } = usePartnerHand();
   const [activePings, setActivePings] = useState<ActiveSpotPing[]>([]);
@@ -328,6 +329,7 @@ export function PlotPage({
     if (!plot || !viewerSlot) return;
     const receive = (msg: WsServerMessage) => {
       if (msg.type === 'snapshot') {
+        setReconnecting(false);
         setPlot((prev) => prev && prev.latestSeq > msg.plot.latestSeq ? prev : msg.plot);
         setOnlineSlots(msg.onlineSlots);
       } else if (msg.type === 'event_applied') {
@@ -372,7 +374,7 @@ export function PlotPage({
       }
     };
     if (import.meta.env.MODE === 'site') {
-      const sync = browserSync(pairKey, viewerSlot, plot.latestSeq, receive);
+      const sync = browserSync(pairKey, viewerSlot, plot.latestSeq, receive, setReconnecting);
       sendRef.current = sync.send;
       notifyPeer.current = sync.notify;
       return () => {
@@ -426,6 +428,7 @@ export function PlotPage({
       ws.onclose = () => {
         if (!disposed) {
           sendRef.current = null;
+          setReconnecting(true);
           setPartnerCursor(null);
           setOnlineSlots([]);
           reconnectAttempt += 1;
@@ -555,6 +558,7 @@ export function PlotPage({
         isMuted={isMuted}
         onToggleMute={onToggleMute}
         partnerOnline={partnerOnline}
+        reconnecting={reconnecting}
         partnerCursor={partnerCursor}
         activePings={activePings}
         activeEmotes={activeEmotes}
