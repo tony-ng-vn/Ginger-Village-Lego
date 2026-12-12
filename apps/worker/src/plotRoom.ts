@@ -464,20 +464,10 @@ export class PlotRoom implements DurableObject {
     let nextState = transition.value.state;
     const emittedEvents = transition.value.emittedEvents;
 
-    // Advance lastSeenSeq for the acting Builder (if caught up to prior seq)
-    // and any currently connected online Builder who was already caught up to prevLatestSeq,
-    // so live co-play never triggers redundant Replay upon page refresh while preserving
-    // pending async Replay for returning Builders who have not acknowledged earlier events yet.
-    const onlineSlots = new Set(this.getOnlineSlots());
-    for (const candidateSlot of ['A', 'B'] as const) {
-      const profile = nextState.builders[candidateSlot];
-      if (!profile) continue;
-      const isActor = candidateSlot === slot;
-      const isLiveAndCaughtUp = onlineSlots.has(candidateSlot) && profile.lastSeenSeq >= prevLatestSeq;
-      const isActorCaughtUp = isActor && profile.lastSeenSeq >= prevLatestSeq;
-      if (isLiveAndCaughtUp || isActorCaughtUp) {
-        nextState = acknowledgeReplay(nextState, candidateSlot, nextState.latestSeq, now);
-      }
+    // Only the author knows the move at save time. A connected partner can
+    // still lose the broadcast or close the tab before finishing a replay.
+    if (state.builders[slot].lastSeenSeq >= prevLatestSeq) {
+      nextState = acknowledgeReplay(nextState, slot, nextState.latestSeq, now);
     }
 
     nextState = await this.saveState(nextState);
