@@ -135,7 +135,7 @@ test('a one-use link restores a builder on another device without leaking into i
     expect(await fresh.evaluate(t => [history.state, localStorage, sessionStorage, document.body.innerText]
       .some(item => JSON.stringify(item).includes(t)), token)).toBe(false);
     await fresh.getByTestId('build-menu').tap();
-    await fresh.getByRole('button', { name: 'Private link' }).tap();
+    await fresh.getByRole('button', { name: 'House invitation' }).tap();
     expect((await fresh.getByTestId('pair-link-input').inputValue()) === invite).toBe(true);
     await fresh.getByRole('button', { name: 'Close' }).tap();
     await fresh.getByTestId('build-menu').tap();

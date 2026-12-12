@@ -704,7 +704,7 @@ export function PlotWorkspace({
                       onOpenShareModal?.();
                     }}
                   >
-                    Private link
+                    House invitation
                   </button>
                   {welcoming && !roofLifted && (
                     <button

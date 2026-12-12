@@ -203,7 +203,7 @@ export function SharePairLinkModal({
     try {
       await navigator.share({
         title: 'Build a Gingerbread House with me!',
-        text: 'I have half the pieces. Will you build the other half?',
+        text: partnerJoined ? 'Here is our house.' : 'I have half the pieces. Will you build the other half?',
         url: pairUrl,
       });
     } catch (error) {
@@ -289,16 +289,11 @@ export function BuilderKeyModal({ pairKey, pairUrl, name, slot, onClose, onLeave
       <BuilderPortrait slot={slot} />
       <h2>{leaving ? 'Change builder?' : 'Your seat, ' + name}</h2>
       {leaving ? (
-        <>
-          <p>This signs you out here. Both seats and the house stay saved.</p>
-          <p>Save your private link first if this is your only device.</p>
-        </>
-      ) : (
-        <p>This device remembers you. Save a private link to return as {name} on another device.</p>
-      )}
+        <p>Your seat stays saved. Keep a private link before signing out of your only device.</p>
+      ) : !key && <p>This device remembers you. Save a link to return on another device.</p>}
       {key ? (
         <>
-          <small>Keep this link to yourself. Anyone who uses it can take your seat. It works once.</small>
+          <small>Keep this one-use link private. It opens your seat on another device.</small>
           <input className="cozy-input" ref={input} readOnly aria-label="Your one-use link"
             onFocus={event => event.currentTarget.select()} value={key} />
           <button className="brick-button" data-seat={slot} onClick={handleCopy} aria-live="polite">

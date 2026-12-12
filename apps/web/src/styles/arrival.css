@@ -430,3 +430,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) { .brick-button { transition: none; } }
+
+@media (max-height: 635px) {
+  .invitation-dialog .invitation-note { gap: 8px; padding-block: 13px 7px; }
+  .invitation-dialog .baker { height: 58px; }
+  .invitation-dialog .invitation-picture { height: 85px; margin-top: -13px; }
+}
