@@ -24,11 +24,17 @@ type WebAudioWindow = Window & {
   webkitOfflineAudioContext?: typeof OfflineAudioContext;
 };
 
-// Pitch, volume, and decay give the melody a little phrasing on a fixed beat.
+const WALK_VOICES = {
+  ruby: { pan: -0.4, attack: 0.009, decayScale: 1, partial: 2.01, partialLevel: 0.28, partialDecay: 0.18 },
+  mint: { pan: 0.4, attack: 0.006, decayScale: 0.86, partial: 2.73, partialLevel: 0.24, partialDecay: 0.13 },
+} as const;
+type WalkVoice = keyof typeof WALK_VOICES;
+
+// Each pluck keeps its original pitch and beat as the builders trade phrases.
 const MUSIC_BOX_NOTES = [
-  null, [76, 0.037, 0.66], [79, 0.040, 0.68], [84, 0.034, 0.74], null,
-  [79, 0.033, 0.62], [76, 0.035, 0.65], [74, 0.029, 0.59],
-  [69, 0.033, 0.68], [72, 0.036, 0.72], [74, 0.027, 0.61], null,
+  null, ['ruby', 76, 0.037, 0.66], ['ruby', 79, 0.040, 0.68], ['ruby', 84, 0.034, 0.74], null,
+  ['mint', 79, 0.033, 0.62], ['mint', 76, 0.035, 0.65], ['mint', 74, 0.029, 0.59],
+  ['ruby', 69, 0.033, 0.68], ['mint', 72, 0.036, 0.72], ['ruby', 74, 0.027, 0.61], null,
 ] as const;
 const beatMs = 460;
 export const homeChordMs = beatMs * (MUSIC_BOX_NOTES.length + 1);
@@ -83,6 +89,28 @@ function ringWindowVoice(
   scheduleTone(ctx, output, pitch, start, duration, level, 0.023);
   scheduleTone(ctx, output, pitch * 2, start, 0.32, level * 0.2, 0.014);
   scheduleTone(ctx, output, pitch * 2.73, start, 0.18, level * glass, 0.01);
+}
+
+function pluckWalkNote(
+  ctx: AudioContext, output: AudioNode, voice: WalkVoice, midi: number,
+  start: number, level: number, decay: number,
+): void {
+  const pitch = midiToHz(midi);
+  const tine = WALK_VOICES[voice];
+  // A brief upper mode carries the strike on a phone, then leaves the soft pitched tail.
+  scheduleTone(ctx, output, pitch, start, decay * tine.decayScale, level, tine.attack);
+  scheduleTone(ctx, output, pitch * tine.partial, start, tine.partialDecay, level * tine.partialLevel, 0.005);
+}
+
+function panWalkVoice(ctx: AudioContext, output: AudioNode, voice: WalkVoice, start: number, home: number): AudioNode {
+  const pan = ctx.createStereoPanner?.();
+  if (!pan) return output;
+  const position = WALK_VOICES[voice].pan;
+  pan.pan.setValueAtTime(position, start);
+  pan.pan.setValueAtTime(position, start + beatMs * 8 / 1000);
+  pan.pan.linearRampToValueAtTime(0, home);
+  pan.connect(output);
+  return pan;
 }
 
 class CozyAudioEngine {
@@ -346,15 +374,14 @@ class CozyAudioEngine {
     ringWindowVoice(ctx, mix, 67, start + 0.33, 0.009, 1.08);
   }
 
-  private playHomeCadence(): void {
-    if (document.hidden) return;
+  private playHomeCadence(ctx: AudioContext, mix: AudioNode, start: number): void {
     // The two window pitches return over the C from the start of the walk.
-    for (const [midi, volume, delay] of [[48, 0.047, 0], [72, 0.035, 0], [79, 0.026, 0.02],
-      [64, 0.033, 0.14], [67, 0.020, 0.34]] as const) {
-      const pitch = midiToHz(midi);
-      this.playTone(pitch, 1.8, 'sine', volume, delay, 0.032);
-      this.playTone(pitch * 2.01, 0.45, 'sine', volume * 0.17, delay, 0.022);
-    }
+    scheduleTone(ctx, mix, midiToHz(48), start, 1.8, 0.040, 0.032);
+    scheduleTone(ctx, mix, midiToHz(60), start, 0.65, 0.012, 0.022);
+    pluckWalkNote(ctx, mix, 'ruby', 72, start, 0.034, 1.7);
+    pluckWalkNote(ctx, mix, 'mint', 79, start + 0.02, 0.028, 1.62);
+    scheduleTone(ctx, mix, midiToHz(64), start + 0.14, 1.55, 0.022, 0.019);
+    scheduleTone(ctx, mix, midiToHz(67), start + 0.34, 1.32, 0.013, 0.017);
   }
 
   /** Gentle un-snap pop when removing a Brick */
@@ -408,29 +435,31 @@ class CozyAudioEngine {
 
   public playLightsOnFinale(): void {
     if (this.muted || this.musicTimer !== null || typeof document === 'undefined' || document.hidden) return;
-    const opening = [[48, 0.048, 0.018, 0.96], [55, 0.042, 0.014, 0.90],
-      [64, 0.046, 0.009, 0.88], [67, 0.037, 0.007, 0.82]] as const;
-    opening.forEach(([midi, volume, overtone, decay], i) => {
-      const pitch = midiToHz(midi);
-      this.playTone(pitch, decay, 'sine', volume, i * 0.14, 0.027);
-      this.playTone(pitch * 2, 0.32, 'sine', overtone, i * 0.14 + 0.02, 0.018);
+    // The timer only guards against replay. The mix fade cancels the queued notes on silence.
+    this.musicTimer = setInterval(() => this.stopMusicBox(), homeChordMs);
+    const ctx = this.ensureContext();
+    if (ctx?.state !== 'running') return;
+
+    const mix = this.output(ctx);
+    const start = ctx.currentTime;
+    const home = start + homeChordMs / 1000;
+    const voices = {
+      ruby: panWalkVoice(ctx, mix, 'ruby', start, home),
+      mint: panWalkVoice(ctx, mix, 'mint', start, home),
+    };
+    scheduleTone(ctx, mix, midiToHz(48), start, 0.96, 0.039, 0.026);
+    scheduleTone(ctx, mix, midiToHz(60), start, 0.36, 0.015, 0.011);
+    pluckWalkNote(ctx, mix, 'ruby', 55, start + 0.14, 0.034, 0.90);
+    pluckWalkNote(ctx, voices.ruby, 'ruby', 64, start + 0.28, 0.040, 0.88);
+    pluckWalkNote(ctx, voices.mint, 'mint', 67, start + 0.42, 0.034, 0.82);
+
+    MUSIC_BOX_NOTES.forEach((note, index) => {
+      if (!note) return;
+      const [voice, midi, level, decay] = note;
+      const beat = start + (index + 1) * beatMs / 1000;
+      pluckWalkNote(ctx, voices[voice], voice, midi, beat, level, decay);
     });
-    let beat = 0;
-    this.musicTimer = setInterval(() => {
-      if (this.muted || document.hidden) return this.stopMusicBox();
-      if (beat === MUSIC_BOX_NOTES.length) {
-        this.stopMusicBox();
-        this.playHomeCadence();
-        return;
-      }
-      const note = MUSIC_BOX_NOTES[beat++];
-      if (note != null) {
-        const [midi, volume, decay] = note;
-        const pitch = midiToHz(midi);
-        this.playTone(pitch, decay, 'sine', volume, 0, 0.024);
-        this.playTone(pitch * 2, 0.25, 'sine', volume * 0.20, 0.01, 0.018);
-      }
-    }, beatMs);
+    this.playHomeCadence(ctx, mix, home);
   }
 
   private stopMusicBox(): void {
