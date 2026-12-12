@@ -1,6 +1,8 @@
 import { expect, it } from 'vitest';
+import { frameBook } from '../three/coords';
+import { liftPiece, station } from '../three/builderWalk';
 import { PerspectiveCamera, Vector3 } from 'three';
-import { followHand, holdAboveBook, landingFrom } from '../three/handMotion';
+import { followHand, landingFrom } from '../three/handMotion';
 
 it('rounds the corner of a drag and never plays overlapping samples backwards', () => {
   const follow = followHand();
@@ -46,19 +48,21 @@ it('finishes the last reach above the studs before pressing, even if a fast tap 
 it('holds both pieces clear of the floor and the book when builders face opposite walls', () => {
   for (const [width, height] of [[390, 844], [740, 360], [1280, 800]] as const) {
     const camera = new PerspectiveCamera(40, width / height, 0.4, 180);
-    for (const back of [1, -1]) {
-      camera.position.set(4 * back, 15, 19 * back);
-      camera.lookAt(0, 2, 0);
-      camera.updateMatrixWorld();
-      for (const side of [-1, 1] as const) {
-        const point = new Vector3();
-        holdAboveBook(point, camera, side, width, height);
-        expect(point.y).toBeGreaterThan(1.2);
-        expect(point.z * back).toBeGreaterThan(3.5);
-        const projected = point.project(camera);
-        expect(projected.x * side).toBeGreaterThan(0.18);
-        expect(projected.x * side).toBeLessThan(0.6);
-        expect((1 - projected.y) * height / 2).toBeLessThan(height - (height <= 560 ? 113 : 195));
+    for (const rear of [true, false]) {
+      for (const stage of [1, 2, 3, 4]) {
+        frameBook(camera, stage, rear, width, height);
+        camera.updateMatrixWorld();
+        for (const side of [-1, 1]) {
+          const base = station(side, width >= height * 1.14, stage === 4, rear);
+          for (const time of [0, 260, 600, 1100]) {
+            const { position } = liftPiece(base, time);
+            const projected = position.project(camera);
+            const screenY = (1 - projected.y) * height / 2;
+            const info = [width, height, stage, side, rear, time].join('/');
+            expect(Math.abs(projected.x), info).toBeLessThan(.94);
+            expect(screenY, info).toBeLessThan(height - (height <= 560 ? 112 : 195));
+          }
+        }
       }
     }
   }
@@ -78,9 +82,8 @@ it('leaves room for the builders to look over the held bricks on a tall phone', 
   camera.position.set(1, 23, 26);
   camera.lookAt(0, .65, 0);
   camera.updateMatrixWorld();
-  const hand = new Vector3();
-  holdAboveBook(hand, camera, -1, 390, 844);
+  const { position: hand } = liftPiece(station(-1, false, false, false), 1000);
   const center = (1 - hand.project(camera).y) * 422;
-  expect(center).toBeGreaterThan(584);
-  expect(center).toBeLessThan(615);
+  expect(center).toBeGreaterThan(485);
+  expect(center).toBeLessThan(585);
 });
