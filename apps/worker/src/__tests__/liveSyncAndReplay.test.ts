@@ -131,7 +131,7 @@ describe('Dual-Client Live WebSocket Co-Play & Async Replay Convergence', () => 
           targetId: t.targetId,
           grid: t.grid,
           rotation: t.requiredRotation,
-          now: new Date().toISOString(),
+          now: '2026-12-01T10:00:00Z',
         },
       });
       const reply = await wsA.waitForMessage(
