@@ -1,5 +1,5 @@
 import { liftPiece, returnCorner, station, wideTable, type walkHome } from './builderWalk';
-import { Box3, MathUtils, Vector3, type Camera, type PerspectiveCamera } from 'three';
+import { Box3, MathUtils, Vector3, type Camera, PerspectiveCamera } from 'three';
 import {
   PLOT_GRID_SIZE,
   getRotatedFootprint,
@@ -224,4 +224,12 @@ export function frameBook(camera: PerspectiveCamera, view: ReturnType<typeof boo
   camera.setViewOffset(width, screenHeight, 0, offset, width, screenHeight);
   camera.lookAt(0, height, 0);
   camera.updateProjectionMatrix();
+}
+
+export function postcardCamera() {
+  const camera = new PerspectiveCamera(39, 1440 / 840, .4, 180);
+  camera.position.set(3.3, 8.1, 21);
+  camera.lookAt(0, 4, 0);
+  camera.updateMatrixWorld();
+  return camera;
 }

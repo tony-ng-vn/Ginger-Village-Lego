@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'react';
 import type { BuilderTrack } from './builderTrack';
-import { useFrame, useThree } from '@react-three/fiber';
-import { PerspectiveCamera, SRGBColorSpace, WebGLRenderTarget, type Scene, type WebGLRenderer } from 'three';
+import { postcardCamera } from './coords';
+import { useFrame } from '@react-three/fiber';
+import { SRGBColorSpace, WebGLRenderTarget, type Scene, type WebGLRenderer } from 'three';
 
 export interface PostcardPrinter {
   save: (first: string, second: string, count: number) => void;
@@ -13,9 +14,7 @@ const height = 840;
 // Render one frame at print resolution. The player's camera and the live drawing
 // buffer stay untouched, and neither the invitation nor the interface is in the shot.
 function photograph(renderer: WebGLRenderer, scene: Scene) {
-  const camera = new PerspectiveCamera(39, width / height, .4, 180);
-  camera.position.set(3.3, 8.1, 21);
-  camera.lookAt(0, 4, 0);
+  const camera = postcardCamera();
   const target = new WebGLRenderTarget(width, height, { colorSpace: SRGBColorSpace, samples: 4 });
   const previous = renderer.getRenderTarget();
   const pixels = new Uint8Array(width * height * 4);
