@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { BuilderPortrait } from './BuilderPortrait';
 import { MAX_NICKNAME_LENGTH } from '@gingerbread/domain';
 
@@ -8,6 +8,13 @@ interface StartHouseModalProps {
 }
 
 export function StartHouseModal({ onClose, onCreate }: StartHouseModalProps) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  useLayoutEffect(() => {
+    const node = dialog.current!;
+    node.showModal();
+    return () => node.close();
+  }, []);
+
   const [nickname, setNickname] = useState('');
   const [title, setTitle] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -31,7 +38,11 @@ export function StartHouseModal({ onClose, onCreate }: StartHouseModalProps) {
   };
 
   return (
-    <div className="modal-backdrop invitation-backdrop" role="dialog" aria-modal="true" aria-label="Start a House">
+    <dialog ref={dialog} className="start-dialog" aria-label="Start a house"
+      onCancel={(event) => {
+        event.preventDefault();
+        if (!submitting) onClose();
+      }}>
       <form className="invitation-note" onSubmit={handleSubmit}>
         <BuilderPortrait slot="A" />
         <h2>Start a house</h2>
@@ -80,6 +91,6 @@ export function StartHouseModal({ onClose, onCreate }: StartHouseModalProps) {
         </button>
         <button type="button" className="text-link" onClick={onClose} disabled={submitting}>Cancel</button>
       </form>
-    </div>
+    </dialog>
   );
 }
