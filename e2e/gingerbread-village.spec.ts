@@ -446,6 +446,25 @@ test.describe('Gingerbread Village End-to-End Journeys', () => {
       await expect(page.getByTestId('heart-A')).toBeVisible();
       await expect(page.getByTestId('heart-B')).toBeVisible();
     }
+    // Visibility alone passes for a name that rises above the top of the screen.
+    await Promise.all(pair.map(async page => {
+      const visible = await page.evaluate(async () => {
+        const since = performance.now();
+        const labels = Array.from(document.querySelectorAll<HTMLElement>('[data-testid="heart-A"], [data-testid="heart-B"]'));
+        const header = document.querySelector('.build-head')!;
+        const book = document.querySelector('.book')!;
+        do {
+          await new Promise(requestAnimationFrame);
+          for (const label of labels) {
+            const box = label.getBoundingClientRect();
+            if (box.top < header.getBoundingClientRect().bottom || box.bottom > book.getBoundingClientRect().top ||
+                box.left < 0 || box.right > innerWidth) return [label.textContent, box.left, box.top];
+          }
+        } while (performance.now() - since < 1300);
+        return labels.length;
+      });
+      expect(visible).toBe(2);
+    }));
     await noahPage.getByTestId('place-brick').click();
     await expect(noahPage.getByTestId('waiting')).toBeVisible();
     await expect(miaPage.getByTestId('heart-B')).toHaveAttribute('data-grip', 'ready');
