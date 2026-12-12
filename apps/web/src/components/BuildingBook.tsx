@@ -1,4 +1,4 @@
-import { useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import {
   BRICK_CATALOG_BY_KIND,
   type BlueprintTarget,
@@ -89,18 +89,35 @@ export function BuildingBook({
     return heart ? 'One half each.' : `Building with ${partner}.`;
   }
 
-  function release() {
+  const release = useCallback(() => {
     if (aligned.current) delete aligned.current.dataset.aligned;
     aligned.current = null;
     if (hand.current && press.current) hand.current.releasedAt = performance.now();
     setDrag(false);
     press.current = null;
-  }
+  }, [hand]);
+
+  const cancelDrag = useCallback(() => {
+    if (!press.current) return;
+    // Preserve the pickup, but a delayed pointer-up must not place the brick.
+    release();
+    hand.current = null;
+  }, [hand, release]);
+
+  useEffect(() => {
+    const pause = () => { if (document.hidden) cancelDrag(); };
+    window.addEventListener('pagehide', cancelDrag);
+    document.addEventListener('visibilitychange', pause);
+    return () => {
+      window.removeEventListener('pagehide', cancelDrag);
+      document.removeEventListener('visibilitychange', pause);
+    };
+  }, [cancelDrag]);
 
   useEffect(() => {
     release();
     hand.current = null;
-  }, [mine]);
+  }, [mine, hand, release]);
 
   function fitAt(x: number, y: number) {
     const hit = document.elementFromPoint(x, y)?.closest<HTMLButtonElement>('button[data-fit]');
@@ -178,8 +195,8 @@ export function BuildingBook({
           }
           release();
         }}
-        onLostPointerCapture={release}
-        onPointerCancel={release}
+        onLostPointerCapture={cancelDrag}
+        onPointerCancel={cancelDrag}
       >
         {mine ? (
           held ? (
