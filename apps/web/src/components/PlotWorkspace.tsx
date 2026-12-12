@@ -189,8 +189,13 @@ export function PlotWorkspace({
 
   useEffect(() => {
     if (heldId && !held) setHeldId(null);
-    if (!held) onCursorMove?.({ brickKind: null, grid: null, rotation: 0, targetId: null });
-  }, [held, heldId, onCursorMove]);
+    if (!held) {
+      // A save can resolve just before the last frame of the old mesh. Let that
+      // frame keep walking until the placed brick takes over.
+      if (pending.current !== mine?.targetId) pending.current = null;
+      onCursorMove?.({ brickKind: null, grid: null, rotation: 0, targetId: null });
+    }
+  }, [held, heldId, mine?.targetId, onCursorMove]);
 
   const shareCell = useCallback((grid: GridCoord | null) => {
     const decorating = customizing && toolMode === 'build' && grid;
@@ -288,6 +293,7 @@ export function PlotWorkspace({
     const checking = setTimeout(() => {
       if (pending.current === target.targetId) setPlacement({ id: target.targetId, phase: 'checking' });
     }, 800);
+    let saved = false;
     try {
       const res = await onExecuteCommand({
         type: 'place_brick',
@@ -301,6 +307,7 @@ export function PlotWorkspace({
         layer: target.layer,
       });
       if (pending.current !== target.targetId) return;
+      saved = res.ok;
       setPlacement(res.ok ? null : { id: target.targetId, phase: 'retry' });
       if (res.ok) setHeldId(id => id === target.targetId ? null : id);
       else {
@@ -309,7 +316,7 @@ export function PlotWorkspace({
       }
     } finally {
       clearTimeout(checking);
-      if (pending.current === target.targetId) pending.current = null;
+      if (!saved && pending.current === target.targetId) pending.current = null;
     }
   };
 
