@@ -1,0 +1,13 @@
+# Local checks for the hosted Worker without Durable Objects.
+name = "gingerbread-site"
+main = "src/index.ts"
+compatibility_date = "2025-04-01"
+
+[[d1_databases]]
+binding = "VILLAGE_DB"
+database_name = "ginger-village-db"
+database_id = "00000000-0000-0000-0000-000000000000"
+
+[[r2_buckets]]
+binding = "SURPRISE_PHOTOS"
+bucket_name = "ginger-surprise-photos"
