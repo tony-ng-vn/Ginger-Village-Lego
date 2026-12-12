@@ -110,6 +110,48 @@ if (process.env.GINGER_HOSTED === '1') {
     }
   });
 
+  test('an interrupted phone skips missed sounds and plays the next real pickup', async ({ browser, request }) => {
+    const left = await browser.newPage({ ...phone, reducedMotion: 'reduce' });
+    const right = await browser.newPage(phone);
+    try {
+      await left.addInitScript(() => {
+        const NativeContext = AudioContext;
+        window.AudioContext = class extends NativeContext {
+          constructor(options?: AudioContextOptions) {
+            super(options);
+            Object.assign(window, { speakers: this });
+          }
+        };
+        const start = AudioBufferSourceNode.prototype.start;
+        AudioBufferSourceNode.prototype.start = function (...args) {
+          const key = this.context.state === 'running' ? 'heard' : 'queued';
+          document.body.dataset[key] = String(Number(document.body.dataset[key] ?? 0) + 1);
+          return start.apply(this, args);
+        };
+      });
+      await joinPair(request, left, right, true);
+      // Simulate the browser refusing to resume audio until the next touch.
+      await left.evaluate(async () => {
+        const ctx: AudioContext = Reflect.get(window, 'speakers');
+        await ctx.suspend();
+        ctx.resume = async () => {};
+      });
+      await right.getByTestId('pick-brick').tap();
+      await expect(left.getByText('Milo', { exact: true })).toBeVisible();
+      await right.getByTestId('place-brick').tap();
+      await expect(left.getByText('Milo is ready.')).toBeVisible();
+      await left.evaluate(() => new Promise<void>(resolve =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+      await expect(left.locator('body')).not.toHaveAttribute('data-queued', /.+/, { timeout: 500 });
+      await left.evaluate(() => Reflect.deleteProperty(Reflect.get(window, 'speakers'), 'resume'));
+      await left.getByTestId('pick-brick').tap();
+      await expect(left.locator('body')).toHaveAttribute('data-heard', '1', { timeout: 1500 });
+      await expect(left.locator('body')).not.toHaveAttribute('data-queued', /.+/);
+    } finally {
+      await Promise.all([left.context().close(), right.context().close()]);
+    }
+  });
+
   test('a phone catches up with the laptop and hears only the last pair of snaps', async ({ browser, request }) => {
     const left = await browser.newPage({ ...phone, reducedMotion: 'reduce' });
     const right = await browser.newPage(phone);
