@@ -28,22 +28,29 @@ class CozyAudioEngine {
   private readonly variations = new Map<Contact, number>();
   private recordings: AudioBuffer | null = null;
   private loading = false;
+  private waitingPickup?: { at: number; studs: number; screenX: number };
   private musicTimer: ReturnType<typeof setInterval> | null = null;
 
   private ensureContext(): AudioContext | null {
-    if (this.muted || typeof window === 'undefined') return null;
-    if (!this.ctx) {
+    if (this.muted || typeof window === 'undefined' || document.hidden) return null;
+    if (!this.ctx || this.ctx.state === 'closed') {
       const Ctor =
         window.AudioContext ?? (window as WebAudioWindow).webkitAudioContext;
       if (!Ctor) return null;
       try {
-        this.ctx = new Ctor({ latencyHint: 'interactive' });
+        const ctx = new Ctor({ latencyHint: 'interactive' });
+        this.ctx = ctx;
+        ctx.onstatechange = () => {
+          if (ctx !== this.ctx || ctx.state !== 'running') return;
+          const touch = this.waitingPickup;
+          this.waitingPickup = undefined;
+          if (touch && performance.now() - touch.at < 70) {
+            this.playContact('pickup', touch.studs, false, touch.screenX);
+          }
+        };
       } catch {
         return null;
       }
-    }
-    if (this.ctx.state === 'suspended') {
-      void this.ctx.resume().catch(() => {});
     }
     return this.ctx;
   }
@@ -64,7 +71,9 @@ class CozyAudioEngine {
   }
 
   public unlock(): void {
-    this.ensureContext();
+    if (this.muted) return;
+    const ctx = this.ensureContext();
+    if (ctx && ctx.state !== 'running') void ctx.resume().catch(() => {});
     void this.preload();
   }
 
@@ -75,6 +84,7 @@ class CozyAudioEngine {
   public setMuted(nextMuted: boolean): boolean {
     this.muted = nextMuted;
     if (this.muted) {
+      this.waitingPickup = undefined;
       this.stopMusicBox();
     } else {
       this.unlock();
@@ -100,7 +110,7 @@ class CozyAudioEngine {
     delaySec = 0,
   ): void {
     const ctx = this.ensureContext();
-    if (!ctx) return;
+    if (ctx?.state !== 'running') return;
 
     const start = ctx.currentTime + delaySec;
     const osc = ctx.createOscillator();
@@ -122,10 +132,17 @@ class CozyAudioEngine {
 
   public playContact(kind: Contact, studs = 2, partner = false, screenX = 0): number {
     const index = this.variations.get(kind) ?? 0;
-    this.variations.set(kind, index + 1);
     const take = recordedTake(kind, index, studs);
     const ctx = this.ensureContext();
-    if (!ctx || document.hidden || !this.recordings) return take.lockMs;
+    if (!ctx || !this.recordings) return take.lockMs;
+    // The audio clock stops during an interruption. Only the touch that woke
+    // it can still be timely when it starts again.
+    if (ctx.state !== 'running') {
+      if (kind === 'pickup' && !partner) this.waitingPickup = { at: performance.now(), studs, screenX };
+      return take.lockMs;
+    }
+    this.waitingPickup = undefined;
+    this.variations.set(kind, index + 1);
 
     const source = ctx.createBufferSource();
     source.buffer = this.recordings;
@@ -243,6 +260,7 @@ class CozyAudioEngine {
 
   public dispose(): void {
     this.stopMusicBox();
+    this.waitingPickup = undefined;
     this.recordings = null;
     if (this.ctx) {
       void this.ctx.close().catch(() => {});

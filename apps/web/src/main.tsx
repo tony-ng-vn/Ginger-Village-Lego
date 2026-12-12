@@ -8,9 +8,11 @@ import './styles/arrival.css';
 import { App } from './App';
 import { cozyAudio } from './lib/audio';
 
-// Decode without opening the speakers. The first actual gesture unlocks playback.
+// A phone may need another gesture to restart audio after an interruption.
 void cozyAudio.preload();
-window.addEventListener('click', () => cozyAudio.unlock(), { once: true, capture: true });
+for (const gesture of ['pointerdown', 'keydown', 'click']) {
+  window.addEventListener(gesture, () => cozyAudio.unlock(), { capture: true, passive: true });
+}
 
 const rootEl = document.getElementById('root');
 if (!rootEl) {
