@@ -25,7 +25,7 @@ describe('pixelTextures, audio, and 3D coordinates', () => {
     cozyAudio.setMuted(false);
   });
 
-  it('generates cached NearestFilter SRGB CanvasTextures without mipmaps', () => {
+  it('keeps pixel edges sharp up close and filters distant patterns between mip levels', () => {
     const texA = getPixelTexture('gingerbread', '#B66B36', '#8E4B20', '#FFF8EC');
     const texB = getPixelTexture('gingerbread', '#B66B36', '#8E4B20', '#FFF8EC');
     const texC = getPixelTexture('peppermint', '#D93644', '#FFFDF9', '#FFF8F0');
@@ -33,8 +33,8 @@ describe('pixelTextures, audio, and 3D coordinates', () => {
     expect(texA).toBe(texB);
     expect(texA).not.toBe(texC);
     expect(texA.magFilter).toBe(THREE.NearestFilter);
-    expect(texA.minFilter).toBe(THREE.NearestFilter);
-    expect(texA.generateMipmaps).toBe(false);
+    expect(texA.minFilter).toBe(THREE.LinearMipmapLinearFilter);
+    expect(texA.generateMipmaps).toBe(true);
     expect(texA.colorSpace).toBe(THREE.SRGBColorSpace);
   });
 
