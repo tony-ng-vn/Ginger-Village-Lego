@@ -92,7 +92,8 @@ export function browserSync(
       release = setTimeout(finishRelease, 550);
       return;
     }
-    inTransit = Boolean(hand?.targetId && (hand.carry?.grip === 'aligned' || hand.carry?.grip === 'drag'));
+    // A tap can save before the builder has taken the first step of a drag.
+    inTransit = Boolean(hand?.targetId && hand.carry);
     receive({ type: 'presence_update', onlineSlots: ['A', 'B'], cursors: hand ? { [other]: hand } : {} });
   }, refresh);
 
