@@ -13,13 +13,11 @@ vi.mock('three', async () => {
 
 extend(THREE);
 
-type Press = LastPress & { times?: Partial<Record<'A' | 'B', number>> };
-
-const idle: Press = { slot: 'A', time: -Infinity };
-const both: Press = { slot: 'B', time: 1200, times: { A: 1000, B: 1200 } };
+const idle: LastPress = { slot: 'A', time: -Infinity };
+const both: LastPress = { slot: 'B', time: 1200, times: { A: 1000, B: 1200 } };
 
 async function atGarland(still: boolean, run: (frame: (
-  press: Press, now: number, twinkle?: number,
+  press: LastPress, now: number, twinkle?: number,
 ) => number[][]) => void) {
   vi.stubGlobal('matchMedia', () => Object.assign(new EventTarget(), { matches: still }));
   const now = vi.spyOn(performance, 'now');
@@ -29,7 +27,7 @@ async function atGarland(still: boolean, run: (frame: (
     size: { width: 390, height: 780, top: 0, left: 0 },
     frameloop: 'never',
   });
-  const press: Press = { ...idle };
+  const press: LastPress = { ...idle };
   let store!: ReturnType<typeof root.render>;
   try {
     await act(async () => { store = root.render(<Garland press={press} />); });
@@ -54,8 +52,8 @@ async function atGarland(still: boolean, run: (frame: (
 }
 
 it.each(['A', 'B'] as const)('keeps both sweeps moving when %s seats first', async (firstSlot) => {
-  const first: Press = { slot: firstSlot, time: 1000 };
-  const second: Press = { slot: firstSlot === 'A' ? 'B' : 'A', time: 1120 };
+  const first: LastPress = { slot: firstSlot, time: 1000 };
+  const second: LastPress = { slot: firstSlot === 'A' ? 'B' : 'A', time: 1120 };
   const pair = { ...second, times: { [first.slot]: first.time, [second.slot]: second.time } };
   const firstBulb = firstSlot === 'A' ? 6 : 14;
   const secondBulb = firstSlot === 'A' ? 18 : 2;
@@ -106,7 +104,7 @@ it('builds and fades one honey pulse where staggered sweeps cross', async () => 
 
 it('keeps the legacy single sweep and leaves it independent of an old press', async () => {
   await atGarland(false, frame => {
-    const single: Press = { slot: 'B', time: 1500 };
+    const single: LastPress = { slot: 'B', time: 1500 };
     const sweep = frame(single, 1750);
     expect(sweep).not.toEqual(frame(idle, 1750));
     expect(frame({ ...single, times: { A: 1000 } }, 1750)).toEqual(sweep);

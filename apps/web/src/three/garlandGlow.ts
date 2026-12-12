@@ -1,8 +1,6 @@
 import { MathUtils, type BufferAttribute } from 'three';
 import type { LastPress } from './builderGesture';
 
-export type GarlandPress = LastPress & { times?: Partial<Record<'A' | 'B', number>> };
-
 const travelMs = 580;
 const { lerp, smoothstep } = MathUtils;
 
@@ -15,7 +13,7 @@ function softEdge(distance: number, width: number) {
 }
 
 // Without a press clock, paint steady fairy lights for reduced motion.
-export function writeGarlandGlow(colors: BufferAttribute, seconds = 0, press?: GarlandPress, now = 0) {
+export function writeGarlandGlow(colors: BufferAttribute, seconds = 0, press?: LastPress, now = 0) {
   const ageA = now - (press?.times?.A ?? (press?.slot === 'A' ? press.time : -Infinity));
   const ageB = now - (press?.times?.B ?? (press?.slot === 'B' ? press.time : -Infinity));
   const gap = Math.abs(ageA - ageB);

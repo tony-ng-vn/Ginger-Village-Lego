@@ -3,7 +3,8 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { useReducedMotion } from '../lib/useReducedMotion';
-import { writeGarlandGlow, type GarlandPress } from './garlandGlow';
+import type { LastPress } from './builderGesture';
+import { writeGarlandGlow } from './garlandGlow';
 import { paint } from './miniatures';
 
 export const glowMap = (() => {
@@ -54,7 +55,7 @@ const cord = new THREE.QuadraticBezierCurve3(
 );
 
 // One draw for the moving light, regardless of how many bulbs are on the wire.
-export function Garland({ press }: { press: GarlandPress }) {
+export function Garland({ press }: { press: LastPress }) {
   const still = useReducedMotion();
   const lights = useMemo(() => {
     const positions = [];
