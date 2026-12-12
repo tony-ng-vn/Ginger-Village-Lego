@@ -132,7 +132,7 @@ export function BuildingBook({
           const { clientX: x, clientY: y, pointerId } = event;
           press.current = { x, y, pointerId };
           hand.current = {
-            x, y, aligned: false, pickedAt: performance.now(), releasedAt: null,
+            x, y, dragged: false, aligned: false, pickedAt: performance.now(), releasedAt: null,
             bookTop: event.currentTarget.getBoundingClientRect().top,
           };
           // The page owns the pointer while the pickup button turns into an illustration.
@@ -154,6 +154,7 @@ export function BuildingBook({
               cozyAudio.playContact('align');
             }
           }
+          hand.current.dragged = true;
           hand.current.x = x;
           hand.current.y = y;
           hand.current.aligned = Boolean(spot);

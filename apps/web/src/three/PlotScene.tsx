@@ -273,8 +273,8 @@ export function PlotScene({
 
   return (
     <Canvas
-      onCreated={({ get }) => {
-        pickup.current = piece => firstTouch(get(), piece, hand.current);
+      onCreated={() => {
+        pickup.current = piece => firstTouch(grips[piece.kit], piece, hand.current);
       }}
       shadows
       dpr={[1, 1.6]}
