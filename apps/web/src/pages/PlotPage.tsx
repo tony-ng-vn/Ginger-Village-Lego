@@ -99,6 +99,7 @@ export function PlotPage({
     const { brickId } = brick;
     const now = performance.now();
     setJustPlacedMap((prev) => ({ ...prev, [brickId]: now }));
+    // Keep the individual model until the longest trip and the press have both finished.
     setTimeout(() => {
       setJustPlacedMap((prev) => {
         if (prev[brickId] !== now) return prev;
@@ -106,7 +107,7 @@ export function PlotPage({
         delete next[brickId];
         return next;
       });
-    }, 500);
+    }, replay || !brick.targetId ? 500 : 1400);
   }, []);
 
   // Privacy hygiene: <meta name="robots" content="noindex, nofollow"> + title

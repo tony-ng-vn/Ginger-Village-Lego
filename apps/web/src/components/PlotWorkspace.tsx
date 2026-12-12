@@ -1,7 +1,7 @@
 import type { PartnerHand } from '../lib/usePartnerHand';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, ChevronUp, Palette, RotateCw, Trash2 } from 'lucide-react';
-import { BuildingBook, fittingClue } from './BuildingBook';
+import { BuildingBook, fittingClue, type TakeBrick } from './BuildingBook';
 import { BuilderPortrait } from './BuilderPortrait';
 import {
   BRICK_CATALOG,
@@ -118,6 +118,7 @@ export function PlotWorkspace({
   const [menuOpen, setMenuOpen] = useState(false);
   const [heldId, setHeldId] = useState<string | null>(null);
   const hand = useRef<Hand['current']>(null);
+  const take = useRef<TakeBrick>(null);
   const pickup = useRef<((piece: BlueprintTarget) => BrickCarry) | null>(null);
   const sharePiece = (piece: BlueprintTarget, carry: BrickCarry) => {
     onCursorMove?.({
@@ -125,7 +126,7 @@ export function PlotWorkspace({
       targetId: piece.targetId, carry,
     });
   };
-  const pending = useRef(false);
+  const pending = useRef<string | null>(null);
   const [customizing, setCustomizing] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [composerAnchor, setComposerAnchor] = useState<SurpriseAnchor | null>(null);
@@ -262,8 +263,8 @@ export function PlotWorkspace({
   );
   // Both the mesh and the focusable spot can receive a placement.
   const handlePlaceGuidedTarget = async (target: BlueprintTarget) => {
-    if (held?.targetId !== target.targetId || pending.current || menuOpen) return;
-    pending.current = true;
+    if (held?.targetId !== target.targetId || pending.current === target.targetId || menuOpen) return;
+    pending.current = target.targetId;
     try {
       const res = await onExecuteCommand({
         type: 'place_brick',
@@ -283,7 +284,7 @@ export function PlotWorkspace({
       }
       setHeldId((id) => (id === target.targetId ? null : id));
     } finally {
-      pending.current = false;
+      if (pending.current === target.targetId) pending.current = null;
     }
   };
 
@@ -524,6 +525,9 @@ export function PlotWorkspace({
             viewerName={plot.builders[plot.viewerSlot]?.nickname ?? 'You'}
             hand={hand}
             pickup={pickup}
+            pending={pending}
+            take={take}
+            step={step}
             stage={plot.stage}
             mode={plot.mode}
             viewerSlot={plot.viewerSlot}
@@ -789,6 +793,7 @@ export function PlotWorkspace({
           </section>
         ) : step && toolMode === 'build' ? (
           <BuildingBook
+            take={take}
             heart={Boolean(heart.frame)}
             hand={hand}
             step={step}

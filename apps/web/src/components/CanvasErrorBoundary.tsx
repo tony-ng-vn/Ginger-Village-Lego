@@ -3,6 +3,7 @@ import { Component, type ErrorInfo, type ReactNode } from 'react';
 interface Props {
   children: ReactNode;
   fallbackTitle?: string;
+  fallback?: ReactNode;
 }
 
 interface State {
@@ -29,6 +30,7 @@ export class CanvasErrorBoundary extends Component<Props, State> {
 
   public render(): ReactNode {
     if (this.state.hasError) {
+      if (this.props.fallback !== undefined) return this.props.fallback;
       return (
         <div
           style={{

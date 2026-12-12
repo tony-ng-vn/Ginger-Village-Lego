@@ -1,0 +1,173 @@
+.cover {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  height: 100%;
+  text-align: center;
+  color: #fff9e8;
+  background: linear-gradient(#001730, #02345a 23%, #143854 48%, #b7b4c6 69%, #45577c 94%, #243359);
+}
+
+.cover-cottage {
+  position: absolute;
+  width: min(199vw, 112svh);
+  aspect-ratio: 1672 / 941;
+  left: 50%;
+  top: 51%;
+  transform: translate(-70.6%, -48%);
+  background: url('../assets/winters-eve.webp') center / cover;
+  mask-image: linear-gradient(transparent, #000 10% 86%, transparent);
+  pointer-events: none;
+}
+
+.cover-cottage::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 70.6% 34%, #ffbf4a9c, transparent 10%),
+    radial-gradient(circle at 59.5% 55%, #ffb34585, transparent 9%),
+    radial-gradient(circle at 82.5% 55%, #ffb34585, transparent 9%);
+  mix-blend-mode: screen;
+  opacity: .55;
+}
+
+.cover-stage {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.cover-page {
+  position: relative;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: max(3.9svh, env(safe-area-inset-top)) 12px max(2.6svh, env(safe-area-inset-bottom));
+  pointer-events: none;
+}
+
+.cover h1 {
+  width: min(88vw, 43svh);
+  margin: 0 auto;
+  filter: drop-shadow(0 7px 8px #0c061862) drop-shadow(0 2px 0 #301517b8);
+}
+
+.cover h1 img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.cover header p {
+  margin: clamp(6px, 1.2svh, 15px) 0 0;
+  font: 680 clamp(1.03rem, min(5vw, 2.45svh), 1.52rem)/1.2 var(--story);
+  letter-spacing: -.016em;
+  color: #fff2d6;
+  text-shadow: 0 2px 4px #031426, 0 1px 9px #042637;
+}
+
+.cover footer {
+  display: grid;
+  gap: clamp(9px, 1.4svh, 18px);
+  justify-items: center;
+  pointer-events: auto;
+}
+
+.cover footer .brick-button {
+  min-width: min(70vw, 318px);
+  min-height: clamp(52px, 7.75svh, 73px);
+  font: 760 clamp(1.25rem, 3svh, 1.81rem)/1 var(--story);
+  letter-spacing: -.025em;
+  border-radius: 26px;
+  border: 3px solid #fff1c7;
+  background: linear-gradient(#ec4744 0%, #c72238 62%, #a0102b);
+  box-shadow: inset 0 2px #ff8d6f, 0 3px 0 #cb8247, 0 7px 0 #60232a, 0 11px 19px #1a0b2a78;
+  text-shadow: 0 2px #7f1428;
+}
+
+.cover footer .brick-button::after {
+  content: '';
+  position: absolute;
+  inset: 5px;
+  border-radius: 19px;
+  border: 1px dashed #ffdfaa9c;
+}
+
+.cover footer .text-link {
+  color: #fff8ea;
+  text-decoration-color: #ffe8b699;
+  text-shadow: 0 1px 6px #051831;
+  font-size: clamp(1rem, 2.1svh, 1.22rem);
+  text-underline-offset: 5px;
+}
+
+.cover footer .brick-button:active { transform: translateY(4px); }
+
+.cover footer .brick-button:focus-visible,
+.cover footer .text-link:focus-visible {
+  outline: 3px solid #fff6d6;
+  outline-offset: 6px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .cover-cottage::before { animation: window-light 12s ease infinite; }
+  .cover footer .brick-button { transition: transform .16s, filter .16s; }
+  .cover footer .brick-button:hover { filter: brightness(1.09); }
+}
+
+@keyframes window-light {
+  0%, 28%, 75%, 100% { opacity: .07; }
+  33% { opacity: 1; }
+  39%, 64% { opacity: .5; }
+}
+
+@media (min-aspect-ratio: 28/25) {
+  .cover-cottage {
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    transform: none;
+    mask-image: none;
+    background-size: 100% 100%;
+  }
+
+  .cover-cottage::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(ellipse 36% 68% at 18% 54%, #001329cc, transparent),
+      linear-gradient(90deg, #04142666, transparent 60%);
+  }
+
+  .cover-page {
+    justify-content: center;
+    width: 47%;
+    gap: clamp(21px, 5.1svh, 65px);
+    padding: 0 0 4svh 2.5vw;
+  }
+
+  .cover h1 { width: min(41vw, 76svh); }
+  .cover header p {
+    font-size: clamp(1.18rem, min(2.3vw, 3.3svh), 2.32rem);
+    margin-top: 2.65svh;
+  }
+  .cover footer .brick-button { min-width: min(29vw, 52svh, 356px); }
+}
+
+@media (max-height: 650px) {
+  .cover-page { padding-block: max(2.4svh, env(safe-area-inset-top)) max(5px, env(safe-area-inset-bottom)); }
+  .cover footer { gap: 6px; }
+  .cover footer .brick-button { min-height: 48px; font-size: 1.2rem; }
+  .cover footer .text-link { font-size: .96rem; }
+}
+
+@media (max-height: 440px) {
+  .cover h1 { width: min(39vw, 69svh); }
+  .cover header p { font-size: clamp(.94rem, 4.6svh, 1.13rem); }
+  .cover-page { gap: 4svh; }
+}

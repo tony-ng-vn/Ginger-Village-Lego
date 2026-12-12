@@ -1,6 +1,6 @@
 {
   "name": "gingerbread-village",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@12.28.0",
@@ -8,6 +8,7 @@
     "dev:worker": "pnpm --filter @gingerbread/worker dev",
     "dev:web": "pnpm --filter @gingerbread/web dev",
     "build": "pnpm -r build",
+    "build:vercel": "pnpm --filter @gingerbread/web exec vite build --mode site --outDir build && cp apps/web/vercel.json apps/web/build/vercel.json",
     "build:site": "pnpm --filter @gingerbread/web exec vite build --mode site --outDir build && node apps/worker/scripts/build-site.mjs",
     "test": "pnpm -r test",
     "typecheck": "pnpm -r typecheck",

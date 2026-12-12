@@ -1,0 +1,42 @@
+import { expect, test } from '@playwright/test';
+
+test('a slow save lets the partner see the walk and a rejected placement leaves the brick in hand', async ({ browser, request }) => {
+  const create = await request.post('/api/plots', { data: { nickname: 'Ruby' } });
+  const { pairKey } = await create.json();
+  await request.post('/api/plots/' + pairKey + '/claim', { data: { slot: 'B', nickname: 'Mint' } });
+  const phone = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true };
+  const left = await browser.newPage(phone);
+  const right = await browser.newPage(phone);
+  let release!: () => void;
+  const delay = new Promise<void>(resolve => { release = resolve; });
+  try {
+    await Promise.all([left, right].map(async (page, index) => {
+      await page.goto('/plot/' + pairKey);
+      await page.getByTestId(index ? 'pick-builder-b-btn' : 'pick-builder-a-btn').tap();
+    }));
+    await expect(left.getByText('Mint live')).toBeVisible();
+    await left.route('**/commands', async route => {
+      await delay;
+      await route.fulfill({ status: 409, json: { error: { message: 'Try that brick again.' } } });
+    }, { times: 1 });
+    await left.getByTestId('loose-piece').tap();
+    const name = right.getByText('Ruby', { exact: true });
+    await expect(name).toHaveAttribute('data-grip', 'held');
+    const height = async () => (await name.boundingBox())!.y;
+    // On the first page the open studs are on the far side of the table.
+    await left.getByTestId('place-brick').tap();
+    await expect.poll(height, { timeout: 3000 }).toBeLessThan(286);
+    await expect(left.getByTestId('waiting')).toHaveCount(0);
+    await expect(right.getByTestId('book-step')).toHaveText('Step 1 of 115');
+    release();
+    await expect(left.getByText('Try that brick again.')).toBeVisible();
+    await expect.poll(height).toBeGreaterThan(320);
+    await left.getByTestId('place-brick').tap();
+    await expect(left.getByTestId('waiting')).toBeVisible();
+    await expect(name).toHaveCount(0);
+    await expect(right.getByTestId('pick-brick')).toBeEnabled();
+  } finally {
+    release();
+    await Promise.all([left.context().close(), right.context().close()]);
+  }
+});

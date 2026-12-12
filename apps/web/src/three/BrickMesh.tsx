@@ -11,7 +11,9 @@ import {
   type GridCoord,
   type RotationDeg,
 } from '@gingerbread/domain';
-import { landingFrom, type GripPose } from './handMotion';
+import type { BuilderTrack } from './builderTrack';
+import { turnTo } from './builderWalk';
+import { landingFrom } from './handMotion';
 import { Fir } from './Fir';
 import { Steam } from './Steam';
 import { Lantern } from './Lanterns';
@@ -35,7 +37,7 @@ export interface BrickMeshProps {
   roofLifted?: boolean;
   ghostMode?: GhostVisualMode;
   justPlacedAt?: number;
-  grip?: { pose: GripPose; slot: BuilderSlot; targetId: string; partner: boolean };
+  grip?: { pose: BuilderTrack; guided: boolean; slot: BuilderSlot; targetId: string; partner: boolean };
   onContact?: () => number;
   onSeat?: (reducedMotion: boolean) => void;
   highlightRemovable?: boolean;
@@ -133,7 +135,10 @@ export function BrickMesh({
   const still = useMemo(() => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches, []);
 
   const mitten = useRef<THREE.Group>(null);
-  const landing = useRef<{ at: number; path: ReturnType<typeof landingFrom> } | null>(null);
+  const landing = useRef<{
+    at: number;
+    path: ReturnType<typeof landingFrom> | ReturnType<BuilderTrack['send']>;
+  } | null>(null);
 
   const primary = variant.primaryHex;
   const accent = variant.accentHex;
@@ -160,6 +165,8 @@ export function BrickMesh({
     const group = groupRef.current;
     if (!group) return;
     group.position.set(wx, wy, wz);
+    group.rotation.y = rotY;
+    group.scale.setScalar(1);
 
     if (justPlacedAt !== undefined && !isGhost) {
       const now = performance.now();
@@ -169,12 +176,22 @@ export function BrickMesh({
           const { pose, slot, partner, targetId } = grip;
           const seen = pose.targetId === targetId && justPlacedAt - pose.time < 700;
           const hover = new THREE.Vector3(wx, wy + HOVER_HEIGHT, wz);
-          const path = landingFrom(hover, seen ? pose.position : partner ? null : hover, slot);
+          const path = grip.guided ? pose.send(targetId, hover, justPlacedAt)
+            : landingFrom(hover, seen ? pose.position : partner ? null : hover, slot);
           landing.current = { at: justPlacedAt, path };
         }
         const path = landing.current.path;
         if (elapsed < path.duration) {
-          path.move(group.position, elapsed);
+          if ('hold' in path) {
+            const load = path.at(elapsed);
+            const straight = THREE.MathUtils.smoothstep(elapsed, path.duration * .43, path.duration);
+            group.position.copy(load.position);
+            group.rotation.y += turnTo(path.twist, 0, straight);
+            group.scale.setScalar(THREE.MathUtils.lerp(path.scale, 1, straight));
+            path.hold(load, now);
+          } else {
+            path.move(group.position, elapsed);
+          }
           return;
         }
         elapsed -= path.duration;
@@ -202,6 +219,10 @@ export function BrickMesh({
       } else {
         group.position.y += seatPose(elapsed, still).height;
       }
+      const path = landing.current?.path;
+      if (grip && path && 'hold' in path && !current?.seated) {
+        path.hold({ position: group.position, yaw: grip.pose.yaw }, now);
+      }
     }
 
     // 3. Subtle twinkle for fairy lights / candles in Cozy Night
@@ -217,7 +238,7 @@ export function BrickMesh({
         }
       });
     }
-  });
+  }, -2);
 
   const ghostColor = ghostMode === 'valid' ? '#49d98b' : '#ffb137';
   const ghostOpacity = ghostMode === 'valid' ? 0.56 : 0.68;
@@ -940,7 +961,7 @@ export function BrickMesh({
       onPointerOver={isLiftedRoof ? undefined : onPointerOver}
       onPointerOut={isLiftedRoof ? undefined : onPointerOut}
     >
-      {grip && !still && (
+      {grip && !grip.guided && !still && (
         <group rotation={[0, -rotY, 0]}>
           <group ref={mitten}>
             <HandGrip slot={grip.slot} width={getRotatedFootprint(def.footprint, rotation).w} height={h} />

@@ -1,3 +1,4 @@
+import { liftPiece, returnCorner, station, wideTable } from './builderWalk';
 import { Box3, MathUtils, Vector3, type Camera, type PerspectiveCamera } from 'three';
 import {
   PLOT_GRID_SIZE,
@@ -130,4 +131,57 @@ export function frameVillage(
 export function porchFrame(start: number, width: number, height: number) {
   const floor = height < 570 ? 30 : width <= height ? 26 : 28;
   return { distance: Math.min(start, Math.max(floor, start * .79)), pitch: .226, yaw: .086 };
+}
+
+// Fit the handoff at the near edge as well as the uppermost far corner.
+// This depends on the usable height between the nameplate and the open book.
+export function bookView(section: number, width: number, screenHeight: number) {
+  const height = section === 1 ? .65 : section === 2 ? 1.85 : section === 3 ? 4.15 : 3.29;
+  const pitch = section === 1 ? .715 : section === 2 ? .648 : section === 3 ? .54 : .375;
+  const narrow = !wideTable(width, screenHeight);
+  const yaw = section === 1 ? .048 : section === 2 ? (narrow ? .085 : .137)
+    : section === 3 && narrow ? .235 : .313;
+  const aspect = width / screenHeight;
+  const focus = screenHeight / (2 * Math.tan(MathUtils.degToRad(20)));
+  const compact = screenHeight <= 560;
+  const floor = compact ? 103 : MathUtils.clamp(112 + screenHeight * .11, 184, 215);
+  const header = compact ? 53 : 79;
+  const offset = (floor - header) * .5;
+  const half = Math.max(70, (screenHeight - floor - header) * .5);
+  let distance = Math.max(section === 1 ? 19 : section === 2 ? 20.7 : section === 3 ? 22 : 29,
+    (section <= 2 ? 15.9 : section === 3 ? 19 : 23.5) / aspect);
+  function fit(x: number, y: number, z: number, radius: number) {
+    const across = x * Math.cos(yaw) - z * Math.sin(yaw);
+    const depth = x * Math.sin(yaw) + z * Math.cos(yaw);
+    const up = (y - height) * Math.cos(pitch) - depth * Math.sin(pitch);
+    const near = (y - height) * Math.sin(pitch) + depth * Math.cos(pitch);
+    distance = Math.max(distance, near + focus * Math.max(
+      (Math.abs(up) + radius) / half, (Math.abs(across) + radius) * 2 / width,
+    ));
+  }
+  const high = section === 1 ? 1 : section === 2 ? 4 : 9;
+  for (const side of [-1, 1]) {
+    fit(side * 4, high, -4, .24);
+    if (section >= 3) fit(side * 2.5, 10, -3, .22);
+    if (section === 5) continue;
+    if (narrow && (section === 2 || section === 3)) {
+      fit(side * returnCorner.x, section === 2 ? 3.65 : 5.25, returnCorner.z, .6);
+    }
+    const base = station(side, wideTable(width, screenHeight), section > 3, false);
+    fit(base.x, 0, base.z, .34);
+    fit(base.x, 1.4, base.z, .9);
+    const brick = liftPiece(base, 0).position;
+    fit(brick.x, brick.y, brick.z, .75);
+  }
+  return { height, distance, offset, pitch, yaw };
+}
+
+export function frameBook(camera: PerspectiveCamera, view: ReturnType<typeof bookView>,
+  rear: boolean, width: number, screenHeight: number) {
+  const { height, distance, pitch, yaw, offset } = view;
+  camera.position.setFromSphericalCoords(distance, Math.PI / 2 - pitch, yaw + (rear ? Math.PI : 0));
+  camera.position.y += height;
+  camera.setViewOffset(width, screenHeight, 0, offset, width, screenHeight);
+  camera.lookAt(0, height, 0);
+  camera.updateProjectionMatrix();
 }

@@ -14,8 +14,7 @@
   color: #fff6da;
 }
 
-.arrival-scene,
-.arrival-weather {
+.arrival-scene {
   position: absolute;
   inset: 0;
   pointer-events: none;
@@ -201,28 +200,6 @@
 
 .take-seat[aria-busy=true] .brick-button { filter: brightness(1.14); }
 
-.welcome-pair {
-  width: min(92%, 84svh);
-  bottom: max(18svh, 113px);
-}
-
-.welcome-pair .baker { height: min(32svh, 49vw); }
-
-.front-step {
-  position: absolute;
-  inset: auto 0 max(1.4svh, env(safe-area-inset-bottom));
-  display: grid;
-  justify-content: center;
-  justify-items: center;
-  gap: 7px;
-}
-
-.front-step .brick-button {
-  min-width: min(69vw, 295px);
-  min-height: var(--button-height);
-  font-size: clamp(1.15rem, 2.85svh, 1.55rem);
-}
-
 .text-link {
   padding: 10px 14px;
   min-height: 44px;
@@ -236,6 +213,19 @@
   cursor: pointer;
 }
 
+.start-dialog {
+  border: 0;
+  padding: 12px;
+  width: min(100%, 451px);
+  max-width: 100%;
+  max-height: 100dvh;
+  background: transparent;
+  overflow: visible;
+}
+
+.start-dialog .invitation-note { margin-inline: auto; }
+
+.start-dialog::backdrop,
 .invitation-backdrop {
   z-index: 56;
   padding: 12px;
@@ -316,7 +306,6 @@
   .arrival-title { top: max(2.5svh, env(safe-area-inset-top)); }
   .arrival-title h1 { font-size: min(8.1svh, 6.7vw); }
   .arrival-title[data-length="long"] h1 { font-size: min(4svh, 4vw); }
-  .welcome-pair { bottom: 11%; }
 }
 
 @media (min-aspect-ratio: 17/10) {
@@ -338,9 +327,6 @@
 
 @media (max-height: 565px) and (orientation: landscape) {
   .arrival { --foot: max(6svh, 16px); }
-  .front-step { gap: 3px; }
-  .front-step .brick-button { min-width: 0; font-size: 1rem; min-height: 43px; }
-  .front-step .text-link { font-size: .92rem; padding-block: 3px; }
   .arrival-title { top: 2svh; height: 26svh; gap: 5px; }
   .arrival-title h1 { font-size: 8.2svh; }
   .arrival-title p { font-size: 1rem; }

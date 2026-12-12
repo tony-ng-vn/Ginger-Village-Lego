@@ -8,7 +8,7 @@ The last two pieces are the lights.
 
 ## How to play
 
-Open the game in a browser and choose **Start a house**.
+Open [Gingerbread Village](https://gingerbread-village-omega.vercel.app) in a browser and choose **Start a house**.
 Enter a nickname, then use **Copy invitation** or **Share** to invite one person.
 The home page starts a new house.
 The invitation opens the house you started together.
@@ -19,19 +19,24 @@ The invitation marks your partner's seat with "Here now" when they join.
 Only share the invitation with someone you trust.
 A [direct connection](https://www.w3.org/TR/webrtc/#revealing-ip-addresses) can reveal your network address to the other builder.
 
-Tap a piece in the book and tap its glowing spot, or drag the piece to the ring.
+Pick up the brick by your builder's boots or on the right page of the book.
+Tap the matching glow to watch Ruby or Mint carry it over, or drag the brick there yourself.
 During a drag the ring turns green when you can let go.
 You can also use Tab and Enter.
 Press and hold to lift the brick above the page.
 The game uses [recordings of real bricks](docs/brick-sounds.md) for the pickup and snap.
 One builder wears red mittens and the other wears teal.
-Watch the name above your partner's mitten as they move a piece.
+Your partner's name follows their builder while they carry a piece.
+A builder can start walking while the room checks a placement.
+If it fails, the brick stays in hand for another try.
 You hear their pickup and snap a little more quietly than your own.
 If you miss, drag again from the book or tap the glowing spot.
 The piece settles on the loudest click.
 Use the menu or press M to mute sounds.
 Your browser saves that setting if it allows local storage.
-Reduced motion skips the lift and press.
+Reduced motion skips the walk and the press.
+On page 91, each builder brings half a heart to the window.
+The first half waits for the second, even if you come back later.
 
 When two spots light up, match your piece to the shape.
 If you try your partner's spot, the book gives you a clue.
@@ -105,6 +110,19 @@ pnpm build
 # Run full Playwright E2E suite against live local Wrangler + Vite
 pnpm test:e2e
 ```
+
+## Vercel deployment
+
+Run `pnpm build:vercel` at the repository root.
+The command builds the browser game and copies the routing rules into `apps/web/build`.
+Deploy that directory to the `gingerbread-village` project with the Vercel CLI.
+Keep local configuration and credentials outside the directory you upload.
+
+The game makes invitation links on the domain where you open the house.
+The `/plot/:key` and `/village` routes open the game directly.
+The `/api/:path*` rewrite in `apps/web/vercel.json` forwards room requests to the existing Worker on ChatGPT Sites.
+Leave that service running while Vercel uses it for saved houses, private photos and pairing.
+The preview image shared with messaging apps contains no player or room data.
 
 ## Browser hosting without Durable Objects
 

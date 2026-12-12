@@ -1,6 +1,7 @@
+import type { TakeBrick } from '../components/BuildingBook';
 import type { PartnerGrip } from '../lib/usePartnerHand';
 import { useEffect, useMemo, useRef, type MutableRefObject } from 'react';
-import { useFrame, type RootState } from '@react-three/fiber';
+import { useFrame, useThree, type RootState } from '@react-three/fiber';
 import { Box3, Group, MathUtils, Vector3 } from 'three';
 import {
   BRICK_CATALOG_BY_KIND, getRotatedFootprint, type BlueprintTarget, type BrickCarry, type BrickKind,
@@ -11,17 +12,20 @@ import { HOVER_HEIGHT } from '../lib/brickFeedback';
 import { useReducedMotion } from '../lib/useReducedMotion';
 import { BrickMesh } from './BrickMesh';
 import { carryPoint, gridToWorldCenter } from './coords';
-import { holdAboveBook, type GripPose } from './handMotion';
-import { HandGrip } from './Mitten';
+import { Html } from '@react-three/drei';
+import type { BuilderTrack } from './builderTrack';
+import { approachYaw, builderAt, liftPiece, station, turnTo, wideTable } from './builderWalk';
+import type { GripPose } from './handMotion';
+import { HandGrip, wool } from './Mitten';
 import { useHandMotion, type ShareCarry } from './useHandMotion';
 
 export type Hand = MutableRefObject<{
   x: number;
   y: number;
   bookTop: number;
-  pickedAt: number;
   releasedAt: number | null;
   aligned: boolean;
+  dragged: boolean;
 } | null>;
 
 function projectTouch(point: Vector3, { camera, size }: Pick<RootState, 'camera' | 'size'>,
@@ -35,29 +39,70 @@ function projectTouch(point: Vector3, { camera, size }: Pick<RootState, 'camera'
 }
 
 // Start on the actual touch, before the new mesh exists. Only share its 3D position.
-export function firstTouch(scene: RootState, target: BlueprintTarget, pointer: Hand['current']): BrickCarry {
+export function firstTouch(track: BuilderTrack, target: BlueprintTarget, pointer: Hand['current']): BrickCarry {
   if (!pointer || target.brickKind === 'heart_left' || target.brickKind === 'heart_right') {
     return { grip: 'held', points: [] };
   }
-  const { footprint } = BRICK_CATALOG_BY_KIND[target.brickKind];
-  const point = new Vector3(...gridToWorldCenter(target.grid, footprint, target.requiredRotation));
-  point.y += HOVER_HEIGHT;
-  projectTouch(point, scene, pointer);
+  const point = liftPiece(track.base, 0, track.feet).position;
   return { grip: 'drag', points: [point.toArray()] };
 }
 
-export function CarriedBrick({ hand, target, isNight, onCarry, remote, name, pose }: {
+function carryScale(size: number, w: number, d: number, h: number) {
+  return Math.min(1, size * 1.14 / Math.max(w, d), 1.25 / h);
+}
+
+export function WaitingBrick({ target, isNight, rear, garden, take }: {
+  target: BlueprintTarget;
+  isNight: boolean;
+  rear: boolean;
+  garden: boolean;
+  take?: React.RefObject<TakeBrick>;
+}) {
+  const wide = useThree(state => wideTable(state.size.width, state.size.height));
+  const base = station(target.kit === 'A' ? -1 : 1, wide, garden, rear);
+  const { footprint } = BRICK_CATALOG_BY_KIND[target.brickKind];
+  const { w, d, h } = getRotatedFootprint(footprint, target.requiredRotation);
+  const origin = gridToWorldCenter(target.grid, footprint, target.requiredRotation);
+  const scale = carryScale(base.size, w, d, h);
+  const { position } = liftPiece(base, 0);
+  const yaw = base.yaw + (d > w ? Math.PI / 2 : 0);
+  position.y = h * scale / 2;
+  return (
+    <group position={position}>
+      <group scale={scale} rotation={[0, yaw, 0]}>
+        <group position={[-origin[0], -origin[1], -origin[2]]}>
+          <BrickMesh brickKind={target.brickKind} layer={target.layer} grid={target.grid}
+            rotation={target.requiredRotation} colorVariant={target.defaultColorVariant} isNight={isNight} />
+        </group>
+      </group>
+      {take && (
+        <Html center zIndexRange={[3, 2]}>
+          <div data-testid="loose-piece" aria-hidden="true"
+            style={{ width: 64, height: 52, touchAction: 'none', cursor: 'grab' }}
+            onPointerDown={event => {
+              // The same gesture must not rotate the camera under a moving brick.
+              event.stopPropagation();
+              take.current?.(event);
+            }} />
+        </Html>
+      )}
+    </group>
+  );
+}
+
+export function CarriedBrick({ hand, pending, target, isNight, onCarry, remote, name, pose }: {
   hand?: Hand;
+  pending?: React.RefObject<string>;
   target: BlueprintTarget;
   isNight: boolean;
   onCarry?: ShareCarry;
   remote?: PartnerGrip;
   name?: string;
-  pose: GripPose;
+  pose: BuilderTrack;
 }) {
   const ref = useRef<Group>(null);
   const model = useRef<Group>(null);
-  const lastHand = useRef<Hand['current']>(null);
+  const start = useRef(pose.feet);
   const started = useRef(0);
   const still = useReducedMotion();
   const motion = useHandMotion(onCarry);
@@ -70,6 +115,7 @@ export function CarriedBrick({ hand, target, isNight, onCarry, remote, name, pos
   const desired = useMemo(() => new Vector3(), []);
   const inverted = useMemo(() => origin.clone().negate(), [origin]);
   const partner = !hand;
+  const label = useRef<Group>(null);
   const side = target.kit === 'A' ? -1 : 1;
 
   useEffect(() => {
@@ -81,55 +127,78 @@ export function CarriedBrick({ hand, target, isNight, onCarry, remote, name, pos
     if (!group || !model.current) return;
     if (bounds.isEmpty()) bounds.setFromObject(model.current).translate(inverted).expandByScalar(0.08);
     const pointer = hand?.current ?? null;
-    const down = pointer?.releasedAt === null;
+    const down = pointer?.releasedAt === null && pointer.dragged;
     const now = performance.now();
-    const first = !started.current || lastHand.current !== pointer;
-    if (!started.current) started.current = now;
-    lastHand.current = pointer;
-    desired.copy(origin);
-    desired.y += HOVER_HEIGHT;
-    let tilt = 0;
+    const first = !started.current;
+    if (first) started.current = now;
+    const age = still ? 1000 : now - started.current;
     const moving = remote?.grip === 'drag';
     const aligned = pointer?.aligned || remote?.grip === 'aligned';
-    if (moving) {
+    const base = pose.base;
+    let yaw = base.yaw;
+    let tilt = 0;
+    desired.copy(origin);
+    desired.y += HOVER_HEIGHT;
+    const walking = pending?.current === target.targetId && !aligned && !still;
+    if (!partner && !walking) pose.cancelApproach(target.targetId);
+    if (aligned) {
+      yaw = approachYaw(base, desired);
+    } else if (walking) {
+      const step = pose.approach(target.targetId, desired, now);
+      desired.copy(step.position);
+      yaw = step.yaw;
+    } else if (moving) {
       desired.copy(group.position);
       motion.follow(desired, remote.points.current, now, still);
       tilt = 1;
-    } else if (pointer && down && !aligned) {
-      const lift = still ? 1 : 1 - (1 - Math.min(1, (now - pointer.pickedAt) / 115)) ** 3;
-      projectTouch(desired, { camera, size }, pointer, bounds, lift);
-      tilt = lift;
-    } else if (!aligned) {
-      holdAboveBook(desired, camera, side, size.width, size.height);
-      const reach = still || pointer ? 1 : MathUtils.smoothstep(now - started.current, 0, 255);
-      if (reach < 1) {
-        desired.y -= (1 - reach) * 1.7;
-        desired.z += (1 - reach) * 0.65;
-        tilt = 1 - reach;
-      }
+    } else if (down) {
+      projectTouch(desired, { camera, size }, pointer, bounds, 1);
+      tilt = 1;
+    } else {
+      const lift = liftPiece(base, age, start.current);
+      desired.copy(lift.position);
+      yaw = lift.yaw;
+      tilt = Math.sin(Math.min(1, age / 1000) * Math.PI);
     }
 
     const lag = first ? 0 : MathUtils.clamp(desired.x - group.position.x, -1, 1);
-    const blend = first || still || moving ? 1 : 1 - Math.exp(-delta * (down ? 38 : 19));
+    const blend = first || still || moving || walking ? 1 : 1 - Math.exp(-delta * (down ? 38 : 23));
     group.position.lerp(desired, blend);
-    const roll = still ? 0 : tilt * (0.065 * side - 0.12 * lag);
+    const roll = still ? 0 : tilt * (0.051 * side - 0.09 * lag);
     group.rotation.z += (roll - group.rotation.z) * blend;
-    group.rotation.y += ((still ? 0 : tilt * -0.13) - group.rotation.y) * blend;
-    pose.targetId = target.targetId;
-    pose.position.copy(group.position);
-    pose.time = now;
-    motion.publish(group.position, pointer, now);
-  });
+    const carrying = turnTo(pose.yaw, yaw, blend);
+    const facing = d > w ? Math.PI / 2 : 0;
+    group.rotation.y = turnTo(group.rotation.y, aligned ? 0 : carrying + facing, blend);
+    const scale = aligned ? 1 : carryScale(base.size, w, d, h);
+    group.scale.setScalar(MathUtils.lerp(group.scale.x, scale, blend));
+    pose.twist = group.rotation.y;
+    pose.scale = group.scale.x;
+    pose.carry(target.targetId, { position: group.position, yaw: carrying }, now);
+    if (label.current) {
+      const feet = builderAt(pose, base);
+      label.current.position.set(feet.x, feet.y + base.size * (2.58 - .16 * feet.bend), feet.z);
+    }
+    motion.publish(group.position, pointer, now, walking);
+  }, -3);
 
   return (
-    <group ref={ref} position={origin}>
-      <group ref={model} position={inverted}>
-        <BrickMesh brickKind={target.brickKind} layer={target.layer} grid={target.grid}
-          rotation={target.requiredRotation} colorVariant={target.defaultColorVariant}
-          isNight={isNight} />
+    <>
+      <group ref={ref} position={origin}>
+        <group ref={model} position={inverted}>
+          <BrickMesh brickKind={target.brickKind} layer={target.layer} grid={target.grid}
+            rotation={target.requiredRotation} colorVariant={target.defaultColorVariant}
+            isNight={isNight} />
+        </group>
       </group>
-      <HandGrip slot={target.kit} width={w} height={h} name={name} grip={remote?.grip ?? 'held'} />
-    </group>
+      {name && (
+        <group ref={label}>
+          <Html center zIndexRange={[4, 3]} pointerEvents="none" style={{ pointerEvents: 'none' }}>
+            <span className="heart-name hand-name" data-grip={remote?.grip ?? 'held'}
+              style={{ backgroundColor: wool[target.kit] }}>{name}</span>
+          </Html>
+        </group>
+      )}
+    </>
   );
 }
 

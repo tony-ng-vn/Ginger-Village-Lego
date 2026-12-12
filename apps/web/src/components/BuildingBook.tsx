@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useImperativeHandle, useRef, useState } from 'react';
 import {
   BRICK_CATALOG_BY_KIND,
   type BlueprintTarget,
@@ -8,7 +8,10 @@ import {
 import type { Hand } from '../three/CarriedBrick';
 import { cozyAudio } from '../lib/audio';
 
+export type TakeBrick = (event: React.PointerEvent<HTMLDivElement>) => void;
+
 interface BookProps {
+  take?: React.Ref<TakeBrick>;
   hand: Hand;
   heart?: boolean;
   step: NonNullable<ReturnType<typeof getBuildStep>>;
@@ -56,6 +59,7 @@ function Piece({ target }: { target: BlueprintTarget }) {
 }
 
 export function BuildingBook({
+  take,
   hand,
   heart,
   step,
@@ -112,6 +116,21 @@ export function BuildingBook({
     if (document.activeElement === document.body) pickup.current?.focus({ preventScroll: true });
   }, [mine, held]);
 
+  const leaf = useRef<HTMLDivElement>(null);
+  const begin: TakeBrick = (event) => {
+    if (!leaf.current || !mine || press.current || event.button !== 0 || !event.isPrimary) return;
+    const { clientX: x, clientY: y, pointerId } = event;
+    press.current = { x, y, pointerId };
+    hand.current = {
+      x, y, dragged: false, aligned: false, releasedAt: null,
+      bookTop: leaf.current.getBoundingClientRect().top,
+    };
+    // Capture on the page because the loose piece disappears on contact.
+    leaf.current.setPointerCapture(pointerId);
+    if (!held) onPick(mine);
+  };
+  useImperativeHandle(take, () => begin);
+
   return (
     <section className="book hud-interactive" data-seat={slot} aria-label="Building instructions" aria-live="polite">
       <div className="leaf" key={step.number}>
@@ -127,18 +146,8 @@ export function BuildingBook({
       <div
         className="leaf action"
         key={mine?.targetId ?? 'wait'}
-        onPointerDown={(event) => {
-          if (!mine || press.current || event.button !== 0 || !event.isPrimary) return;
-          const { clientX: x, clientY: y, pointerId } = event;
-          press.current = { x, y, pointerId };
-          hand.current = {
-            x, y, aligned: false, pickedAt: performance.now(), releasedAt: null,
-            bookTop: event.currentTarget.getBoundingClientRect().top,
-          };
-          // The page owns the pointer while the pickup button turns into an illustration.
-          event.currentTarget.setPointerCapture(pointerId);
-          if (!held) onPick(mine);
-        }}
+        ref={leaf}
+        onPointerDown={begin}
         onPointerMove={(event) => {
           if (!mine || press.current?.pointerId !== event.pointerId || !hand.current) return;
           const x = event.clientX;
@@ -154,6 +163,7 @@ export function BuildingBook({
               cozyAudio.playContact('align');
             }
           }
+          hand.current.dragged = true;
           hand.current.x = x;
           hand.current.y = y;
           hand.current.aligned = Boolean(spot);
