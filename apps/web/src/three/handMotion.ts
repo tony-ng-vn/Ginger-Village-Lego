@@ -29,7 +29,8 @@ export function followHand() {
       last = points;
     }
     const count = points.length - offset;
-    const duration = Math.min(110, 33 * count);
+    // Single samples are live frames. Restarting a tween every frame freezes the hand.
+    const duration = points.length === 1 ? 0 : Math.min(110, 33 * count);
     if (still || now - since >= duration) {
       position.set(...tip);
       return;

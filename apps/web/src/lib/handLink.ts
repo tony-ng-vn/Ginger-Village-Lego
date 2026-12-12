@@ -56,6 +56,7 @@ export function handLink(invitation: string, slot: BuilderSlot, changed: () => v
   let channel: RTCDataChannel | undefined;
   let latest: Cursor | null = null;
   let connected = false;
+  let deferred = false;
   let answered = false;
   let deadline: ReturnType<typeof setTimeout>;
   let pulse: ReturnType<typeof setInterval>;
@@ -67,7 +68,7 @@ export function handLink(invitation: string, slot: BuilderSlot, changed: () => v
     clearInterval(pulse);
     const old = pc;
     pc = channel = undefined;
-    connected = answered = false;
+    deferred = connected = answered = false;
     old?.close();
   }
 
@@ -82,7 +83,9 @@ export function handLink(invitation: string, slot: BuilderSlot, changed: () => v
     latest = cursor;
     if (channel?.readyState !== 'open') return;
     try {
-      channel.send(JSON.stringify(cursor));
+      // If the radio stalls, retain one current position until the send queue empties.
+      deferred = channel.bufferedAmount >= 2048;
+      if (!deferred) channel.send(JSON.stringify(cursor));
     } catch {
       retry();
     }
@@ -91,6 +94,11 @@ export function handLink(invitation: string, slot: BuilderSlot, changed: () => v
   function listen(connection: RTCPeerConnection, stream: RTCDataChannel) {
     if (connection !== pc || channel || stream.label !== 'hands') return stream.close();
     channel = stream;
+    let previous = '';
+    stream.bufferedAmountLowThreshold = 1024;
+    stream.onbufferedamountlow = () => {
+      if (pc === connection && deferred) send(latest);
+    };
     stream.onclose = () => { if (pc === connection) retry(); };
     stream.onopen = () => {
       if (pc !== connection) return;
@@ -106,9 +114,11 @@ export function handLink(invitation: string, slot: BuilderSlot, changed: () => v
       let packet;
       try { packet = JSON.parse(data); } catch { return; }
       if (packet !== null && packet?.type !== 'cursor_move') return;
-      const hand = packet && readCursor(other, packet);
       clearTimeout(deadline);
       deadline = setTimeout(retry, 5000);
+      if (data === previous) return;
+      previous = data;
+      const hand = packet && readCursor(other, packet);
       connected = true;
       failures = 0;
       show(hand?.grid ? hand : null);

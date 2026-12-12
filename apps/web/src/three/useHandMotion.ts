@@ -14,7 +14,7 @@ export function useHandMotion(share?: ShareCarry) {
     if (!share) return;
     const grip = pointer?.aligned ? 'aligned' : pointer?.releasedAt === null ? 'drag' : 'held';
     const last = sent.current;
-    if (last?.grip === grip && (grip !== 'drag' || now - last.time < 40)) return;
+    if (last?.grip === grip && (grip !== 'drag' || now - last.time < 15)) return;
     const rounded = (n: number) => Math.round(n * 100) / 100;
     const point: [number, number, number] = [rounded(position.x), rounded(position.y), rounded(position.z)];
     if (last?.grip === grip && point.every((value, i) => last.point[i] === value)) return;
