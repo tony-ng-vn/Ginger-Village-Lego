@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
-import { cpus, arch, platform } from 'node:os';
+import { cpus, arch, platform, loadavg } from 'node:os';
 import { setTimeout as delay } from 'node:timers/promises';
 import { chromium, webkit } from '@playwright/test';
 import { serve } from './server.mjs';
@@ -24,7 +24,7 @@ const phone = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isM
 const errors = [];
 const pages = {};
 const settings = { mode, scenario, steps, engine, rtt, platform: platform(), arch: arch(), cpu: cpus()[0]?.model,
-  node: process.version, commit: execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim() };
+  loadStart: loadavg(), node: process.version, commit: execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim() };
 const table = await serve({ root, socket, rtt });
 let browser;
 
@@ -131,6 +131,7 @@ try {
   else await build();
   assert.deepEqual(errors, []);
   const rows = table.rows.filter(row => row.phase !== 'verify');
+  settings.loadEnd = loadavg();
   const out = { settings, rows, pages };
   mkdirSync(dirname(output), { recursive: true });
   writeFileSync(output, JSON.stringify(out) + '\n');
