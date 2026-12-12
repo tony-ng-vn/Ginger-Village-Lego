@@ -158,3 +158,13 @@ test('the pair can save a picture of their finished house without publishing it'
     await phone.close();
   }
 });
+
+test('the postcard waits for both builders to walk into the picture', async ({ page, request }) => {
+  await page.goto(await finishedHouse(request));
+  await page.getByTestId('pick-builder-a-btn').click();
+  await page.getByTestId('lights-on-finale-banner').waitFor();
+  await page.getByTestId('build-menu').click();
+  const save = page.getByRole('button', { name: 'Save our postcard' });
+  await expect(save).toBeDisabled({ timeout: 1200 });
+  await expect(save).toBeEnabled({ timeout: 12_000 });
+});
