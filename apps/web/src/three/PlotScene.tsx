@@ -30,7 +30,7 @@ import {
 } from '@gingerbread/domain';
 import { Postcard, type PostcardPrinter } from './Postcard';
 import { Steam } from './Steam';
-import { chimneyVent } from './chimney';
+import { chimneyVent, firelight } from './chimney';
 import { HeartWindow } from './HeartWindow';
 import type { useHeartPage } from '../lib/useHeartPage';
 import { CarriedBrick, DecorationHand, WaitingBrick, soundPickup, type Hand, type TouchPoint } from './CarriedBrick';
@@ -50,7 +50,7 @@ import {
   SpotPingBeacon,
   type ActiveSpotPing,
 } from './PartnerPresence';
-import { gridToWorldCenter, studToWorldCenter, worldToGridCell, type SceneFrame } from './coords';
+import { gridToWorldCenter, worldToGridCell, type SceneFrame } from './coords';
 
 export type WorkspaceToolMode = 'build' | 'remove' | 'recolor' | 'surprise' | 'ping';
 
@@ -98,6 +98,7 @@ export interface PlotSceneProps {
   partnerFit: BlueprintTarget | null;
   onWrongFit: () => void;
   onContact: (brick: PlacedBrick, screenX: number) => number;
+  hearthLit: boolean;
   onSeat: (brick: PlacedBrick, reducedMotion: boolean) => void;
   rear: boolean;
   paired: boolean;
@@ -303,6 +304,7 @@ export function PlotScene({
   partnerFit,
   onWrongFit,
   onContact,
+  hearthLit,
   onSeat,
   rear,
   paired,
@@ -324,8 +326,7 @@ export function PlotScene({
   const vent = useMemo(() => chimneyVent(placedBricks, justPlacedMap), [placedBricks, justPlacedMap]);
   const hearthPos = useMemo<[number, number, number] | null>(() => {
     const hearth = placedBricks.find((b) => b.brickKind === 'hearth_fireplace');
-    if (!hearth) return null;
-    return studToWorldCenter(hearth.grid);
+    return hearth ? firelight(hearth) : null;
   }, [placedBricks]);
 
   const availableSurpriseAnchors = useMemo(() => {
@@ -368,7 +369,7 @@ export function PlotScene({
       {mode === 'free_remix' && <Postcard tracks={grips} onReady={onPostcardReady} />}
       <LightingRig evening
         isNight={isNight || windowLit || Boolean(heart.frame?.joining)}
-        hearthPosition={hearthPos}
+        hearthPosition={hearthLit ? hearthPos : null}
         movingShadows={Boolean(heart.frame || guidedTarget || partnerCursor?.grid || activeEmotes.length || movingBricks)}
       />
       <Snowfall count={355} spreadX={33} spreadZ={30} height={22} isNight={isNight} />
@@ -425,7 +426,7 @@ export function PlotScene({
         }}
       />
 
-      {vent && !roofLifted && (
+      {hearthLit && vent && !roofLifted && (
         <group position={vent} key={mode}><Steam /></group>
       )}
       <SettledStuds groups={groups} lifted={roofLifted} />

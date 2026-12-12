@@ -609,6 +609,7 @@ export function PlotWorkspace({
                 partner: brick.placedBy !== plot.viewerSlot, screenX, variant: brick.placedAtSeq,
               });
             }}
+            hearthLit={firstFire.lit}
             onSeat={(brick, reducedMotion) => {
               firstFire.seat(brick);
               if (!reducedMotion && brick.placedBy === plot.viewerSlot && !isMuted && !isReplaying) {

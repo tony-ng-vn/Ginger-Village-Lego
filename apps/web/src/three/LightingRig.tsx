@@ -174,7 +174,7 @@ export function LightingRig({ evening, isNight, hearthPosition = null, centerX =
       {hearthPosition && (
         <pointLight
           ref={hearthRef}
-          position={[hearthPosition[0], hearthPosition[1] + 0.6, hearthPosition[2] + 0.7]}
+          position={hearthPosition}
           color="#ffaa42"
           intensity={isNight ? 5 : 1.2}
           distance={13}
