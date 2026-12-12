@@ -21,8 +21,12 @@ type WebAudioWindow = Window & {
   webkitOfflineAudioContext?: typeof OfflineAudioContext;
 };
 
-// A rest at each end leaves room for the last two snaps and the window chord.
-const MUSIC_BOX_NOTES = [null, 76, 79, 84, null, 79, 76, 74, 69, 72, 74, null] as const;
+// Pitch, volume, and decay give the melody a little phrasing on a fixed beat.
+const MUSIC_BOX_NOTES = [
+  null, [76, 0.037, 0.66], [79, 0.040, 0.68], [84, 0.034, 0.74], null,
+  [79, 0.033, 0.62], [76, 0.035, 0.65], [74, 0.029, 0.59],
+  [69, 0.033, 0.68], [72, 0.036, 0.72], [74, 0.027, 0.61], null,
+] as const;
 const beatMs = 460;
 export const homeChordMs = beatMs * (MUSIC_BOX_NOTES.length + 1);
 
@@ -150,6 +154,7 @@ class CozyAudioEngine {
     type: OscillatorType = 'sine',
     gainPeak = 0.08,
     delaySec = 0,
+    attackSec = 0.015,
   ): void {
     const ctx = this.ensureContext();
     if (ctx?.state !== 'running') return;
@@ -162,7 +167,7 @@ class CozyAudioEngine {
     osc.frequency.setValueAtTime(freq, start);
 
     gain.gain.setValueAtTime(0.0001, start);
-    gain.gain.linearRampToValueAtTime(gainPeak, start + Math.min(0.015, durationSec * 0.25));
+    gain.gain.linearRampToValueAtTime(gainPeak, start + Math.min(attackSec, durationSec * 0.25));
     gain.gain.exponentialRampToValueAtTime(0.0001, start + durationSec);
 
     osc.connect(gain);
@@ -216,12 +221,12 @@ class CozyAudioEngine {
 
   public playWindowChord(): void {
     if (document.hidden) return;
-    // The two pickup pitches return over a lower C as the window lights.
-    for (const [midi, volume, delay] of [[60, 0.048, 0], [72, 0.042, 0], [79, 0.034, 0.02],
-      [76, 0.032, 0.14], [86, 0.017, 0.34]] as const) {
+    // The two window pitches return over the C from the start of the walk.
+    for (const [midi, volume, delay] of [[48, 0.047, 0], [72, 0.035, 0], [79, 0.026, 0.02],
+      [64, 0.033, 0.14], [67, 0.020, 0.34]] as const) {
       const pitch = midiToHz(midi);
-      this.playTone(pitch, 1.8, 'sine', volume, delay);
-      this.playTone(pitch * 2.01, 0.48, 'sine', volume * 0.17, delay);
+      this.playTone(pitch, 1.8, 'sine', volume, delay, 0.032);
+      this.playTone(pitch * 2.01, 0.45, 'sine', volume * 0.17, delay, 0.022);
     }
   }
 
@@ -276,9 +281,12 @@ class CozyAudioEngine {
 
   public playLightsOnFinale(): void {
     if (this.muted || this.musicTimer !== null || typeof document === 'undefined' || document.hidden) return;
-    [60, 67, 76, 79].forEach((midi, i) => {
-      this.playTone(midiToHz(midi), .86, 'sine', .054, i * .14);
-      this.playTone(midiToHz(midi + 12), .32, 'triangle', .012, i * .14 + .02);
+    const opening = [[48, 0.048, 0.018, 0.96], [55, 0.042, 0.014, 0.90],
+      [64, 0.046, 0.009, 0.88], [67, 0.037, 0.007, 0.82]] as const;
+    opening.forEach(([midi, volume, overtone, decay], i) => {
+      const pitch = midiToHz(midi);
+      this.playTone(pitch, decay, 'sine', volume, i * 0.14, 0.027);
+      this.playTone(pitch * 2, 0.32, 'sine', overtone, i * 0.14 + 0.02, 0.018);
     });
     let beat = 0;
     this.musicTimer = setInterval(() => {
@@ -290,8 +298,10 @@ class CozyAudioEngine {
       }
       const note = MUSIC_BOX_NOTES[beat++];
       if (note != null) {
-        this.playTone(midiToHz(note), .63, 'sine', .036);
-        this.playTone(midiToHz(note + 12), .25, 'triangle', .008, .01);
+        const [midi, volume, decay] = note;
+        const pitch = midiToHz(midi);
+        this.playTone(pitch, decay, 'sine', volume, 0, 0.024);
+        this.playTone(pitch * 2, 0.25, 'sine', volume * 0.20, 0.01, 0.018);
       }
     }, beatMs);
   }
