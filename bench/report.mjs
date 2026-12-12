@@ -21,12 +21,28 @@ function traffic(rows) {
 }
 
 const events = (page, name) => page.events.filter(([key]) => key === name).map(([, t]) => page.start + t);
-function durations(page, from, to, peer = page) {
+function matchingEvents(page, from, to, peer = page) {
   const ends = events(peer, to);
   const starts = events(page, from);
   return starts.flatMap((time, i) => {
     const end = ends.find(t => t >= time && (!starts[i + 1] || t < starts[i + 1]));
-    return end ? [end - time] : [];
+    return end === undefined ? [] : [{ index: i, time, end }];
+  });
+}
+
+function durations(page, from, to) {
+  return matchingEvents(page, from, to).map(({ time, end }) => end - time);
+}
+
+function handSignals(page, peer, pick, put) {
+  const clicks = events(page, put);
+  const releases = events(peer, 'end:hand');
+  const frames = peer.frames.map(([t]) => peer.start + t);
+  let frame = 0;
+  return matchingEvents(page, pick, 'hand', peer).map(({ index, time, end }) => {
+    while (frames[frame] < end) frame++;
+    const release = releases.find(t => t > end);
+    return { delay: end - time, beforeClick: end <= clicks[index], withFrame: frames[frame] < release };
   });
 }
 
@@ -62,7 +78,7 @@ function summary({ settings, pages, rows }) {
       throw Error('The measured clicks do not match the steps. Inspect the raw event traces.');
     }
     const commands = rows.filter(r => r.group === 'commands');
-    const seen = pairs.flatMap(([p, q]) => durations(p, pick, 'hand', q));
+    const seen = pairs.flatMap(([p, q]) => handSignals(p, q, pick, put));
     result.play = {
       createMs: round(durations(laptop, 'click:create-plot-submit', 'game')[0]),
       joinMs: round(durations(phone, 'click:join-claim-btn', 'game')[0]),
@@ -72,7 +88,9 @@ function summary({ settings, pages, rows }) {
       normalTurns: stats(pageDelays.filter((_, i) => i !== 90 && i !== 114)),
       pickupToLift: stats(pairs.flatMap(([p]) => durations(p, pick, 'end:pick'))),
       pickupToTarget: stats(pairs.flatMap(([p]) => durations(p, pick, 'place'))),
-      pickupToPartner: stats(seen),
+      pickupToPartner: stats(seen.map(signal => signal.delay)),
+      handBeforeClick: seen.filter(signal => signal.beforeClick).length,
+      handWithFrame: seen.filter(signal => signal.withFrame).length,
       putToClear: stats(pairs.flatMap(([p]) => durations(p, put, 'end:place'))),
       bothReady: stats(pageDelays), commandMs: stats(commands.map(r => r.ms)),
       commandWorkMs: stats(commands.map(r => r.work)),
