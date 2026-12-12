@@ -5,6 +5,7 @@ export default defineConfig({
     jsx: 'automatic',
   },
   test: {
+    pool: 'threads',
     globals: true,
     include: ['src/**/*.test.{ts,tsx}'],
   },
