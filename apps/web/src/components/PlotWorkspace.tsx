@@ -147,12 +147,17 @@ export function PlotWorkspace({
     toastTimerRef.current = setTimeout(() => setToast(null), 2600);
   }, []);
 
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    const pause = () => {
+      if (document.hidden) cozyAudio.stopMusicBox();
+    };
+    document.addEventListener('visibilitychange', pause);
+    return () => {
+      document.removeEventListener('visibilitychange', pause);
+      cozyAudio.stopMusicBox();
       if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-    },
-    [],
-  );
+    };
+  }, []);
 
   useEffect(() => {
     if (lastDelivery) return;

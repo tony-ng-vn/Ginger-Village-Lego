@@ -68,7 +68,7 @@ describe('Building book', () => {
       observe() {}
       disconnect() {}
     });
-    vi.useFakeTimers();
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
     const song = vi.spyOn(cozyAudio, 'playLightsOnFinale');
     const night = vi.fn();
     const show = (done: boolean, moving: string[]) => (

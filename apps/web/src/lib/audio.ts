@@ -217,7 +217,8 @@ class CozyAudioEngine {
 
   /** Grand Cozy Night Lights On finale fanfare */
   public playLightsOnFinale(): void {
-    if (!this.muted) this.startMusicBox();
+    if (this.muted || typeof document === 'undefined' || document.hidden) return;
+    this.startMusicBox();
     const notes = [60, 64, 67, 72, 76, 79, 84, 88];
     notes.forEach((midi, i) => {
       this.playTone(midiToHz(midi), 0.55, 'sine', 0.075, i * 0.075);
@@ -238,7 +239,7 @@ class CozyAudioEngine {
     }, 460);
   }
 
-  private stopMusicBox(): void {
+  public stopMusicBox(): void {
     if (this.musicTimer !== null) {
       clearInterval(this.musicTimer);
       this.musicTimer = null;
