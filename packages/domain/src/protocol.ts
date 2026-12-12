@@ -270,6 +270,7 @@ export function readCursor(
 export type WsClientMessage =
   | {
       readonly type: 'hello';
+      readonly changes?: boolean;
       readonly slot: BuilderSlot;
       readonly lastSeenSeq?: number;
     }

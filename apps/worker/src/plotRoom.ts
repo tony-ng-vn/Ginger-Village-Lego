@@ -31,6 +31,7 @@ const PHOTO_KEY_REGEX = /^[A-Za-z0-9_-]+\/[A-Za-z0-9_-]+\.(jpg|png|webp)$/;
 const CURSOR_MIN_INTERVAL_MS = 25;
 
 interface SocketAttachment {
+  changes?: boolean;
   slot: BuilderSlot | null;
 }
 
@@ -189,13 +190,11 @@ export class PlotRoom implements DurableObject {
     for (const ws of this.ctx.getWebSockets()) {
       const attachment = this.getAttachment(ws);
       if (!attachment.slot || !state.builders[attachment.slot]) continue;
-      const msg: WsServerMessage = {
-        type: 'event_applied',
-        ...(ws === senderWs && requestId ? { requestId } : {}),
-        events,
-        plot: projectPlotForBuilder(state, attachment.slot),
-      };
-      this.sendWs(ws, msg);
+      const id = ws === senderWs ? requestId : undefined;
+      const changes = attachment.changes ? roomChanges(state, attachment.slot, state.latestSeq - events.length) : null;
+      this.sendWs(ws, changes
+        ? { type: 'changes', changes, requestId: id }
+        : { type: 'event_applied', events, requestId: id, plot: projectPlotForBuilder(state, attachment.slot) });
     }
   }
 
@@ -888,7 +887,7 @@ export class PlotRoom implements DurableObject {
         return;
       }
 
-      ws.serializeAttachment({ slot } satisfies SocketAttachment);
+      ws.serializeAttachment({ slot, changes: msg.changes === true } satisfies SocketAttachment);
 
       let currentState = state;
       if (
