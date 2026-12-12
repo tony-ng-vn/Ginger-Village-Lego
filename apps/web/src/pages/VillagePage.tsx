@@ -62,6 +62,7 @@ export function VillagePage({
     });
     return () => {
       active = false;
+      cozyAudio.silence();
     };
   }, []);
 

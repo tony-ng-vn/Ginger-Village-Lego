@@ -148,16 +148,9 @@ export function PlotWorkspace({
     toastTimerRef.current = setTimeout(() => setToast(null), 2600);
   }, []);
 
-  useEffect(() => {
-    const pause = () => {
-      if (document.hidden) cozyAudio.stopMusicBox();
-    };
-    document.addEventListener('visibilitychange', pause);
-    return () => {
-      document.removeEventListener('visibilitychange', pause);
-      cozyAudio.stopMusicBox();
-      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-    };
+  useEffect(() => () => {
+    cozyAudio.silence();
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
   }, []);
 
   useEffect(() => {
@@ -565,9 +558,11 @@ export function PlotWorkspace({
             roofLifted={roofLifted}
             isReplaying={isReplaying}
             justPlacedMap={justPlacedMap}
-            onContact={(brick) => {
+            onContact={(brick, screenX) => {
               const { w, d } = BRICK_CATALOG_BY_KIND[brick.brickKind].footprint;
-              return cozyAudio.playContact('snap', w * d, brick.placedBy !== plot.viewerSlot);
+              return cozyAudio.playContact('snap', w * d, {
+                partner: brick.placedBy !== plot.viewerSlot, screenX, variant: brick.placedAtSeq,
+              });
             }}
             onSeat={(brick, reducedMotion) => {
               const { footprint } = BRICK_CATALOG_BY_KIND[brick.brickKind];
@@ -822,8 +817,6 @@ export function PlotWorkspace({
               sharePiece(target, pickup.current?.(target) ?? { grip: 'held', points: [] });
               setRoofLifted(false);
               setHeldId(target.targetId);
-              const { w, d } = BRICK_CATALOG_BY_KIND[target.brickKind].footprint;
-              cozyAudio.playContact('pickup', w * d);
             }}
           />
         ) : lastDelivery ? null : welcoming ? (

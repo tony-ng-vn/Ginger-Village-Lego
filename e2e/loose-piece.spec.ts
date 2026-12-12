@@ -42,7 +42,10 @@ test('an interrupted drag keeps the piece in hand without dropping it on return'
   await page.setViewportSize({ width: 360, height: 740 });
   const session = await page.context().newCDPSession(page);
   const touch = async (type: 'touchStart' | 'touchMove', id: string) => {
-    const box = (await page.getByTestId(id).boundingBox())!;
+    // The camera can still be fitting the board after the viewport changes.
+    const target = page.getByTestId(id);
+    if (type === 'touchStart') await target.tap({ trial: true, timeout: 4500 });
+    const box = (await target.boundingBox({ timeout: 4500 }))!;
     const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
     await session.send('Input.dispatchTouchEvent', { type, touchPoints: [point] });
   };

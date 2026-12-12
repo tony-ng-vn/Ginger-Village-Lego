@@ -1,10 +1,10 @@
 import type { TakeBrick } from '../components/BuildingBook';
 import type { PartnerGrip } from '../lib/usePartnerHand';
-import { useEffect, useMemo, useRef, type MutableRefObject } from 'react';
+import { useMemo, useRef, type MutableRefObject } from 'react';
 import { useFrame, useThree, type RootState } from '@react-three/fiber';
-import { Box3, Group, MathUtils, Vector3 } from 'three';
+import { Box3, Group, MathUtils, Vector3, type Camera } from 'three';
 import {
-  BRICK_CATALOG_BY_KIND, getRotatedFootprint, type BlueprintTarget, type BrickCarry, type BrickKind,
+  BLUEPRINT_BY_TARGET_ID, BRICK_CATALOG_BY_KIND, getRotatedFootprint, type BlueprintTarget, type BrickCarry, type BrickKind,
   type BuilderSlot, type GridCoord, type RotationDeg,
 } from '@gingerbread/domain';
 import { cozyAudio } from '../lib/audio';
@@ -38,12 +38,22 @@ function projectTouch(point: Vector3, { camera, size }: Pick<RootState, 'camera'
   );
 }
 
+const pickupOrder = new Map(Object.keys(BLUEPRINT_BY_TARGET_ID).map((id, index) => [id, index]));
+
+export function soundPickup(track: BuilderTrack, target: BlueprintTarget, camera: Camera, partner: boolean) {
+  const { w, d } = BRICK_CATALOG_BY_KIND[target.brickKind].footprint;
+  const point = liftPiece(track.base, 0, track.feet).position;
+  const variant = pickupOrder.get(target.targetId);
+  cozyAudio.playContact('pickup', w * d, { partner, screenX: point.clone().project(camera).x, variant });
+  return point;
+}
+
 // Start on the actual touch, before the new mesh exists. Only share its 3D position.
-export function firstTouch(track: BuilderTrack, target: BlueprintTarget, pointer: Hand['current']): BrickCarry {
+export function firstTouch(track: BuilderTrack, target: BlueprintTarget, pointer: Hand['current'], camera: Camera): BrickCarry {
+  const point = soundPickup(track, target, camera, false);
   if (!pointer || target.brickKind === 'heart_left' || target.brickKind === 'heart_right') {
     return { grip: 'held', points: [] };
   }
-  const point = liftPiece(track.base, 0, track.feet).position;
   return { grip: 'drag', points: [point.toArray()] };
 }
 
@@ -118,10 +128,6 @@ export function CarriedBrick({ hand, pending, target, isNight, onCarry, remote, 
   const label = useRef<Group>(null);
   const side = target.kit === 'A' ? -1 : 1;
 
-  useEffect(() => {
-    if (partner) cozyAudio.playContact('pickup', w * d, true);
-  }, [partner, w, d]);
-
   useFrame(({ camera, size }, delta) => {
     const group = ref.current;
     if (!group || !model.current) return;
@@ -130,7 +136,10 @@ export function CarriedBrick({ hand, pending, target, isNight, onCarry, remote, 
     const down = pointer?.releasedAt === null && pointer.dragged;
     const now = performance.now();
     const first = !started.current;
-    if (first) started.current = now;
+    if (first) {
+      started.current = now;
+      if (partner) soundPickup(pose, target, camera, true);
+    }
     const age = still ? 1000 : now - started.current;
     const moving = remote?.grip === 'drag';
     const aligned = pointer?.aligned || remote?.grip === 'aligned';
@@ -222,12 +231,13 @@ export function DecorationHand({ slot, kind, grid, rotation, color, night, pose,
   const start = useRef(origin.clone());
   const desired = useMemo(() => origin.clone().add(new Vector3(0, HOVER_HEIGHT, 0)), [origin]);
 
-  useEffect(() => {
-    cozyAudio.playContact('pickup', w * d, Boolean(name));
-  }, [kind, name, w, d]);
-
-  useFrame((_, delta) => {
+  const picked = useRef<BrickKind>();
+  useFrame(({ camera }, delta) => {
     if (!ref.current) return;
+    if (picked.current !== kind) {
+      picked.current = kind;
+      cozyAudio.playContact('pickup', w * d, { partner: Boolean(name), screenX: desired.clone().project(camera).x });
+    }
     ref.current.position.lerp(desired, still ? 1 : 1 - Math.exp(-delta * 32));
     pose.position.copy(ref.current.position);
     pose.targetId = kind;

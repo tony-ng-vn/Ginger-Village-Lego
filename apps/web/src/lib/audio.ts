@@ -9,6 +9,12 @@ function savedMute() {
   }
 }
 
+interface ContactSource {
+  partner?: boolean;
+  screenX?: number;
+  variant?: number;
+}
+
 type WebAudioWindow = Window & {
   webkitAudioContext?: typeof AudioContext;
 };
@@ -24,28 +30,62 @@ function midiToHz(midi: number): number {
 
 class CozyAudioEngine {
   private ctx: AudioContext | null = null;
+  private mix?: GainNode;
   private muted = savedMute();
   private readonly variations = new Map<Contact, number>();
   private recordings: AudioBuffer | null = null;
   private loading = false;
+  private waitingPickup?: { at: number; studs: number; source: ContactSource };
   private musicTimer: ReturnType<typeof setInterval> | null = null;
 
   private ensureContext(): AudioContext | null {
-    if (this.muted || typeof window === 'undefined') return null;
-    if (!this.ctx) {
+    if (this.muted || typeof window === 'undefined' || document.hidden) return null;
+    if (!this.ctx || this.ctx.state === 'closed') {
       const Ctor =
         window.AudioContext ?? (window as WebAudioWindow).webkitAudioContext;
       if (!Ctor) return null;
       try {
-        this.ctx = new Ctor({ latencyHint: 'interactive' });
+        const ctx = new Ctor({ latencyHint: 'interactive' });
+        this.ctx = ctx;
+        ctx.onstatechange = () => {
+          if (ctx !== this.ctx) return;
+          if (ctx.state !== 'running') return this.silence();
+          const touch = this.waitingPickup;
+          this.waitingPickup = undefined;
+          if (touch && performance.now() - touch.at < 70) {
+            this.playContact('pickup', touch.studs, touch.source);
+          }
+        };
       } catch {
         return null;
       }
     }
-    if (this.ctx.state === 'suspended') {
-      void this.ctx.resume().catch(() => {});
-    }
     return this.ctx;
+  }
+
+  private output(ctx: AudioContext) {
+    if (this.mix?.context !== ctx) {
+      this.mix = ctx.createGain();
+      this.mix.connect(ctx.destination);
+    }
+    return this.mix;
+  }
+
+  public silence(): void {
+    this.waitingPickup = undefined;
+    this.stopMusicBox();
+    if (!this.mix) return;
+    // Fade notes already in flight. New sounds get a fresh mix so unmuting
+    // never brings back the second half of a chime.
+    const { context, gain } = this.mix;
+    if (context.state === 'running') gain.setTargetAtTime(0, context.currentTime, .002);
+    else this.mix.disconnect();
+    this.mix = undefined;
+  }
+
+  public onVisibilityChange(): void {
+    if (document.hidden) this.silence();
+    else if (this.ctx) this.unlock();
   }
 
   public async preload(): Promise<void> {
@@ -64,7 +104,9 @@ class CozyAudioEngine {
   }
 
   public unlock(): void {
-    this.ensureContext();
+    if (this.muted) return;
+    const ctx = this.ensureContext();
+    if (ctx && ctx.state !== 'running') void ctx.resume().catch(() => {});
     void this.preload();
   }
 
@@ -74,11 +116,8 @@ class CozyAudioEngine {
 
   public setMuted(nextMuted: boolean): boolean {
     this.muted = nextMuted;
-    if (this.muted) {
-      this.stopMusicBox();
-    } else {
-      this.unlock();
-    }
+    if (this.muted) this.silence();
+    else this.unlock();
     return this.muted;
   }
 
@@ -100,7 +139,7 @@ class CozyAudioEngine {
     delaySec = 0,
   ): void {
     const ctx = this.ensureContext();
-    if (!ctx) return;
+    if (ctx?.state !== 'running') return;
 
     const start = ctx.currentTime + delaySec;
     const osc = ctx.createOscillator();
@@ -114,18 +153,27 @@ class CozyAudioEngine {
     gain.gain.exponentialRampToValueAtTime(0.0001, start + durationSec);
 
     osc.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(this.output(ctx));
 
     osc.start(start);
     osc.stop(start + durationSec + 0.02);
   }
 
-  public playContact(kind: Contact, studs = 2, partner = false): number {
-    const index = this.variations.get(kind) ?? 0;
-    this.variations.set(kind, index + 1);
+  public playContact(kind: Contact, studs = 2, origin: ContactSource = {}): number {
+    const { partner, screenX = 0, variant } = origin;
+    // A shared placement uses the same cut and press duration on both devices.
+    const index = variant ?? this.variations.get(kind) ?? 0;
     const take = recordedTake(kind, index, studs);
     const ctx = this.ensureContext();
-    if (!ctx || document.hidden || !this.recordings) return take.lockMs;
+    if (!ctx || !this.recordings) return take.lockMs;
+    // The audio clock stops during an interruption. Only the touch that woke
+    // it can still be timely when it starts again.
+    if (ctx.state !== 'running') {
+      if (kind === 'pickup' && !partner) this.waitingPickup = { at: performance.now(), studs, source: origin };
+      return take.lockMs;
+    }
+    this.waitingPickup = undefined;
+    if (variant === undefined) this.variations.set(kind, index + 1);
 
     const source = ctx.createBufferSource();
     source.buffer = this.recordings;
@@ -135,10 +183,11 @@ class CozyAudioEngine {
     source.connect(gain);
     if (ctx.createStereoPanner) {
       const pan = ctx.createStereoPanner();
-      pan.pan.value = kind === 'join' ? 0 : partner ? 0.32 : -0.08;
-      gain.connect(pan).connect(ctx.destination);
+      // A piece at the screen edge should still be audible in both ears.
+      pan.pan.value = Math.max(-1, Math.min(1, screenX)) * .72;
+      gain.connect(pan).connect(this.output(ctx));
     } else {
-      gain.connect(ctx.destination);
+      gain.connect(this.output(ctx));
     }
     source.start(0, take.offset, take.duration);
     return take.lockMs;
@@ -233,7 +282,7 @@ class CozyAudioEngine {
     }, beatMs);
   }
 
-  public stopMusicBox(): void {
+  private stopMusicBox(): void {
     if (this.musicTimer !== null) {
       clearInterval(this.musicTimer);
       this.musicTimer = null;
@@ -241,7 +290,7 @@ class CozyAudioEngine {
   }
 
   public dispose(): void {
-    this.stopMusicBox();
+    this.silence();
     this.recordings = null;
     if (this.ctx) {
       void this.ctx.close().catch(() => {});

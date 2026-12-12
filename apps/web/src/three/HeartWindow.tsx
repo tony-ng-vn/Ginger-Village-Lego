@@ -1,14 +1,14 @@
 import type { PartnerGrip } from '../lib/usePartnerHand';
-import { useEffect, useMemo, useRef, type MutableRefObject } from 'react';
+import { useMemo, useRef, type MutableRefObject } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import * as THREE from 'three';
 import { BRICK_CATALOG_BY_KIND, type BuilderSlot } from '@gingerbread/domain';
 import { cozyAudio, homeChordMs } from '../lib/audio';
-import { pressDelay, type HeartFrame } from '../lib/useHeartPage';
+import { heartTargets, pressDelay, type HeartFrame } from '../lib/useHeartPage';
 import { useReducedMotion } from '../lib/useReducedMotion';
 import { glowMap } from './Lanterns';
-import type { Hand } from './CarriedBrick';
+import { soundPickup, type Hand } from './CarriedBrick';
 import { useHandMotion, type ShareCarry } from './useHandMotion';
 import type { BuilderTrack } from './builderTrack';
 import { builderAt, liftPiece, turnTo } from './builderWalk';
@@ -43,13 +43,15 @@ function Half({ slot, track, grip, name, clock, hand, onCarry, remote, joining, 
   const rest = useRef(0);
   const lift = useRef(0);
 
-  useEffect(() => {
-    if (grip === 'held') cozyAudio.playWindowNote(slot === 'A');
-  }, [grip, slot]);
-
+  const picked = useRef(false);
   useFrame(({ camera, size }, dt) => {
     const piece = body.current;
     if (!piece) return;
+    if (grip === 'held' && !picked.current) {
+      if (!hand) soundPickup(track, heartTargets[slot], camera, true);
+      cozyAudio.playWindowNote(slot === 'A');
+    }
+    picked.current = grip === 'held';
     const { elapsed, lock, seated } = clock.current;
     const pointer = hand?.current;
     const parked = grip === 'ready' || pointer?.aligned || remote?.grip === 'aligned';

@@ -89,14 +89,7 @@ export function PlotPage({
   const replayTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const replayInitializedRef = useRef(false);
 
-  // The HTTP response can arrive long after the live animation has finished.
-  // A replay is a new viewing, so let it play the same sequence numbers again.
-  const seenPlacements = useRef(new Set<number>());
-  const markBrickJustPlaced = useCallback((brick: PlacedBrick, replay = false) => {
-    if (!replay) {
-      if (seenPlacements.current.has(brick.placedAtSeq)) return;
-      seenPlacements.current.add(brick.placedAtSeq);
-    }
+  const animateBrick = useCallback((brick: PlacedBrick, replay = false) => {
     const { brickId } = brick;
     const now = performance.now();
     setJustPlacedMap((prev) => ({ ...prev, [brickId]: now }));
@@ -110,6 +103,21 @@ export function PlotPage({
       });
     }, replay || !brick.targetId ? 500 : 1400);
   }, []);
+
+  // A returning phone can receive an entire floor in one update. Start with
+  // those bricks seated and give each builder only their latest delivery.
+  const delivered = useRef({ A: 0, B: 0 });
+  const deliver = useCallback((events: readonly PlotEvent[], current: BuilderPlotView) => {
+    for (let i = events.length - 1; i >= 0; i--) {
+      const event = events[i]!;
+      if (event.kind !== 'brick_placed') continue;
+      const { brick } = event;
+      // Both the command reply and the room can report the same placement.
+      if (brick.placedAtSeq <= delivered.current[brick.placedBy]) continue;
+      delivered.current[brick.placedBy] = brick.placedAtSeq;
+      if (current.placedBricks.some(b => b.placedAtSeq === brick.placedAtSeq)) animateBrick(brick);
+    }
+  }, [animateBrick]);
 
   // Privacy hygiene: <meta name="robots" content="noindex, nofollow"> + title
   useEffect(() => {
@@ -277,7 +285,7 @@ export function PlotPage({
         setReplayStepIndex(idx);
 
         if (ev.kind === 'brick_placed') {
-          markBrickJustPlaced(ev.brick, true);
+          animateBrick(ev.brick, true);
         } else if (ev.kind === 'surprise_placed') {
           cozyAudio.playUnwrapSparkle();
           addBurst({ kind: 'sparkle', position: [0, 3.2, 0] });
@@ -288,7 +296,7 @@ export function PlotPage({
 
       replayTimerRef.current = setTimeout(tick, 450);
     },
-    [stopReplayTimer, viewerSlot, pairKey, markBrickJustPlaced, addBurst],
+    [stopReplayTimer, viewerSlot, pairKey, animateBrick, addBurst],
   );
 
   // Trigger Async Stop-Motion Replay once on arrival when partner placed Bricks while away
@@ -310,13 +318,10 @@ export function PlotPage({
         setOnlineSlots(msg.onlineSlots);
       } else if (msg.type === 'event_applied') {
         setPlot((prev) => prev && prev.latestSeq > msg.plot.latestSeq ? prev : msg.plot);
-        for (const ev of msg.events) {
-          if (ev.kind === 'brick_placed') {
-            markBrickJustPlaced(ev.brick);
-          } else if (ev.actorSlot !== viewerSlot &&
-            (ev.kind === 'surprise_placed' || ev.kind === 'surprise_unwrapped')) {
-            cozyAudio.playUnwrapSparkle();
-          }
+        deliver(msg.events, msg.plot);
+        if (msg.events.some(ev => ev.actorSlot !== viewerSlot &&
+          (ev.kind === 'surprise_placed' || ev.kind === 'surprise_unwrapped'))) {
+          cozyAudio.playUnwrapSparkle();
         }
         void ackReplay(pairKey, viewerSlot, msg.plot.latestSeq).catch(() => {});
       } else if (msg.type === 'presence_update') {
@@ -423,7 +428,7 @@ export function PlotPage({
       sendRef.current = null;
       socket?.close();
     };
-  }, [pairKey, viewerSlot, Boolean(plot), markBrickJustPlaced, setPartnerCursor]);
+  }, [pairKey, viewerSlot, Boolean(plot), deliver, setPartnerCursor]);
 
   const sendLive = useCallback((msg: WsClientMessage) => sendRef.current?.(msg), []);
 
@@ -445,11 +450,7 @@ export function PlotPage({
         // A guided placement already sends an empty hand on success.
         if (command.type !== 'place_brick' || !command.targetId) notifyPeer.current?.();
         setPlot((prev) => prev && prev.latestSeq > res.plot.latestSeq ? prev : res.plot);
-        for (const ev of res.emittedEvents) {
-          if (ev.kind === 'brick_placed') {
-            markBrickJustPlaced(ev.brick);
-          }
-        }
+        deliver(res.emittedEvents, res.plot);
         return { ok: true };
       } catch (err) {
         return {
@@ -458,7 +459,7 @@ export function PlotPage({
         };
       }
     },
-    [pairKey, viewerSlot, markBrickJustPlaced],
+    [pairKey, viewerSlot, deliver],
   );
 
   const handleUploadPhoto = useCallback(

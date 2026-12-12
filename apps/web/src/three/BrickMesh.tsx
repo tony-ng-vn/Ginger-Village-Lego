@@ -38,7 +38,7 @@ export interface BrickMeshProps {
   ghostMode?: GhostVisualMode;
   justPlacedAt?: number;
   grip?: { pose: BuilderTrack; guided: boolean; slot: BuilderSlot; targetId: string; partner: boolean };
-  onContact?: () => number;
+  onContact?: (screenX: number) => number;
   onSeat?: (reducedMotion: boolean) => void;
   highlightRemovable?: boolean;
   highlightRecolor?: boolean;
@@ -161,7 +161,7 @@ export function BrickMesh({
     };
   }, [brickKind, studded, isGhost, primary, accent, icing, isNight, def.footprint.w, def.footprint.h, def.footprint.d]);
 
-  useFrame(({ clock }) => {
+  useFrame(({ clock, camera }) => {
     const group = groupRef.current;
     if (!group) return;
     group.position.set(wx, wy, wz);
@@ -199,7 +199,8 @@ export function BrickMesh({
       let current = press.current;
       // Start the press on the frame that starts the recording, even after a slow frame.
       if (current?.placement !== justPlacedAt && (still || elapsed >= CONTACT_MS)) {
-        current = { placement: justPlacedAt, start: now, lockMs: onContact?.() ?? 40, seated: false };
+        const lockMs = onContact?.(group.position.clone().project(camera).x) ?? 40;
+        current = { placement: justPlacedAt, start: now, lockMs, seated: false };
         press.current = current;
       }
       if (current?.placement === justPlacedAt) {

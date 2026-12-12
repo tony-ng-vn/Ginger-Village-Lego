@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { buildTogether } from './helpers';
 
 if (process.env.GINGER_HOSTED === '1') {
   const phone = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true };
@@ -67,6 +68,132 @@ if (process.env.GINGER_HOSTED === '1') {
       document.dispatchEvent(new Event('visibilitychange'));
     }, hidden);
   }
+
+  test('both seats hear a single pickup and snap on the side of the moving brick', async ({ browser, request }) => {
+    const left = await browser.newPage(phone);
+    const right = await browser.newPage({ viewport: { width: 1280, height: 800 }, hasTouch: true });
+    const pages = [left, right];
+    try {
+      for (const page of pages) {
+        await page.addInitScript(() => {
+          const nodes: StereoPannerNode[] = [];
+          const create = AudioContext.prototype.createStereoPanner;
+          AudioContext.prototype.createStereoPanner = function () {
+            const node = create.call(this);
+            nodes.push(node);
+            return node;
+          };
+          Object.assign(window, { pans: () => nodes.map(node => Math.sign(node.pan.value)) });
+        });
+      }
+      await joinPair(request, left, right, true);
+      const expected: number[] = [];
+      for (const page of pages) {
+        for (const id of ['loose-piece', 'place-brick']) {
+          const piece = page.getByTestId(id);
+          await expect(piece).toBeVisible();
+          const side = await piece.evaluate(el => {
+            const rect = el.getBoundingClientRect();
+            return Math.sign(rect.left + rect.width / 2 - innerWidth / 2);
+          });
+          expected.push(side);
+          if (page === left) await piece.tap();
+          else await piece.click();
+          for (const viewer of pages) {
+            await expect.poll(() => viewer.evaluate(() => Reflect.get(window, 'pans')()),
+              { timeout: 3000 }).toEqual(expected);
+          }
+        }
+      }
+    } finally {
+      await Promise.all(pages.map(page => page.context().close()));
+    }
+  });
+
+  test('an interrupted phone skips missed sounds and plays the next real pickup', async ({ browser, request }) => {
+    const left = await browser.newPage({ ...phone, reducedMotion: 'reduce' });
+    const right = await browser.newPage({ ...phone, reducedMotion: 'reduce' });
+    try {
+      await Promise.all([left, right].map(page => page.addInitScript(() => {
+        const NativeContext = AudioContext;
+        window.AudioContext = class extends NativeContext {
+          constructor(options?: AudioContextOptions) {
+            super(options);
+            Object.assign(window, { speakers: this });
+          }
+        };
+        const takes: number[] = [];
+        Object.assign(window, { takes });
+        const start = AudioBufferSourceNode.prototype.start;
+        AudioBufferSourceNode.prototype.start = function (...args) {
+          const key = this.context.state === 'running' ? 'heard' : 'queued';
+          document.body.dataset[key] = String(Number(document.body.dataset[key] ?? 0) + 1);
+          takes.push(args[1] ?? 0);
+          return start.apply(this, args);
+        };
+      })));
+      await joinPair(request, left, right, true);
+      // Simulate the browser refusing to resume audio until the next touch.
+      await left.evaluate(async () => {
+        const ctx: AudioContext = Reflect.get(window, 'speakers');
+        await ctx.suspend();
+        ctx.resume = async () => {};
+      });
+      await right.getByTestId('pick-brick').tap();
+      await expect(left.getByText('Milo', { exact: true })).toBeVisible();
+      await right.getByTestId('place-brick').tap();
+      await expect(left.getByText('Milo is ready.')).toBeVisible();
+      await left.evaluate(() => new Promise<void>(resolve =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+      await expect(left.locator('body')).not.toHaveAttribute('data-queued', /.+/, { timeout: 500 });
+      await left.evaluate(() => Reflect.deleteProperty(Reflect.get(window, 'speakers'), 'resume'));
+      await left.getByTestId('pick-brick').tap();
+      await expect(left.locator('body')).toHaveAttribute('data-heard', '1', { timeout: 1500 });
+      await expect(left.locator('body')).not.toHaveAttribute('data-queued', /.+/);
+      await expect(right.locator('body')).toHaveAttribute('data-heard', '3');
+      await left.getByTestId('place-brick').tap();
+      await expect(right.locator('body')).toHaveAttribute('data-heard', '4');
+      await expect(left.locator('body')).toHaveAttribute('data-heard', '2');
+      // Muting or missing earlier moves must not change which recording locks this piece.
+      const pair = await Promise.all([left, right].map(page =>
+        page.evaluate(() => Reflect.get(window, 'takes').slice(-2))));
+      expect(pair[0]).toEqual(pair[1]);
+    } finally {
+      await Promise.all([left.context().close(), right.context().close()]);
+    }
+  });
+
+  test('a phone catches up with the laptop and hears only the last pair of snaps', async ({ browser, request }) => {
+    const left = await browser.newPage({ ...phone, reducedMotion: 'reduce' });
+    const right = await browser.newPage(phone);
+    const laptop = await browser.newPage();
+    try {
+      await joinPair(request, left, right, false);
+      await switchApps(left, true);
+      await laptop.goto(left.url());
+      await laptop.getByTestId('pick-builder-a-btn').click();
+      await buildTogether(laptop, right, 1, 4);
+      await expect(right.getByTestId('book-step')).toHaveText('Step 5 of 115');
+      await laptop.close();
+
+      await left.evaluate(() => {
+        const start = AudioBufferSourceNode.prototype.start;
+        let clicks = 0;
+        AudioBufferSourceNode.prototype.start = function (...args) {
+          document.body.dataset.clicks = String(++clicks);
+          return start.apply(this, args);
+        };
+      });
+      await switchApps(left, false);
+      await expect(left.getByTestId('book-step')).toHaveText('Step 5 of 115');
+      // Reduced motion seats every arriving piece in the same frame.
+      await expect(left.locator('body')).toHaveAttribute('data-clicks', '2', { timeout: 2000 });
+      await buildTogether(left, right, 5, 5);
+      await expect(left.getByTestId('book-step')).toHaveText('Step 6 of 115');
+    } finally {
+      await Promise.all([left, right, laptop].map(page => page.context().close()));
+    }
+  });
 
   for (const direct of [true, false]) {
     test('a phone switches apps with a brick in hand ' + (direct ? 'on a direct connection' : 'over room requests'),

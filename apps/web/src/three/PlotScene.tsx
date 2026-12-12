@@ -90,7 +90,7 @@ export interface PlotSceneProps {
   onCarry: ShareCarry;
   partnerFit: BlueprintTarget | null;
   onWrongFit: () => void;
-  onContact: (brick: PlacedBrick) => number;
+  onContact: (brick: PlacedBrick, screenX: number) => number;
   onSeat: (brick: PlacedBrick, reducedMotion: boolean) => void;
   rear: boolean;
   paired: boolean;
@@ -289,8 +289,8 @@ export function PlotScene({
 
   return (
     <Canvas
-      onCreated={() => {
-        pickup.current = piece => firstTouch(grips[piece.kit], piece, hand.current);
+      onCreated={({ camera }) => {
+        pickup.current = piece => firstTouch(grips[piece.kit], piece, hand.current, camera);
       }}
       shadows
       dpr={[1, 1.6]}
@@ -377,7 +377,7 @@ export function PlotScene({
               ? { pose: grips[brick.placedBy], slot: brick.placedBy, targetId: brick.targetId ?? brick.brickKind,
                   guided: Boolean(brick.targetId), partner: brick.placedBy !== viewerSlot }
               : undefined}
-            onContact={() => onContact(brick)}
+            onContact={screenX => onContact(brick, screenX)}
             onSeat={(still) => {
               if (!still) {
                 press.slot = brick.placedBy;

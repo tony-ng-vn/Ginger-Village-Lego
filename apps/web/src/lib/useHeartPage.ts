@@ -3,8 +3,10 @@ import {
   CANONICAL_BLUEPRINT, type BuilderSlot, type BuilderPlotView, type PlacedBrick, type getBuildStep,
 } from '@gingerbread/domain';
 
-const left = CANONICAL_BLUEPRINT.find(t => t.brickKind === 'heart_left')!;
-const right = CANONICAL_BLUEPRINT.find(t => t.brickKind === 'heart_right')!;
+export const heartTargets = {
+  A: CANONICAL_BLUEPRINT.find(t => t.brickKind === 'heart_left')!,
+  B: CANONICAL_BLUEPRINT.find(t => t.brickKind === 'heart_right')!,
+};
 
 type Grip = 'empty' | 'held' | 'ready';
 export interface HeartFrame {
@@ -25,6 +27,7 @@ export function useHeartPage(
   partnerHolding: boolean,
   building: boolean,
 ) {
+  const { A: left, B: right } = heartTargets;
   const here = building && (step?.A?.targetId === left.targetId || step?.B?.targetId === right.targetId);
   const complete = pieces.some(b => b.targetId === left.targetId) &&
     pieces.some(b => b.targetId === right.targetId);
