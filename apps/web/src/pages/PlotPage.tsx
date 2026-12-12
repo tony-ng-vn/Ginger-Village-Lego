@@ -29,6 +29,7 @@ import {
   saveBuilderSlot,
   uploadSurprisePhoto,
 } from '../lib/api';
+import { browserSync } from '../lib/browserSync';
 import { cozyAudio } from '../lib/audio';
 import {
   ChooseBuilderModal,
@@ -66,8 +67,7 @@ export function PlotPage({
 
   const [showShareModal, setShowShareModal] = useState(freshlyCreated);
 
-  // Realtime WebSocket state
-  const wsRef = useRef<WebSocket | null>(null);
+  const sendRef = useRef<((msg: WsClientMessage) => void) | null>(null);
   const plotRef = useRef<BuilderPlotView | null>(null);
   plotRef.current = plot;
   const lastCursorSentRef = useRef(0);
@@ -290,10 +290,66 @@ export function PlotPage({
 
   useEffect(() => () => stopReplayTimer(), [stopReplayTimer]);
 
-  // WebSocket Live Co-Play Connection with Exponential Backoff Reconnect
   useEffect(() => {
     if (!plot || !viewerSlot) return;
+    const receive = (msg: WsServerMessage) => {
+      if (msg.type === 'snapshot') {
+        setPlot((prev) => prev && prev.latestSeq > msg.plot.latestSeq ? prev : msg.plot);
+        setOnlineSlots(msg.onlineSlots);
+      } else if (msg.type === 'event_applied') {
+        setPlot((prev) => prev && prev.latestSeq > msg.plot.latestSeq ? prev : msg.plot);
+        for (const ev of msg.events) {
+          if (ev.kind === 'brick_placed') {
+            markBrickJustPlaced(ev.brick);
+          } else if (ev.actorSlot !== viewerSlot &&
+            (ev.kind === 'surprise_placed' || ev.kind === 'surprise_unwrapped')) {
+            cozyAudio.playUnwrapSparkle();
+          }
+        }
+        void ackReplay(pairKey, viewerSlot, msg.plot.latestSeq).catch(() => {});
+      } else if (msg.type === 'presence_update') {
+        setOnlineSlots(msg.onlineSlots);
+        const partnerSlot: BuilderSlot = viewerSlot === 'A' ? 'B' : 'A';
+        setPartnerCursor(msg.cursors[partnerSlot] ?? null);
+      } else if (msg.type === 'spot_ping') {
+        const ping: ActiveSpotPing = {
+          pingId: msg.pingId,
+          grid: msg.grid,
+          label: msg.label ?? 'Put one here!',
+          createdAtMs: performance.now(),
+        };
+        setActivePings((prev) => [...prev, ping]);
+        if (msg.actorSlot !== viewerSlot) {
+          cozyAudio.playSpotPing();
+        }
+        setTimeout(() => {
+          setActivePings((prev) => prev.filter((p) => p.pingId !== ping.pingId));
+        }, 4200);
+      } else if (msg.type === 'emote') {
+        const actorName =
+          plotRef.current?.builders[msg.actorSlot]?.nickname ?? `Builder ${msg.actorSlot}`;
+        const em: ActiveFloatingEmote = {
+          emoteId: msg.emoteId,
+          emote: msg.emote,
+          actorName,
+          createdAtMs: performance.now(),
+        };
+        setActiveEmotes((prev) => [...prev, em]);
+        setTimeout(() => {
+          setActiveEmotes((prev) => prev.filter((e) => e.emoteId !== em.emoteId));
+        }, 3200);
+      }
+    };
+    if (import.meta.env.MODE === 'site') {
+      const sync = browserSync(pairKey, viewerSlot, plot.latestSeq, receive);
+      sendRef.current = sync.send;
+      return () => {
+        sendRef.current = null;
+        sync.close();
+      };
+    }
 
+    let socket: WebSocket | null = null;
     let disposed = false;
     let reconnectAttempt = 0;
     let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
@@ -306,7 +362,10 @@ export function PlotPage({
       } catch {
         return;
       }
-      wsRef.current = ws;
+      socket = ws;
+      sendRef.current = msg => {
+        if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg));
+      };
 
       ws.onopen = () => {
         reconnectAttempt = 0;
@@ -323,60 +382,15 @@ export function PlotPage({
       ws.onmessage = (event) => {
         try {
           const msg = JSON.parse(String(event.data)) as WsServerMessage;
-          if (msg.type === 'snapshot') {
-            setPlot((prev) => prev && prev.latestSeq > msg.plot.latestSeq ? prev : msg.plot);
-            setOnlineSlots(msg.onlineSlots);
-          } else if (msg.type === 'event_applied') {
-            setPlot((prev) => prev && prev.latestSeq > msg.plot.latestSeq ? prev : msg.plot);
-            for (const ev of msg.events) {
-              if (ev.kind === 'brick_placed') {
-                markBrickJustPlaced(ev.brick);
-              } else if (ev.actorSlot !== viewerSlot &&
-                (ev.kind === 'surprise_placed' || ev.kind === 'surprise_unwrapped')) {
-                cozyAudio.playUnwrapSparkle();
-              }
-            }
-            void ackReplay(pairKey, viewerSlot, msg.plot.latestSeq).catch(() => {});
-          } else if (msg.type === 'presence_update') {
-            setOnlineSlots(msg.onlineSlots);
-            const partnerSlot: BuilderSlot = viewerSlot === 'A' ? 'B' : 'A';
-            setPartnerCursor(msg.cursors[partnerSlot] ?? null);
-          } else if (msg.type === 'spot_ping') {
-            const ping: ActiveSpotPing = {
-              pingId: msg.pingId,
-              grid: msg.grid,
-              label: msg.label ?? 'Put one here!',
-              createdAtMs: performance.now(),
-            };
-            setActivePings((prev) => [...prev, ping]);
-            if (msg.actorSlot !== viewerSlot) {
-              cozyAudio.playSpotPing();
-            }
-            setTimeout(() => {
-              setActivePings((prev) => prev.filter((p) => p.pingId !== ping.pingId));
-            }, 4200);
-          } else if (msg.type === 'emote') {
-            const actorName =
-              plotRef.current?.builders[msg.actorSlot]?.nickname ?? `Builder ${msg.actorSlot}`;
-            const em: ActiveFloatingEmote = {
-              emoteId: msg.emoteId,
-              emote: msg.emote,
-              actorName,
-              createdAtMs: performance.now(),
-            };
-            setActiveEmotes((prev) => [...prev, em]);
-            setTimeout(() => {
-              setActiveEmotes((prev) => prev.filter((e) => e.emoteId !== em.emoteId));
-            }, 3200);
-          }
+          receive(msg);
         } catch {
           // Ignore malformed WS message
         }
       };
 
       ws.onclose = () => {
-        if (wsRef.current === ws) wsRef.current = null;
         if (!disposed) {
+          sendRef.current = null;
           reconnectAttempt += 1;
           const delay = Math.min(10000, 1000 * Math.pow(1.8, reconnectAttempt - 1));
           reconnectTimer = setTimeout(connect, delay);
@@ -388,19 +402,12 @@ export function PlotPage({
     return () => {
       disposed = true;
       if (reconnectTimer) clearTimeout(reconnectTimer);
-      if (wsRef.current) {
-        wsRef.current.close();
-        wsRef.current = null;
-      }
+      sendRef.current = null;
+      socket?.close();
     };
   }, [pairKey, viewerSlot, Boolean(plot), markBrickJustPlaced]);
 
-  const sendWs = useCallback((msg: WsClientMessage) => {
-    const ws = wsRef.current;
-    if (ws && ws.readyState === WebSocket.OPEN) {
-      ws.send(JSON.stringify(msg));
-    }
-  }, []);
+  const sendLive = useCallback((msg: WsClientMessage) => sendRef.current?.(msg), []);
 
   const handleCursorMove = useCallback(
     (
@@ -413,7 +420,7 @@ export function PlotPage({
       const now = performance.now();
       if (grid && !targetId && now - lastCursorSentRef.current < 65) return; // ~15 Hz throttle
       lastCursorSentRef.current = now;
-      sendWs({
+      sendLive({
         type: 'cursor_move',
         slot: viewerSlot,
         brickKind,
@@ -422,7 +429,7 @@ export function PlotPage({
         targetId,
       });
     },
-    [viewerSlot, sendWs],
+    [viewerSlot, sendLive],
   );
 
   const handleExecuteCommand = useCallback(
@@ -571,7 +578,7 @@ export function PlotPage({
         onLoadPhotoUrl={handleLoadPhotoUrl}
         onTogglePublish={handleTogglePublish}
         onSendSpotPing={(grid, targetId) => {
-          sendWs({ type: 'spot_ping', slot: viewerSlot, grid, targetId, label: 'Put one here!' });
+          sendLive({ type: 'spot_ping', slot: viewerSlot, grid, targetId, label: 'Put one here!' });
           const localPing: ActiveSpotPing = {
             pingId: `local_${Date.now()}`,
             grid,
@@ -584,7 +591,7 @@ export function PlotPage({
           }, 4200);
         }}
         onSendEmote={(emote: EmoteKind) => {
-          sendWs({ type: 'emote', slot: viewerSlot, emote });
+          sendLive({ type: 'emote', slot: viewerSlot, emote });
         }}
         onCursorMove={handleCursorMove}
         onNavigateVillage={onNavigateVillage}
