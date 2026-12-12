@@ -1,0 +1,89 @@
+# Measuring a shared build
+
+The benchmark creates an isolated room, plays both seats through the browser, and checks the worker's saved bricks.
+It uses the production web bundle and a temporary local worker with no persistent data.
+It never needs an invitation to a real room.
+
+Use the Node version in the results you are comparing and the package manager version in the root manifest.
+Run one measurement at a time.
+Keep the browser, machine, power mode and build flags the same across revisions.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm exec playwright install chromium webkit
+pnpm build
+pnpm build:vercel
+
+pnpm bench bench-results/build.json hosted build 115
+pnpm bench bench-results/latency.json hosted build 115 chrome 80
+pnpm bench bench-results/relay.json relay build 115
+pnpm bench bench-results/ws.json socket build 115
+pnpm bench bench-results/idle.json hosted idle 30
+pnpm bench bench-results/relay-idle.json relay idle 30
+pnpm bench bench-results/webkit.json relay build 10 webkit
+NBR_PICTURES=bench-results/views pnpm bench bench-results/cold.json hosted scenes
+pnpm --silent bench:report bench-results/*.json
+```
+
+The last command prints one JSON object per run.
+The files contain the individual requests, timings, actions and frame samples so a slow run can be investigated.
+Never check in private room data or real invites.
+
+## Choosing the workload
+
+The arguments are the file name, connection, scenario, length, browser and added HTTP round trip in milliseconds.
+
+- `hosted` uses the web deployment's HTTP worker and waits for both peers to send on a direct data channel.
+- `relay` uses the same worker with browser peer connections unavailable.
+- `socket` uses the Durable Object build with WebSockets and HTTP commands.
+- `build` starts on the cover and creates a house at 1440 by 900.
+  The invited player joins in a separate touch browser context at 390 by 844 with a device scale factor of two.
+  The players pick up together, occasionally wait to see both hands, and place as soon as the controls allow.
+  Length is the number of pages, up to 115.
+  A full run must show the finale in both browsers and save all 230 pieces.
+- `idle` leaves the paired browsers at the first page for the specified number of seconds.
+  Use the report's `idle` section to exclude setup and settling.
+- `scenes` opens the cover, plans, town and village in eight independent cold contexts.
+  The length argument has no effect.
+- `chrome` uses system Chrome on macOS when installed, otherwise the bundled Chromium.
+  Use `webkit` with `relay` to test the fallback.
+  The optional `unlocked` Chromium mode removes frame pacing to study throughput.
+  It cannot tell you how many frames reached a display.
+- The optional delay applies half on either side of the local HTTP handler.
+  It does not simulate limited bandwidth, loss, peer latency, WebSocket latency or remote storage.
+  Test real devices and networks separately.
+
+## Reading a result
+
+The byte count includes HTTP/1.1 request and response headers, bodies, both directions on an upgraded socket and the sending side of each data channel.
+The proxy gzips text and application bodies at level six starting at 1,024 bytes.
+The count excludes the final verification request, IP, TLS, ICE, peer framing, retransmissions and traffic between the worker and storage.
+It cannot predict a CDN bill.
+Use the same proxy and browser for a comparison.
+Compare the complete session, its individual routes, and idle traffic separately.
+
+Times are milliseconds.
+A pickup starts at pointer down.
+The lift ends when the button leaves the book, the target ends when the placement control appears, and the partner measurement ends when their hand indicator appears.
+A missing signal means the indicator never turned on before that player's next pickup.
+These are observed interface changes, not a measure of physical touch to screen latency.
+The turn starts at the later placement click and ends when both builders have their next piece or the finale.
+`normalTurns` excludes page 91 and page 115, which deliberately pause for the heart and the lights.
+`bothReady` includes them.
+
+`draw` marks the first animation frame callback after observed WebGL draw calls.
+The frame distribution counts intervals between callbacks with draws on a connected canvas.
+For a build it starts at the first pickup.
+Triangle counts include multiple render passes such as shadows.
+The probes cost time.
+Use the same probes on both builds.
+Browser heap samples are advisory and omit GPU memory.
+A touch viewport uses the host CPU and GPU.
+
+## Repeating a comparison
+
+Use clean checkouts, build each revision, and keep the benchmark files identical.
+To measure the original v0.32.0 game, copy the `bench` directory into that checkout after installing its locked dependencies and run `node bench/run.mjs` in place of `pnpm bench`.
+Run each scenario at least three times, alternate revisions for close comparisons, and inspect median and tail times.
+Look at dropped hand signals, the final saved count and gameplay screenshots before accepting a faster result.
+A quicker turn that lost the other player's motion is a regression.

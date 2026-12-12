@@ -95,6 +95,7 @@ Closing the film or switching tabs cancels a recording without changing the hous
   The hosted browser build keeps rooms in private R2 storage.
   D1 holds the public village, hashed invitation lookups and a separate private table for the latest hand in each slot.
 - `apps/web` renders the house with React Three Fiber.
+- [Browser benchmarks](docs/performance.md) measure the time and traffic for two people building the same house.
 - `e2e` tests the game in desktop and touch browsers with a local worker and web server.
 
 The [shared book decision](docs/adr/0005-shared-book.md) replaces the solo demo in the first specification.
