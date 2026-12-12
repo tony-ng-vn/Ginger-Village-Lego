@@ -4,6 +4,7 @@ const { lerp, smoothstep, clamp } = MathUtils;
 const pi = Math.PI;
 
 export interface Load {
+  reaching?: Stance;
   position: Vector3;
   yaw: number;
 }
@@ -43,6 +44,7 @@ export function turnTo(start: number, end: number, t: number) {
 
 // The brick owns the pose. A drag, a tap and a delayed placement all use the same reach.
 export function builderAt(load: Load, base: Station): Stance {
+  if (load.reaching) return load.reaching;
   const { position, yaw } = load;
   const height = base.size * .79;
   const offset = base.size * .88;
@@ -55,23 +57,36 @@ export function builderAt(load: Load, base: Station): Stance {
   };
 }
 
-export function liftPiece(base: Station, ms: number, start?: Stance): Load {
+export function liftPiece(base: Station, ms: number, start?: Stance, ground = .48): Load & { age: number } {
   const { direction, side, size, beside, garden } = base;
-  const lift = smoothstep(ms, 45, 255);
-  const carry = smoothstep(ms, 220, 1000);
+  // The loose piece stays on its own studs while a wandering builder comes back.
+  const distance = start ? Math.hypot(start.x - base.x, start.y, start.z - base.z) : 0;
+  const delay = distance < .08 ? 0 : Math.min(425, 100 + distance * 68);
+  const age = clamp(ms - delay, 0, 1000);
+  const lift = smoothstep(age, 45, 255);
+  const carry = smoothstep(age, 220, 1000);
   const step = Math.sin(carry * pi);
   const x = base.x - direction * side * (beside ? .26 : garden ? .48 : .78);
   const z = base.z - direction * (beside ? 2.18 : garden ? .84 : 1.51);
-  const yaw = turnTo(start?.yaw ?? base.yaw, base.yaw, lift) - side * .52 * step;
-  const height = lerp((start?.y ?? 0) + .48, size * .79, lift);
-  return {
+  const yaw = base.yaw - side * .52 * step;
+  const height = lerp(ground, size * .79, lift);
+  const load: Load & { age: number } = {
     position: new Vector3(
-      lerp(start?.x ?? base.x, x, carry) + Math.sin(yaw) * size * .88,
+      lerp(base.x, x, carry) + Math.sin(yaw) * size * .88,
       height + Math.sin(lift * pi) * .062 + step * .045,
-      lerp(start?.z ?? base.z, z, carry) + Math.cos(yaw) * size * .88,
+      lerp(base.z, z, carry) + Math.cos(yaw) * size * .88,
     ),
     yaw,
+    age,
   };
+  if (start && ms < delay) {
+    const home = walkHome(base, start);
+    const t = ms / delay;
+    const feet = home.at(t * home.duration);
+    feet.bend = lerp(feet.bend, builderAt(load, base).bend, smoothstep(t, .61, 1));
+    load.reaching = feet;
+  }
+  return load;
 }
 
 export function approachYaw(base: Station, point: Vector3) {
