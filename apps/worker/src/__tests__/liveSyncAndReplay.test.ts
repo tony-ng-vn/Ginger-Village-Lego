@@ -195,8 +195,9 @@ describe('Dual-Client Live WebSocket Co-Play & Async Replay Convergence', () => 
     expect(viewA.data.plot!.placedBricks.length).toBe(stage1.length);
     expect(viewB.data.plot!.placedBricks.length).toBe(stage1.length);
     expect(viewA.data.plot!.latestSeq).toBe(viewB.data.plot!.latestSeq);
-    // Live co-players had lastSeenSeq advanced -> zero redundant Replay on refresh!
-    expect(viewB.data.plot!.unseenReplayEvents).toEqual([]);
+    // A socket may disconnect after a save but before delivery.
+    const pending = viewB.data.plot!.unseenReplayEvents.filter(e => e.kind === 'brick_placed');
+    expect(pending.map(e => e.actorSlot)).toEqual(kitATargets.map(() => 'A'));
 
     // A switches to compact updates while B keeps its original socket.
     wsA.send({ type: 'hello', slot: 'A', changes: true });
@@ -234,6 +235,13 @@ describe('Dual-Client Live WebSocket Co-Play & Async Replay Convergence', () => 
     )!;
     expect(bProjectedSurp.note).toBeNull();
     expect(bProjectedSurp.isWrapped).toBe(true);
+
+    // A confirmed delivery should survive a refresh, even for the original client.
+    wsB.send({ type: 'hello', slot: 'B', lastSeenSeq: bLiveSurpEvent.plot.latestSeq });
+    const seen = await wsB.waitForMessage<Extract<WsServerMessage, { type: 'snapshot' }>>(
+      m => m.type === 'snapshot' && m.plot.latestSeq === bLiveSurpEvent.plot.latestSeq,
+    );
+    expect(seen.plot.unseenReplayEvents).toEqual([]);
 
     // Client B disconnects -> Client A observes presence drop to ['A']
     wsB.close();

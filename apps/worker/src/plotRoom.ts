@@ -425,8 +425,7 @@ export class PlotRoom implements DurableObject {
   private async executeCommand(
     slot: BuilderSlot,
     rawCommand: unknown,
-    senderWs?: WebSocket,
-    requestId?: string,
+    delivery: { senderWs?: WebSocket; requestId?: string; seenSeq?: unknown; after?: unknown },
   ): Promise<
     | { ok: true; state: PlotState; emittedEvents: readonly PlotEvent[] }
     | { ok: false; status: number; code: ApiErrorCode; message: string }
@@ -464,21 +463,15 @@ export class PlotRoom implements DurableObject {
     let nextState = transition.value.state;
     const emittedEvents = transition.value.emittedEvents;
 
-    // Advance lastSeenSeq for the acting Builder (if caught up to prior seq)
-    // and any currently connected online Builder who was already caught up to prevLatestSeq,
-    // so live co-play never triggers redundant Replay upon page refresh while preserving
-    // pending async Replay for returning Builders who have not acknowledged earlier events yet.
-    const onlineSlots = new Set(this.getOnlineSlots());
-    for (const candidateSlot of ['A', 'B'] as const) {
-      const profile = nextState.builders[candidateSlot];
-      if (!profile) continue;
-      const isActor = candidateSlot === slot;
-      const isLiveAndCaughtUp = onlineSlots.has(candidateSlot) && profile.lastSeenSeq >= prevLatestSeq;
-      const isActorCaughtUp = isActor && profile.lastSeenSeq >= prevLatestSeq;
-      if (isLiveAndCaughtUp || isActorCaughtUp) {
-        nextState = acknowledgeReplay(nextState, candidateSlot, nextState.latestSeq, now);
-      }
+    // Only the author knows the move at save time. A connected partner can
+    // still lose the broadcast or close the tab before finishing a replay.
+    let seen = state.builders[slot].lastSeenSeq;
+    const { seenSeq, after } = delivery;
+    if (typeof seenSeq === 'number' && Number.isSafeInteger(seenSeq) &&
+        typeof after === 'number' && Number.isSafeInteger(after) && seenSeq <= after && after <= prevLatestSeq) {
+      seen = Math.max(seen, seenSeq);
     }
+    nextState = acknowledgeReplay(nextState, slot, seen === prevLatestSeq ? nextState.latestSeq : seen, now);
 
     nextState = await this.saveState(nextState);
 
@@ -486,7 +479,7 @@ export class PlotRoom implements DurableObject {
       await syncPublicHouseFromPlotState(this.env.VILLAGE_DB, nextState);
     }
 
-    this.broadcastEventApplied(nextState, emittedEvents, senderWs, requestId);
+    this.broadcastEventApplied(nextState, emittedEvents, delivery.senderWs, delivery.requestId);
 
     return { ok: true, state: nextState, emittedEvents };
   }
@@ -653,7 +646,7 @@ export class PlotRoom implements DurableObject {
           return internalError(400, 'BAD_REQUEST', 'Valid Builder slot ("A" or "B") is required.');
         }
 
-        const result = await this.executeCommand(slot, body.command);
+        const result = await this.executeCommand(slot, body.command, { seenSeq: body.seenSeq, after: body.after });
         if (!result.ok) {
           return internalError(result.status, result.code, result.message);
         }
@@ -996,7 +989,7 @@ export class PlotRoom implements DurableObject {
 
       case 'command': {
         const requestId = typeof msg.requestId === 'string' ? msg.requestId : undefined;
-        const result = await this.executeCommand(boundSlot, msg.command, ws, requestId);
+        const result = await this.executeCommand(boundSlot, msg.command, { senderWs: ws, requestId });
         if (!result.ok) {
           this.sendWs(ws, {
             type: 'error',

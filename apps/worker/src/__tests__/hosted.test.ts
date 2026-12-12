@@ -64,11 +64,11 @@ it('keeps both simultaneous placements and lets a browser catch up after reconne
     const released = await sync({ slot: 'B', after: 0, version: initial.data.version });
     expect(released.data.messages[0]).toMatchObject({ cursors: {} });
     const stage = getStageTargets(1);
-    const place = (index: number, id = index, after?: number) => {
+    const place = (index: number, id = index, after?: number, seenSeq?: number) => {
       const t = stage[index]!;
       return httpJson<{ changes: RoomChanges; emitted: number }>(baseUrl, path + '/commands', {
         body: {
-          slot: t.kit, after,
+          slot: t.kit, after, seenSeq,
           command: {
             type: 'place_brick', brickId: 'piece_' + stage[id]!.targetId, actorSlot: t.kit,
             targetId: t.targetId, brickKind: t.brickKind, grid: t.grid, rotation: t.requiredRotation,
@@ -96,13 +96,24 @@ it('keeps both simultaneous placements and lets a browser catch up after reconne
 
     // The command may race a partner. Include both new events but animate only this reply's new move.
     await place(3);
-    const own = await place(2, 2, resumed.data.plot!.latestSeq);
+    const seen = resumed.data.plot!.latestSeq;
+    const own = await place(2, 2, seen, seen);
     expect(own.data.emitted).toBe(1);
     expect(own.data.changes.events).toHaveLength(2);
     expect(own.rawText).not.toContain('placedBricks');
     const final = await httpJson<GetPlotResponse>(baseUrl, path + '?slot=A');
     expect(applyRoomChanges(resumed.data.plot!, own.data.changes)).toEqual(final.data.plot);
     expect(final.data.plot!.revision).toBeGreaterThan(resumed.data.plot!.revision!);
+    // B placed another brick between A's last read and the save.
+    expect(final.data.plot!.builders.A!.lastSeenSeq).toBe(seen);
+    expect(final.data.plot!.unseenReplayEvents.map(e => e.seq)).toEqual([seen + 1]);
+
+    const latest = final.data.plot!.latestSeq;
+    const caughtUp = await place(4, 4, latest, latest);
+    expect(caughtUp.data.changes.details.builders.A!.lastSeenSeq).toBe(latest + 1);
+    expect(caughtUp.data.changes.details.revision).toBe(final.data.plot!.revision! + 1);
+    const invalid = await place(5, 5, latest, latest + 2);
+    expect(invalid.data.changes.details.builders.B!.lastSeenSeq).toBe(final.data.plot!.builders.B!.lastSeenSeq);
   } finally {
     await srv.stop();
   }

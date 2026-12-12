@@ -160,6 +160,7 @@ export async function executePlotCommand(
   slot: BuilderSlot,
   command: BrowserCommand,
   base?: BuilderPlotView | null,
+  seenSeq?: number,
 ): Promise<ExecutePlotCommandResponse> {
   const reply = await roomRequest<ExecutePlotCommandResponse | CommandChanges>(`/api/plots/${encodeURIComponent(pairKey)}/commands`, {
     method: 'POST',
@@ -167,7 +168,7 @@ export async function executePlotCommand(
       'Content-Type': 'application/json',
       Accept: 'application/json',
     }),
-    body: JSON.stringify({ slot, command, after: base?.latestSeq }),
+    body: JSON.stringify({ slot, command, after: base?.latestSeq, seenSeq }),
   }, command.type === 'place_brick' ? 5000 : undefined);
   if ('plot' in reply) return reply;
   const plot = base && applyRoomChanges(base, reply.changes);
@@ -200,6 +201,7 @@ export async function ackReplay(
 ): Promise<AckReplayResponse> {
   const res = await fetch(`/api/plots/${encodeURIComponent(pairKey)}/ack-replay`, {
     method: 'POST',
+    keepalive: true,
     headers: pairHeaders(pairKey, {
       'Content-Type': 'application/json',
       Accept: 'application/json',
