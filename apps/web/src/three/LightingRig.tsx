@@ -26,6 +26,7 @@ const NIGHT_DIR_COLOR = new THREE.Color('#b3ceff');
 export function LightingRig({ evening, isNight, hearthPosition = null, centerX = 0, centerZ = 0, movingShadows = false }: LightingRigProps) {
   const { scene, gl } = useThree();
   const nightMixRef = useRef(isNight ? 1 : evening ? .6 : 0);
+  const dusk = useMemo(() => new THREE.Uniform(0), []);
   const hemiRef = useRef<THREE.HemisphereLight>(null);
   const dirRef = useRef<THREE.DirectionalLight>(null);
   const fillRef = useRef<THREE.DirectionalLight>(null);
@@ -75,6 +76,7 @@ export function LightingRig({ evening, isNight, hearthPosition = null, centerX =
     const step = reduced ? 1 : 1 - Math.exp(-delta * 5.2);
     nightMixRef.current += (target - nightMixRef.current) * step;
     const m = nightMixRef.current;
+    dusk.value = evening ? (1 - m) / .4 : 0;
 
     gradient.zenith.value.copy(DAY_SKY).lerp(NIGHT_SKY, m);
     gradient.horizon.value.copy(DAY_FOG).lerp(NIGHT_FOG, m);
@@ -119,7 +121,7 @@ export function LightingRig({ evening, isNight, hearthPosition = null, centerX =
     <>
       <fog attach="fog" args={[isNight ? '#354873' : '#ffe4c9', 42, 130]} />
       <primitive object={focus} position={[centerX, 2, centerZ]} />
-      {evening ? <Suspense fallback={null}><Valley /></Suspense> : (
+      {evening ? <Suspense fallback={null}><Valley dusk={dusk} /></Suspense> : (
       <mesh ref={sky} raycast={() => null} renderOrder={-1}>
         <sphereGeometry args={[140, 32, 20]} />
         <shaderMaterial

@@ -5,13 +5,13 @@ import valleyUrl from '../assets/valley.webp';
 import { biscuit, randomSequence } from './miniatures';
 
 // Only the distant ridge is painted. The player can look all the way around the clearing.
-export function Valley() {
+export function Valley({ dusk }: { dusk: THREE.Uniform<number> }) {
   const texture = useLoader(THREE.TextureLoader, valleyUrl);
   const uniforms = useMemo(() => {
     texture.colorSpace = THREE.SRGBColorSpace;
     texture.wrapS = THREE.MirroredRepeatWrapping;
-    return { ridge: { value: texture } };
-  }, [texture]);
+    return { ridge: { value: texture }, dusk };
+  }, [texture, dusk]);
   return (
     <mesh frustumCulled={false} raycast={() => null} renderOrder={-1}>
       <sphereGeometry args={[135, 48, 32]} />
@@ -26,6 +26,7 @@ export function Valley() {
         `}
         fragmentShader={`
           uniform sampler2D ridge;
+          uniform float dusk;
           varying vec3 aim;
           void main() {
             vec3 ray = normalize(aim);
@@ -34,7 +35,13 @@ export function Valley() {
             float altitude = asin(ray.y) + .85 * pitch;
             float v = .53 + altitude * 1.54;
             vec3 rgb = texture2D(ridge, vec2(u, v)).rgb;
-            gl_FragColor = vec4(mix(rgb, vec3(.025,.046,.115), smoothstep(.92,1.15,v)), 1.);
+            rgb = mix(rgb, vec3(.025,.046,.115), smoothstep(.92,1.15,v));
+            // The afterglow recedes behind the ridge as the two panes meet.
+            float horizon = smoothstep(.76,.925,v) * (1. - smoothstep(.92,1.08,v));
+            float rose = horizon * (.65 + .35 * max(0., -ray.z));
+            vec3 twilight = vec3(.063,.042,.109) * smoothstep(.62,1.04,v);
+            rgb += dusk * (twilight + rose * vec3(.34,.101,.048));
+            gl_FragColor = vec4(rgb, 1.);
             #include <colorspace_fragment>
           }
         `}

@@ -367,7 +367,7 @@ export function PlotScene({
     >
       {mode === 'free_remix' && <Postcard tracks={grips} onReady={onPostcardReady} />}
       <LightingRig evening
-        isNight={isNight || heart.lit || Boolean(heart.frame?.joining)}
+        isNight={isNight || windowLit || Boolean(heart.frame?.joining)}
         hearthPosition={hearthPos}
         movingShadows={Boolean(heart.frame || guidedTarget || partnerCursor?.grid || activeEmotes.length || movingBricks)}
       />
@@ -383,7 +383,7 @@ export function PlotScene({
         paired={paired}
         away={paired && !partnerOnline && !isReplaying ? (viewerSlot === 'A' ? 'B' : 'A') : undefined}
         beforeGarden={view.section <= 3}
-        isNight={isNight || heart.lit}
+        isNight={isNight || windowLit}
         finished={view.section === 5}
       />
 
