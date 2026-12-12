@@ -29,3 +29,13 @@ it('relearns the offset when the clock changes and discards impossible timings',
   clock.record(right, when(11000), 10900, 10500);
   expect(clock.windowTime([left, right], when(11900))).toBe(when(10700));
 });
+
+it('times a fresh placement on the local clock and leaves old or future events at normal speed', () => {
+  const clock = new RoomClock();
+  expect(clock.deliveryDelay(when(10000), 10230)).toBe(230);
+  clock.record(left, when(10000), 10575, 10625);
+  expect(clock.deliveryDelay(when(11000), 11830)).toBe(230);
+  expect(clock.deliveryDelay(when(11000), 11510)).toBe(0);
+  expect(clock.deliveryDelay(when(11000), 16500)).toBe(0);
+  expect(clock.deliveryDelay('invalid', 11000)).toBe(0);
+});
