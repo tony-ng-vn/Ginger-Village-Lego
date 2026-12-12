@@ -1,5 +1,3 @@
-import type { JuiceBurst } from '../lib/bursts';
-
 const grains = [
   { across: -0.086, y: 0.006, speed: 1.08, drift: -0.62, lift: 1.04, size: 0.124, color: '#fff1cd' },
   { across: 0.003, y: -0.01, speed: 1.32, drift: 0.18, lift: 1.19, size: 0.112, color: '#ffd594' },
@@ -8,7 +6,7 @@ const grains = [
 
 export const snapGrainCount = grains.length;
 
-export function snapContact(base: JuiceBurst['base'], viewX: number, viewZ: number) {
+export function snapContact(base: { w: number; d: number } | undefined, viewX: number, viewZ: number) {
   const sideX = viewX < 0 ? -1 : 1;
   const sideZ = viewZ < 0 ? -1 : 1;
   const xFace = Math.abs(viewX) > Math.abs(viewZ);

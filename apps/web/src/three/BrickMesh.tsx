@@ -19,6 +19,7 @@ import { Steam } from './Steam';
 import { Lantern } from './Lanterns';
 import { CandyCane, Holly, SnowFriend } from './Confections';
 import { HandGrip } from './Mitten';
+import { SnapBurst } from './BakingJuice';
 import { CONTACT_MS, HOVER_HEIGHT, seatPose, type DeliveryTiming } from '../lib/brickFeedback';
 import { StudBrick, LightStrip, useRoofLift } from './StudParts';
 import { hasStuds } from './studGroups';
@@ -981,6 +982,12 @@ export function BrickMesh({
       onPointerOver={isLiftedRoof ? undefined : onPointerOver}
       onPointerOut={isLiftedRoof ? undefined : onPointerOut}
     >
+      {arrival && !still && (
+        <group position={[0, .12 - h / 2, 0]} rotation={[0, -rotY, 0]}>
+          <SnapBurst key={arrival.at} press={press} x={wx} z={wz}
+            base={getRotatedFootprint(def.footprint, rotation)} />
+        </group>
+      )}
       {grip && !grip.guided && !still && (
         <group rotation={[0, -rotY, 0]}>
           <group ref={mitten}>

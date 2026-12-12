@@ -2,10 +2,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 export interface JuiceBurst {
   readonly id: string;
-  readonly kind: 'snap' | 'sparkle' | 'doorbell';
+  readonly kind: 'sparkle' | 'doorbell';
   readonly position: [number, number, number];
   readonly createdAt: number;
-  readonly base?: { w: number; d: number };
   readonly color?: string;
 }
 
