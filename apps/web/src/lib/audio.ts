@@ -3,6 +3,7 @@ import bankUrl from '../assets/brick-foley.wav?url';
 import { recordedTake, type Contact } from './brickFeedback';
 import { shapeBrickFoley } from './brickFoley';
 import { createFirstFireBuffer } from './firstFire';
+import { createSnowStepBank, snowStepSeconds, snowStepTakeCount } from './snowStep';
 
 function savedMute() {
   try {
@@ -31,6 +32,7 @@ const MUSIC_BOX_NOTES = [
 ] as const;
 const beatMs = 460;
 export const homeChordMs = beatMs * (MUSIC_BOX_NOTES.length + 1);
+const snowVoiceInterval = 0.16;
 
 type ReactionNote = readonly [midiA: number, midiB: number, delaySec: number, decaySec: number];
 
@@ -57,6 +59,9 @@ class CozyAudioEngine {
   private waitingPickup?: { at: number; studs: number; source: ContactSource };
   private musicTimer: ReturnType<typeof setInterval> | null = null;
   private reactionUntil = { A: 0, B: 0 };
+  private snowStepBank?: AudioBuffer;
+  private snowStepIndex = 0;
+  private readonly snowVoiceReadyAt: [number, number] = [0, 0];
 
   private ensureContext(): AudioContext | null {
     if (this.muted || typeof window === 'undefined' || document.hidden) return null;
@@ -68,6 +73,9 @@ class CozyAudioEngine {
         const ctx = new Ctor({ latencyHint: 'interactive' });
         this.ctx = ctx;
         this.reactionUntil = { A: 0, B: 0 };
+        this.snowStepBank = undefined;
+        this.snowStepIndex = 0;
+        this.snowVoiceReadyAt.fill(0);
         ctx.onstatechange = () => {
           if (ctx !== this.ctx) return;
           if (ctx.state !== 'running') return this.silence();
@@ -100,6 +108,7 @@ class CozyAudioEngine {
   public silence(): void {
     this.waitingPickup = undefined;
     this.reactionUntil = { A: 0, B: 0 };
+    this.snowVoiceReadyAt.fill(0);
     this.stopMusicBox();
     if (!this.mix) return;
     // Fade notes already in flight. New sounds get a fresh mix so unmuting
@@ -256,6 +265,33 @@ class CozyAudioEngine {
     source.start();
   }
 
+  public playSnowStep(screenX: number): void {
+    const ctx = this.ctx;
+    if (this.muted || ctx?.state !== 'running' || typeof document === 'undefined' || document.hidden) return;
+
+    const start = ctx.currentTime;
+    // Leave room for both builders to land together without stacking more voices.
+    if (start < this.snowVoiceReadyAt[0]) return;
+
+    this.snowStepBank ??= createSnowStepBank(ctx);
+    const source = ctx.createBufferSource();
+    source.buffer = this.snowStepBank;
+    const mix = this.output(ctx);
+    if (ctx.createStereoPanner) {
+      const pan = ctx.createStereoPanner();
+      const position = Number.isFinite(screenX) ? Math.max(-1, Math.min(1, screenX)) : 0;
+      pan.pan.value = position * 0.48;
+      source.connect(pan);
+      pan.connect(mix);
+    } else {
+      source.connect(mix);
+    }
+    source.start(start, this.snowStepIndex * snowStepSeconds, snowStepSeconds);
+    this.snowStepIndex = (this.snowStepIndex + 1) % snowStepTakeCount;
+    this.snowVoiceReadyAt[0] = this.snowVoiceReadyAt[1];
+    this.snowVoiceReadyAt[1] = start + snowVoiceInterval;
+  }
+
   public playWindowNote(left: boolean): void {
     if (document.hidden) return;
     const note = midiToHz(left ? 72 : 79);
@@ -360,6 +396,7 @@ class CozyAudioEngine {
   public dispose(): void {
     this.silence();
     this.recordings = null;
+    this.snowStepBank = undefined;
     if (this.ctx) {
       void this.ctx.close().catch(() => {});
       this.ctx = null;
