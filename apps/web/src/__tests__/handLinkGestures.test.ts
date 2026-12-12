@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { webcrypto } from 'node:crypto';
 import type { WsServerMessage } from '@gingerbread/domain';
 import { afterEach, expect, it, vi } from 'vitest';

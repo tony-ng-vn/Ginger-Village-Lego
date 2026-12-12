@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
 import { browserSync } from '../lib/browserSync';
 import type { BuilderCursorState } from '@gingerbread/domain';

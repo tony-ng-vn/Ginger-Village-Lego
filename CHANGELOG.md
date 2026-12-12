@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.32.11
+
+2026-12-12
+
+**Performance**
+
+- Tests that start after the lights come on now open a finished cottage in one request.
+- Test villages go away at the end of each run, and only tests that need a browser start one.
+
+---
+
 ## v0.32.10
 
 2026-12-12
