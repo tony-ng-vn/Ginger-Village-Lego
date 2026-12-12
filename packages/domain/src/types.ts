@@ -18,6 +18,16 @@ export type ReactionKind = 'doorbell' | 'snow_sparkles';
 export type EmoteKind = 'wave' | 'sparkle' | 'cheer' | 'heart' | 'cocoa';
 
 export type BrickKind =
+  | 'butter_brick'
+  | 'biscuit_square'
+  | 'icing_square'
+  | 'icing_brick'
+  | 'candy_square'
+  | 'roof_beam'
+  | 'sugar_pane'
+  | 'door_panel'
+  | 'door_latch'
+  | 'light_strip'
   // Stage 1: Foundation, Floor & Cozy Interior
   | 'gingerbread_base_slab'
   | 'festive_rug'

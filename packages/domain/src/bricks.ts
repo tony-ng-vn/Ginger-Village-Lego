@@ -227,6 +227,24 @@ export const COZY_FABRIC_COLOR_VARIANTS: readonly ColorVariantSpec[] = [
   },
 ] as const;
 
+function smallPart(
+  brickKind: BrickKind,
+  label: string,
+  width: number,
+  colorVariants: readonly ColorVariantSpec[],
+  defaultLayer: BrickCatalogEntry['defaultLayer'],
+  introducedInStage: BrickCatalogEntry['introducedInStage'],
+  directional = false,
+): BrickCatalogEntry {
+  return {
+    brickKind, label, description: label, defaultLayer, introducedInStage,
+    footprint: { w: width, d: 1, h: 1 },
+    rotationSymmetry: directional ? 1 : width === 1 ? 4 : 2,
+    colorVariants, defaultColorVariant: colorVariants[0]!.key,
+    category: 'structure', availableInFreeRemix: true,
+  };
+}
+
 export const BRICK_CATALOG: readonly BrickCatalogEntry[] = [
   // === Stage 1: Foundation, Floor & Cozy Interior ===
   {
@@ -701,6 +719,16 @@ export const BRICK_CATALOG: readonly BrickCatalogEntry[] = [
     introducedInStage: 'free_remix',
     availableInFreeRemix: true,
   },
+  smallPart('butter_brick', 'Gingerbread brick 1 x 2', 2, GINGERBREAD_COLOR_VARIANTS, 'base', 1),
+  smallPart('biscuit_square', 'Gingerbread brick 1 x 1', 1, GINGERBREAD_COLOR_VARIANTS, 'walls', 2),
+  smallPart('icing_square', 'Icing brick 1 x 1', 1, ICING_COLOR_VARIANTS, 'walls', 2),
+  smallPart('icing_brick', 'Icing brick 1 x 2', 2, ICING_COLOR_VARIANTS, 'roof', 3),
+  smallPart('candy_square', 'Candy brick 1 x 1', 1, CANDY_COLOR_VARIANTS, 'walls', 2),
+  smallPart('roof_beam', 'Rafter 1 x 4', 4, GINGERBREAD_COLOR_VARIANTS, 'roof', 3),
+  smallPart('sugar_pane', 'Sugar glass 1 x 2', 2, WARM_GLOW_COLOR_VARIANTS, 'walls', 2, true),
+  smallPart('door_panel', 'Door panel 1 x 2', 2, CANDY_COLOR_VARIANTS, 'walls', 2, true),
+  smallPart('door_latch', 'Door handle 1 x 2', 2, CANDY_COLOR_VARIANTS, 'walls', 2, true),
+  smallPart('light_strip', 'String lights 1 x 2', 2, FAIRY_LIGHT_COLOR_VARIANTS, 'exterior', 4, true),
 ] as const;
 
 export const BRICK_CATALOG_BY_KIND: Readonly<Record<BrickKind, BrickCatalogEntry>> =
