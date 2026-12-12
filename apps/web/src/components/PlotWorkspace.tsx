@@ -33,7 +33,6 @@ import type { RoomClock } from '../lib/roomClock';
 import { useHeartPage } from '../lib/useHeartPage';
 import { cozyAudio } from '../lib/audio';
 import { CanvasErrorBoundary } from './CanvasErrorBoundary';
-import { BuilderTrack } from '../three/builderTrack';
 import type { Hand } from '../three/CarriedBrick';
 import { PlotScene, type WorkspaceToolMode } from '../three/PlotScene';
 import { gridToWorldCenter, studToWorldCenter } from '../three/coords';
@@ -134,7 +133,6 @@ export function PlotWorkspace({
       targetId: piece.targetId, carry,
     });
   };
-  const grips = useMemo(() => ({ A: new BuilderTrack(-1), B: new BuilderTrack(1) }), []);
   const pending = useRef<string | null>(null);
   const [placement, setPlacement] = useState<{ id: string; phase: 'checking' | 'retry' } | null>(null);
   const [customizing, setCustomizing] = useState(false);
@@ -278,10 +276,13 @@ export function PlotWorkspace({
   const handlePlaceGuidedTarget = async (target: BlueprintTarget) => {
     if (reconnecting || menuOpen || held?.targetId !== target.targetId || pending.current === target.targetId) return;
     pending.current = target.targetId;
-    const track = grips[target.kit];
-    const walk = !heart.frame && !hand.current?.aligned && track.targetId === target.targetId;
-    // Send the departure before a fast save can unmount the held piece.
-    if (walk) sharePiece(target, { grip: 'held', points: [track.position.toArray()] });
+    const walk = !heart.frame && !hand.current?.aligned;
+    // A tap can beat the first frame. Send the destination directly from the book.
+    if (walk) {
+      const { footprint } = BRICK_CATALOG_BY_KIND[target.brickKind];
+      const goal = gridToWorldCenter(target.grid, footprint, target.requiredRotation);
+      sharePiece(target, { grip: 'held', points: [goal] });
+    }
     setPlacement(null);
     // A normal trip should finish without flashing a progress message.
     const checking = setTimeout(() => {
@@ -552,7 +553,6 @@ export function PlotWorkspace({
             viewerName={plot.builders[plot.viewerSlot]?.nickname ?? 'You'}
             hand={hand}
             pickup={pickup}
-            grips={grips}
             pending={pending}
             take={take}
             step={step}
