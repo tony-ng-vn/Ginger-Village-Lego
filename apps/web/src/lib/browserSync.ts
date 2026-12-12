@@ -24,7 +24,8 @@ export function browserSync(
   let due = Infinity;
   let paired = false;
   let lastPoll = 0;
-  let movingUntil = 0;
+  let fastChecksUntil = 0;
+  let peerSession: string | undefined;
   let partnerHolding = false;
   let refreshPending = false;
 
@@ -87,6 +88,11 @@ export function browserSync(
         if (sentGesture) link?.notify();
         if (gesture === sentGesture) gesture = null;
       }
+      if (link && data.signal && data.signal.id !== peerSession) {
+        // Keep the first few moves responsive while the phones exchange offers.
+        peerSession = data.signal.id;
+        fastChecksUntil = Date.now() + 2200;
+      }
       link?.discover(data.signal);
       for (const message of data.messages) {
         if (message.type === 'snapshot' || message.type === 'event_applied') {
@@ -98,7 +104,7 @@ export function browserSync(
           if (key === lastPresence) continue;
           lastPresence = key;
           paired = message.onlineSlots.length > 1;
-          if (message.cursors[other]?.grid) movingUntil = Date.now() + 900;
+          if (message.cursors[other]?.grid) fastChecksUntil = Math.max(fastChecksUntil, Date.now() + 900);
         } else if (message.type === 'emote' || message.type === 'spot_ping') {
           const key = message.type === 'emote' ? message.emoteId : message.pingId;
           if (key === lastGesture) continue;
@@ -119,7 +125,7 @@ export function browserSync(
       active = null;
       reading = false;
       const busy = sent !== revision || refreshPending;
-      const fallback = Date.now() < movingUntil ? 65 : paired ? 190 : 460;
+      const fallback = Date.now() < fastChecksUntil ? 65 : paired ? 190 : 460;
       const interval = busy ? 65 : link?.connected ? 1100 : fallback;
       schedule(failures ? Math.min(8000, 500 * 2 ** failures)
         : Math.max(0, lastPoll + interval - Date.now()));
@@ -158,7 +164,7 @@ export function browserSync(
         } else {
           cursor = message;
         }
-        if (message.grid) movingUntil = Date.now() + 900;
+        if (message.grid) fastChecksUntil = Math.max(fastChecksUntil, Date.now() + 900);
       } else {
         const common = { actorSlot: slot, createdAt: new Date().toISOString() };
         if (message.type === 'emote') {
