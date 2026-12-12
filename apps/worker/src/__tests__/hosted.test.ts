@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import {
-  applyRoomChanges, getStageTargets, type RoomChanges,
+  getStageTargets, readRoomUpdate, type RoomChanges,
   type CreatePlotResponse,
   type GetPlotResponse,
   type WsServerMessage,
@@ -64,11 +64,11 @@ it('keeps both simultaneous placements and lets a browser catch up after reconne
     const released = await sync({ slot: 'B', after: 0, version: initial.data.version });
     expect(released.data.messages[0]).toMatchObject({ cursors: {} });
     const stage = getStageTargets(1);
-    const place = (index: number, id = index, after?: number, seenSeq?: number) => {
+    const place = (index: number, id = index, after?: number, seenSeq?: number, revision?: number) => {
       const t = stage[index]!;
       return httpJson<{ changes: RoomChanges; emitted: number }>(baseUrl, path + '/commands', {
         body: {
-          slot: t.kit, after, seenSeq,
+          slot: t.kit, after, seenSeq, revision,
           command: {
             type: 'place_brick', brickId: 'piece_' + stage[id]!.targetId, actorSlot: t.kit,
             targetId: t.targetId, brickKind: t.brickKind, grid: t.grid, rotation: t.requiredRotation,
@@ -88,21 +88,22 @@ it('keeps both simultaneous placements and lets a browser catch up after reconne
     expect(resumed.data.plot?.placedBricks).toHaveLength(2);
 
     const start = initial.data.messages.find(msg => msg.type === 'snapshot')!.plot;
-    const catchup = await sync({ slot: 'A', after: 0, version: initial.data.version, changes: true });
+    const catchup = await sync({ slot: 'A', after: 0, version: initial.data.version, changes: true, revision: start.revision });
     const change = catchup.data.messages.find(msg => msg.type === 'changes');
     expect(change).toBeDefined();
-    expect(catchup.rawText).not.toContain('placedBricks');
-    expect(applyRoomChanges(start, change!.changes)).toEqual(resumed.data.plot);
+    expect(catchup.rawText).not.toMatch(/placedBricks|details|pairKeyHash/);
+    expect(readRoomUpdate(start, change!.changes)?.plot).toEqual(resumed.data.plot);
 
     // The command may race a partner. Include both new events but animate only this reply's new move.
     await place(3);
     const seen = resumed.data.plot!.latestSeq;
-    const own = await place(2, 2, seen, seen);
+    const own = await place(2, 2, seen, seen, resumed.data.plot!.revision);
     expect(own.data.emitted).toBe(1);
-    expect(own.data.changes.events).toHaveLength(2);
-    expect(own.rawText).not.toContain('placedBricks');
+    const received = readRoomUpdate(resumed.data.plot!, own.data.changes)!;
+    expect(received.events).toHaveLength(2);
+    expect(own.rawText).not.toMatch(/placedBricks|details|pairKeyHash/);
     const final = await httpJson<GetPlotResponse>(baseUrl, path + '?slot=A');
-    expect(applyRoomChanges(resumed.data.plot!, own.data.changes)).toEqual(final.data.plot);
+    expect(received.plot).toEqual(final.data.plot);
     expect(final.data.plot!.revision).toBeGreaterThan(resumed.data.plot!.revision!);
     // B placed another brick between A's last read and the save.
     expect(final.data.plot!.builders.A!.lastSeenSeq).toBe(seen);
