@@ -5,6 +5,7 @@ import { useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { CookieBuilder } from './CookieBuilder';
+import { bookView, frameBook } from './coords';
 import { DioramaCamera } from './DioramaCamera';
 
 import { Garland, Lantern } from './Lanterns';
@@ -122,30 +123,11 @@ export function WinterClearing({
 // Keep the active studs between the header and the book, including after a phone turns.
 export function BookCamera({ section, rear = false, heart = false }: { section: number; rear?: boolean; heart?: boolean }) {
   const { camera, size } = useThree();
-  const height = section === 1 ? 0.65 : section === 2 ? 1.85 : section === 3 ? 4.15 : 3.29;
-  const aspect = size.width / size.height;
-  const distance = Math.max(
-    section === 1 ? 19 : section === 2 ? 20.7 : section === 3 ? 22 : 29,
-    (section <= 2 ? 15.9 : section === 3 ? 19 : 23.5) / aspect,
-    (section > 3 ? 20 : 11) / (1 - Math.min(0.54, (size.height <= 560 ? 135 : 232) / size.height)),
-  );
+  const view = useMemo(() => bookView(section, size.width, size.height), [section, size.width, size.height]);
+  const { height, distance } = view;
   useLayoutEffect(() => {
-    if (!(camera instanceof THREE.PerspectiveCamera)) return;
-    const pitch = section === 1 ? .715 : section === 2 ? .648 : section === 3 ? .54 : .375;
-    const yaw = (section === 1 ? .048 : section === 2 ? .137 : .313) + (rear ? Math.PI : 0);
-    camera.position.setFromSphericalCoords(distance, Math.PI / 2 - pitch, yaw);
-    camera.position.y += height;
-    camera.setViewOffset(
-      size.width,
-      size.height,
-      0,
-      Math.min(54, size.height * (section < 3 ? .042 : .064)),
-      size.width,
-      size.height,
-    );
-    camera.lookAt(0, height, 0);
-    camera.updateProjectionMatrix();
-  }, [camera, distance, height, rear, section, size.width, size.height]);
+    if (camera instanceof THREE.PerspectiveCamera) frameBook(camera, view, rear, size.width, size.height);
+  }, [camera, view, rear, size.width, size.height]);
 
   return (
     <DioramaCamera

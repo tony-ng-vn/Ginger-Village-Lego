@@ -16,6 +16,10 @@ export interface Stance {
   bend: number;
 }
 
+export function wideTable(width: number, height: number) {
+  return width >= height * .7;
+}
+
 export function station(side: number, wide: boolean, garden: boolean, rear: boolean) {
   const face = rear ? pi : 0;
   const direction = rear ? -1 : 1;

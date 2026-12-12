@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
-import { frameBook } from '../three/coords';
-import { liftPiece, station } from '../three/builderWalk';
+import { frameBook, bookView } from '../three/coords';
+import { liftPiece, station, wideTable } from '../three/builderWalk';
 import { PerspectiveCamera, Vector3 } from 'three';
 import { followHand, landingFrom } from '../three/handMotion';
 
@@ -46,14 +46,14 @@ it('finishes the last reach above the studs before pressing, even if a fast tap 
 });
 
 it('holds both pieces clear of the floor and the book when builders face opposite walls', () => {
-  for (const [width, height] of [[390, 844], [740, 360], [1280, 800]] as const) {
+  for (const [width, height] of [[390, 844], [740, 360], [1280, 800], [820, 1080], [320, 568]] as const) {
     const camera = new PerspectiveCamera(40, width / height, 0.4, 180);
     for (const rear of [true, false]) {
       for (const stage of [1, 2, 3, 4]) {
-        frameBook(camera, stage, rear, width, height);
+        frameBook(camera, bookView(stage, width, height), rear, width, height);
         camera.updateMatrixWorld();
         for (const side of [-1, 1]) {
-          const base = station(side, width >= height * 1.14, stage === 4, rear);
+          const base = station(side, wideTable(width, height), stage === 4, rear);
           for (const time of [0, 260, 600, 1100]) {
             const { position } = liftPiece(base, time);
             const projected = position.project(camera);

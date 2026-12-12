@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { Group, MathUtils, Mesh, MeshStandardMaterial } from 'three';
 import { useReducedMotion } from '../lib/useReducedMotion';
-import { station } from './builderWalk';
+import { station, wideTable } from './builderWalk';
 import type { BuilderTrack } from './builderTrack';
 import { homecomingPose } from './coords';
 import { builderGesture, type LastPress } from './builderGesture';
@@ -102,7 +102,7 @@ export function CookieBuilder({
   const elapsed = useRef(0);
   const gait = useRef({ phase: 0, speed: 0, forward: 0, across: 0, grip: 0 });
   const reduced = useReducedMotion();
-  const wide = useThree(state => state.size.width >= state.size.height * 1.14);
+  const wide = useThree(state => wideTable(state.size.width, state.size.height));
   const side = track.base.side;
   const suit = clothes[side < 0 ? 0 : 1];
   const tilt = beforeGarden ? -.55 : -.24;
