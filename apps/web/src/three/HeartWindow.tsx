@@ -79,7 +79,7 @@ function Half({ slot, grip, name, clock, hand, joining, lit, still }: {
     point.set(side * (1 + spread), 6.5 + hover + 0.18 * (fall - press), 3.5 + depth);
     point.y -= (1 - lift.current) * 1.6;
     // Local drags stay under the finger, in front of the house, until they catch the socket.
-    const dragging = !parked && pointer?.releasedAt === null && !pointer.aligned;
+    const dragging = !parked && pointer?.releasedAt === null;
     if (dragging) {
       const depth = point.project(camera).z;
       point.set(
@@ -169,14 +169,20 @@ export function HeartWindow({ frame, viewer, hand, names }: {
   hand: Hand;
   names: Record<BuilderSlot, string>;
 }) {
-  const clock = useRef({ elapsed: 0, lock: 0, seated: 0 });
+  const clock = useRef({ elapsed: 0, lock: 0, seated: 0, rang: false });
   const still = useReducedMotion();
   const approach = useRef<{ start: number; duration: number } | null>(null);
 
   // Advance both halves on one clock. Start the press on the frame that plays the recording.
   useFrame((_, delta) => {
-    if (!frame.joining) return;
     const time = clock.current;
+    if (!frame.joining) {
+      if (approach.current) {
+        approach.current = null;
+        clock.current = { elapsed: 0, lock: 0, seated: 0, rang: false };
+      }
+      return;
+    }
     const before = time.seated;
     if (!time.lock) {
       const now = performance.now();
@@ -196,7 +202,8 @@ export function HeartWindow({ frame, viewer, hand, names }: {
     if (before === 0 && time.seated > 0 && !still && !cozyAudio.isMuted() && !document.hidden) {
       navigator.vibrate?.(16);
     }
-    if (!frame.lit && time.seated >= light) {
+    if (!time.rang && time.seated >= light) {
+      time.rang = true;
       cozyAudio.playWindowChord();
       frame.onLight();
     }

@@ -74,6 +74,16 @@ export function BuildingBook({
   const aligned = useRef<HTMLButtonElement | null>(null);
   const matching = fittingClue(step, slot);
 
+  function partnerAction() {
+    if (!mine) return heart ? 'Your half is ready.' : 'Your part is in.';
+    if (!partner) return 'One piece each.';
+    if (!theirs) return `${partner} is ready.`;
+    if (partnerHolding) {
+      return heart ? `${partner} is holding their half.` : `${partner} has a piece in hand.`;
+    }
+    return heart ? 'One half each.' : `Building with ${partner}.`;
+  }
+
   function release() {
     if (aligned.current) delete aligned.current.dataset.aligned;
     aligned.current = null;
@@ -108,18 +118,7 @@ export function BuildingBook({
           Step {step.number} of {step.total}
         </span>
         <h2>{step.title}</h2>
-        {mine && (
-          <span className="partner-action">
-            {!partner
-              ? 'One piece each.'
-              : !theirs
-                ? `${partner} is ready.`
-                : partnerHolding
-                  ? heart ? `${partner} is holding their half.` : `${partner} has a piece in hand.`
-                  : heart ? 'One half each.' : `Building with ${partner}.`}
-          </span>
-        )}
-        {!mine && <span className="partner-action">{heart ? 'Your half is ready.' : 'Your part is in.'}</span>}
+        <span className="partner-action">{partnerAction()}</span>
       </div>
       <div
         className="leaf action"

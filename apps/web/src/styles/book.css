@@ -407,6 +407,11 @@
   min-height: clamp(100px, 17vh, 165px);
 }
 
+.heart-story .step {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
 .heart-story .action {
   color: var(--green);
   text-wrap: balance;

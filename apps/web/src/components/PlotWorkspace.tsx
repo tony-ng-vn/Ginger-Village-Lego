@@ -767,13 +767,13 @@ export function PlotWorkspace({
         ) : heart.frame?.joining ? (
           <section className="book heart-story" role="status">
             <div className="leaf">
-              <span className="step">Two halves</span>
-              <h2>{heart.lit ? 'Our first light' : 'Together'}</h2>
+              <span className="step">{plot.builders.A?.nickname} &amp; {plot.builders.B?.nickname}</span>
+              <h2>{heart.lit ? 'Our first light' : 'Two halves'}</h2>
             </div>
             <div className="leaf action">
               {heart.lit ? (
                 <strong data-testid="heart-lit">You lit the windows together.</strong>
-              ) : <strong>Joining the heart...</strong>}
+              ) : <strong>Both hands in place.</strong>}
             </div>
           </section>
         ) : step && toolMode === 'build' ? (

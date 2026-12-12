@@ -241,6 +241,8 @@ export function PlotScene({
     return keys;
   }, [surprises]);
 
+  const windowLit = mode === 'guided' ? heart.lit || (isNight && !heart.frame) : isNight;
+
   const canRemoveBrick = (brick: PlacedBrick): boolean => {
     if (toolMode !== 'remove' || isReplaying) return false;
     if (mode === 'free_remix') {
@@ -312,7 +314,7 @@ export function PlotScene({
             rotation={brick.rotation}
             colorVariant={brick.colorVariant}
             layer={brick.layer}
-            isNight={(half || pane) && mode === 'guided' ? heart.lit || (isNight && !heart.frame) : isNight}
+            isNight={half || pane ? windowLit : isNight}
             roofLifted={roofLifted}
             justPlacedAt={half && brick.targetId ? undefined : justPlacedMap[brick.brickId]}
             onContact={() => onContact(brick)}
