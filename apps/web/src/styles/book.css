@@ -386,7 +386,17 @@
   .home-note .step { display: none; }
 }
 
+@keyframes settle-page {
+  from { transform: perspective(620px) rotateY(32deg); }
+  to { transform: perspective(620px) rotateY(0); }
+}
+
 @media (prefers-reduced-motion: no-preference) {
+  .book .leaf:first-child {
+    transform-origin: right center;
+    animation: settle-page 330ms cubic-bezier(.22, 1, .36, 1);
+  }
+
   .book-edge div { transition: width 210ms ease-out; }
   .partner-portrait .baker { transition: transform 170ms ease; }
   .nameplate[data-holding="true"] .baker { transform: translateY(-3px) rotate(-6deg); }

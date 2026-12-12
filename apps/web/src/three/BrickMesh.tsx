@@ -12,6 +12,10 @@ import {
   type RotationDeg,
 } from '@gingerbread/domain';
 import { landingFrom, type GripPose } from './handMotion';
+import { Fir } from './Fir';
+import { Steam } from './Steam';
+import { Lantern } from './Lanterns';
+import { CandyCane, Holly, SnowFriend } from './Confections';
 import { HandGrip } from './Mitten';
 import { CONTACT_MS, HOVER_HEIGHT, seatPose } from '../lib/brickFeedback';
 import { StudBrick, LightStrip, useRoofLift } from './StudParts';
@@ -148,7 +152,6 @@ export function BrickMesh({
       rug: getPixelTexture('woven_rug', primary, accent, icing, 1, 1),
       chimney: getPixelTexture('chimney_brick', primary, accent, icing, 1, 1),
       snowRoof: getPixelTexture('snow_roof', primary, accent, icing, 1, Math.max(1, Math.round(def.footprint.d / 2))),
-      pine: getPixelTexture('pine_foliage', primary, accent, icing, 1, 1),
       gift: getPixelTexture('gift_wrap', primary, accent, icing, 1, 1),
     };
   }, [brickKind, studded, isGhost, primary, accent, icing, isNight, def.footprint.w, def.footprint.h, def.footprint.d]);
@@ -202,10 +205,14 @@ export function BrickMesh({
     }
 
     // 3. Subtle twinkle for fairy lights / candles in Cozy Night
-    if (twinkleRef.current && isNight && !isGhost) {
+    if (twinkleRef.current && (isNight || brickKind === 'hearth_fireplace') && !isGhost && !still) {
       const t = clock.getElapsedTime();
       twinkleRef.current.children.forEach((child, idx) => {
         if (child instanceof THREE.Mesh && child.material instanceof THREE.MeshStandardMaterial) {
+          if (brickKind === 'hearth_fireplace') {
+            child.scale.y = 1 + Math.sin(t * 8 + idx * 3) * .25 + Math.sin(t * 17) * .14;
+            child.rotation.z = Math.sin(t * 7 + idx) * .25;
+          }
           child.material.emissiveIntensity = 1.1 + Math.sin(t * 4.2 + idx * 1.3) * 0.6;
         }
       });
@@ -312,14 +319,14 @@ export function BrickMesh({
               <boxGeometry args={[1.05, 0.9, 0.18]} />
               <meshStandardMaterial color="#2a1610" roughness={0.95} />
             </mesh>
-            {/* Glowing ember log & pixel flames */}
+            {/* The two flames lean on different beats. */}
             <mesh position={[0, -0.62, d / 2 + 0.05]} raycast={raycastProp}>
               <boxGeometry args={[0.78, 0.22, 0.22]} />
               <meshStandardMaterial color="#4f2614" roughness={0.9} />
             </mesh>
             <group ref={twinkleRef}>
               <mesh position={[-0.16, -0.34, d / 2 + 0.07]} raycast={raycastProp}>
-                <boxGeometry args={[0.26, 0.42, 0.18]} />
+                <sphereGeometry args={[.167, 12, 8]} />
                 <meshStandardMaterial
                   color="#ff9924"
                   emissive="#ff7b00"
@@ -327,7 +334,7 @@ export function BrickMesh({
                 />
               </mesh>
               <mesh position={[0.14, -0.38, d / 2 + 0.08]} raycast={raycastProp}>
-                <boxGeometry args={[0.24, 0.34, 0.18]} />
+                <sphereGeometry args={[.143, 12, 8]} />
                 <meshStandardMaterial
                   color="#ffd95c"
                   emissive="#ffba24"
@@ -349,51 +356,13 @@ export function BrickMesh({
 
       case 'mini_christmas_tree':
         return (
-          <>
-            <mesh position={[0, -0.78, 0]} castShadow raycast={raycastProp}>
-              <boxGeometry args={[0.32, 0.4, 0.32]} />
-              <meshStandardMaterial color="#7a411e" roughness={0.85} />
+          <group position={[0, -1, 0]}>
+            <Fir color={primary} height={1.86} />
+            <mesh position={[0, 1.86, 0]} raycast={raycastProp}>
+              <octahedronGeometry args={[.156]} />
+              <meshStandardMaterial color="#ffd966" emissive="#ffbe33" emissiveIntensity={1.6} />
             </mesh>
-            <mesh position={[0, -0.36, 0]} castShadow raycast={raycastProp}>
-              <boxGeometry args={[0.88, 0.52, 0.88]} />
-              <meshStandardMaterial map={textures!.pine} roughness={0.78} />
-            </mesh>
-            <mesh position={[0, 0.14, 0]} castShadow raycast={raycastProp}>
-              <boxGeometry args={[0.66, 0.48, 0.66]} />
-              <meshStandardMaterial map={textures!.pine} roughness={0.78} />
-            </mesh>
-            <mesh position={[0, 0.56, 0]} castShadow raycast={raycastProp}>
-              <boxGeometry args={[0.42, 0.4, 0.42]} />
-              <meshStandardMaterial map={textures!.pine} roughness={0.78} />
-            </mesh>
-            {/* Tiny golden star topper */}
-            <group ref={twinkleRef}>
-              <mesh position={[0, 0.88, 0]} raycast={raycastProp}>
-                <boxGeometry args={[0.24, 0.24, 0.24]} />
-                <meshStandardMaterial
-                  color="#ffd966"
-                  emissive="#ffbe33"
-                  emissiveIntensity={isNight ? 1.8 : 0.4}
-                />
-              </mesh>
-              <mesh position={[0.36, -0.25, 0.32]} raycast={raycastProp}>
-                <boxGeometry args={[0.14, 0.14, 0.14]} />
-                <meshStandardMaterial
-                  color="#ff5252"
-                  emissive="#ff5252"
-                  emissiveIntensity={isNight ? 1.4 : 0.2}
-                />
-              </mesh>
-              <mesh position={[-0.28, 0.18, 0.28]} raycast={raycastProp}>
-                <boxGeometry args={[0.14, 0.14, 0.14]} />
-                <meshStandardMaterial
-                  color="#ffd15c"
-                  emissive="#ffd15c"
-                  emissiveIntensity={isNight ? 1.4 : 0.2}
-                />
-              </mesh>
-            </group>
-          </>
+          </group>
         );
 
       case 'cozy_armchair':
@@ -448,23 +417,23 @@ export function BrickMesh({
                 <meshStandardMaterial color={accent} roughness={0.85} />
               </mesh>
             ))}
-            {/* Two steaming marshmallow cocoa mugs */}
-            <mesh position={[0, 0.34, -0.38]} castShadow raycast={raycastProp}>
-              <cylinderGeometry args={[0.16, 0.14, 0.24, 8]} />
-              <meshStandardMaterial color="#d9383a" roughness={0.45} />
-            </mesh>
-            <mesh position={[0, 0.46, -0.38]} raycast={raycastProp}>
-              <cylinderGeometry args={[0.12, 0.12, 0.06, 8]} />
-              <meshStandardMaterial color="#fffaf0" roughness={0.6} />
-            </mesh>
-            <mesh position={[0, 0.34, 0.38]} castShadow raycast={raycastProp}>
-              <cylinderGeometry args={[0.16, 0.14, 0.24, 8]} />
-              <meshStandardMaterial color="#2d6a4f" roughness={0.45} />
-            </mesh>
-            <mesh position={[0, 0.46, 0.38]} raycast={raycastProp}>
-              <cylinderGeometry args={[0.12, 0.12, 0.06, 8]} />
-              <meshStandardMaterial color="#fffaf0" roughness={0.6} />
-            </mesh>
+            {[-1, 1].map(side => (
+              <group key={side} position={[0, .355, .38 * side]}>
+                <mesh castShadow raycast={raycastProp}>
+                  <cylinderGeometry args={[.177, .151, .255, 16]} />
+                  <meshStandardMaterial color={side < 0 ? '#c91634' : '#097970'} roughness={.27} />
+                </mesh>
+                <mesh position={[.157, 0, 0]} raycast={raycastProp}>
+                  <torusGeometry args={[.079, .025, 6, 12]} />
+                  <meshStandardMaterial color={side < 0 ? '#c91634' : '#097970'} />
+                </mesh>
+                <mesh position={[0, .126, 0]} raycast={raycastProp}>
+                  <cylinderGeometry args={[.141, .14, .025, 16]} />
+                  <meshStandardMaterial color="#fff3de" />
+                </mesh>
+              </group>
+            ))}
+            <group position={[0, .51, 0]}><Steam cocoa /></group>
           </>
         );
 
@@ -618,46 +587,12 @@ export function BrickMesh({
               <boxGeometry args={[w - 0.1, 0.34, 0.56]} />
               <meshStandardMaterial map={textures!.icing} roughness={0.45} />
             </mesh>
-            {/* Colorful jellybeans / berries tucked in the sill */}
-            {[-0.58, -0.18, 0.22, 0.58].map((jx, idx) => (
-              <mesh key={idx} position={[jx, 0.34, -0.2]} castShadow raycast={raycastProp}>
-                <boxGeometry args={[0.26, 0.24, 0.26]} />
-                <meshStandardMaterial
-                  color={[primary, '#d9383a', '#ffbe55', '#46c29b'][idx % 4]!}
-                  roughness={0.38}
-                />
-              </mesh>
-            ))}
+            <Holly color={primary} />
           </>
         );
 
       case 'door_wreath':
-        return (
-          <group position={[0, -0.05, -0.24]}>
-            {/* Chunky pixel evergreen ring */}
-            <mesh position={[0, 0.3, 0]} castShadow raycast={raycastProp}>
-              <boxGeometry args={[0.92, 0.24, 0.26]} />
-              <meshStandardMaterial map={textures!.pine} roughness={0.78} />
-            </mesh>
-            <mesh position={[0, -0.3, 0]} castShadow raycast={raycastProp}>
-              <boxGeometry args={[0.92, 0.24, 0.26]} />
-              <meshStandardMaterial map={textures!.pine} roughness={0.78} />
-            </mesh>
-            <mesh position={[-0.36, 0, 0]} castShadow raycast={raycastProp}>
-              <boxGeometry args={[0.24, 0.56, 0.26]} />
-              <meshStandardMaterial map={textures!.pine} roughness={0.78} />
-            </mesh>
-            <mesh position={[0.36, 0, 0]} castShadow raycast={raycastProp}>
-              <boxGeometry args={[0.24, 0.56, 0.26]} />
-              <meshStandardMaterial map={textures!.pine} roughness={0.78} />
-            </mesh>
-            {/* Bright peppermint red bow */}
-            <mesh position={[0, -0.34, 0.14]} castShadow raycast={raycastProp}>
-              <boxGeometry args={[0.42, 0.24, 0.14]} />
-              <meshStandardMaterial color="#d9383a" roughness={0.45} />
-            </mesh>
-          </group>
-        );
+        return <Holly wreath color={primary} />;
 
       case 'roof_slope_panel':
       case 'roof_upper_panel':
@@ -837,108 +772,13 @@ export function BrickMesh({
         );
 
       case 'peppermint_candy_cane':
-        return (
-          <>
-            {Array.from({ length: 9 }, (_, i) => (
-              <mesh key={i} position={[0, -1.335 + 0.27 * i, 0]} castShadow raycast={raycastProp}>
-                <cylinderGeometry args={[0.195, 0.195, 0.27, 16]} />
-                <meshStandardMaterial color={i % 2 ? icing : primary} roughness={0.3} />
-              </mesh>
-            ))}
-            {[0, 1, 2, 3].map((i) => (
-              <mesh key={i} position={[0.3, 0.96, 0]} rotation={[0, 0, i * Math.PI / 4]}
-                castShadow raycast={raycastProp}>
-                <torusGeometry args={[0.3, 0.194, 12, 6, Math.PI / 4]} />
-                <meshStandardMaterial color={i % 2 ? icing : primary} roughness={0.3} />
-              </mesh>
-            ))}
-            <mesh position={[0.6, 0.805, 0]} castShadow raycast={raycastProp}>
-              <cylinderGeometry args={[0.195, 0.195, 0.31, 16]} />
-              <meshStandardMaterial color={icing} roughness={0.34} />
-            </mesh>
-          </>
-        );
+        return <CandyCane color={primary} />;
 
       case 'snowy_pine_tree':
-        return (
-          <>
-            {/* Chunky wood trunk */}
-            <mesh position={[0, -1.55, 0]} castShadow raycast={raycastProp}>
-              <boxGeometry args={[0.56, 0.9, 0.56]} />
-              <meshStandardMaterial color="#6e3f24" roughness={0.85} />
-            </mesh>
-            {/* Three layered pixel-foliage tiers with snowy caps */}
-            {[
-              { y: -0.78, s: 1.85, th: 0.9 },
-              { y: 0.05, s: 1.42, th: 0.85 },
-              { y: 0.82, s: 0.96, th: 0.76 },
-              { y: 1.42, s: 0.52, th: 0.52 },
-            ].map((tier, i) => (
-              <group key={i} position={[0, tier.y, 0]}>
-                <mesh castShadow receiveShadow raycast={raycastProp}>
-                  <boxGeometry args={[tier.s, tier.th, tier.s]} />
-                  <meshStandardMaterial map={textures!.pine} roughness={0.78} />
-                </mesh>
-                <mesh position={[0, tier.th / 2 + 0.05, 0]} raycast={raycastProp}>
-                  <boxGeometry args={[tier.s * 0.92, 0.12, tier.s * 0.92]} />
-                  <meshStandardMaterial color={icing} roughness={0.5} />
-                </mesh>
-              </group>
-            ))}
-          </>
-        );
+        return <group position={[0, -h / 2, 0]}><Fir color={primary} height={h} /></group>;
 
       case 'pixel_snowman':
-        return (
-          <>
-            {/* Bottom snowball */}
-            <mesh position={[0, -0.88, 0]} castShadow receiveShadow raycast={raycastProp}>
-              <boxGeometry args={[1.38, 1.05, 1.38]} />
-              <meshStandardMaterial color="#f6faff" roughness={0.62} />
-            </mesh>
-            {/* Mid snowball + scarf */}
-            <mesh position={[0, 0.02, 0]} castShadow raycast={raycastProp}>
-              <boxGeometry args={[1.05, 0.84, 1.05]} />
-              <meshStandardMaterial color="#ffffff" roughness={0.6} />
-            </mesh>
-            <mesh position={[0, 0.44, 0]} castShadow raycast={raycastProp}>
-              <boxGeometry args={[1.12, 0.22, 1.12]} />
-              <meshStandardMaterial color={primary} roughness={0.75} />
-            </mesh>
-            {/* Scarf tail */}
-            <mesh position={[0.45, 0.14, 0.48]} raycast={raycastProp}>
-              <boxGeometry args={[0.24, 0.52, 0.16]} />
-              <meshStandardMaterial color={primary} roughness={0.75} />
-            </mesh>
-            {/* Head */}
-            <mesh position={[0, 0.84, 0]} castShadow raycast={raycastProp}>
-              <boxGeometry args={[0.78, 0.68, 0.78]} />
-              <meshStandardMaterial color="#ffffff" roughness={0.6} />
-            </mesh>
-            {/* Coal eyes & carrot nose facing +z */}
-            <mesh position={[-0.18, 0.92, 0.4]} raycast={raycastProp}>
-              <boxGeometry args={[0.11, 0.11, 0.06]} />
-              <meshStandardMaterial color="#1f232b" />
-            </mesh>
-            <mesh position={[0.18, 0.92, 0.4]} raycast={raycastProp}>
-              <boxGeometry args={[0.11, 0.11, 0.06]} />
-              <meshStandardMaterial color="#1f232b" />
-            </mesh>
-            <mesh position={[0, 0.78, 0.52]} castShadow raycast={raycastProp}>
-              <boxGeometry args={[0.14, 0.14, 0.34]} />
-              <meshStandardMaterial color="#ff7f24" roughness={0.5} />
-            </mesh>
-            {/* Tiny top hat */}
-            <mesh position={[0, 1.22, 0]} castShadow raycast={raycastProp}>
-              <boxGeometry args={[0.92, 0.12, 0.92]} />
-              <meshStandardMaterial color="#252936" roughness={0.7} />
-            </mesh>
-            <mesh position={[0, 1.46, 0]} castShadow raycast={raycastProp}>
-              <boxGeometry args={[0.58, 0.42, 0.58]} />
-              <meshStandardMaterial color="#252936" roughness={0.7} />
-            </mesh>
-          </>
-        );
+        return <SnowFriend color={primary} />;
 
       case 'candy_mailbox':
         return (
@@ -967,35 +807,7 @@ export function BrickMesh({
         );
 
       case 'yard_lantern':
-        return (
-          <>
-            <mesh position={[0, -1.28, 0]} castShadow raycast={raycastProp}>
-              <boxGeometry args={[0.52, 0.4, 0.52]} />
-              <meshStandardMaterial color="#2d3445" roughness={0.7} />
-            </mesh>
-            <mesh position={[0, -0.2, 0]} castShadow raycast={raycastProp}>
-              <boxGeometry args={[0.2, 1.9, 0.2]} />
-              <meshStandardMaterial color="#2d3445" roughness={0.65} />
-            </mesh>
-            {/* Glowing lantern housing */}
-            <group ref={twinkleRef}>
-              <mesh position={[0, 0.92, 0]} castShadow raycast={raycastProp}>
-                <boxGeometry args={[0.54, 0.62, 0.54]} />
-                <meshStandardMaterial
-                  color="#ffe49e"
-                  emissive={emissive}
-                  emissiveIntensity={isNight ? 2.2 : 0.3}
-                  roughness={0.25}
-                />
-              </mesh>
-            </group>
-            {/* Snowy cap */}
-            <mesh position={[0, 1.32, 0]} castShadow raycast={raycastProp}>
-              <boxGeometry args={[0.7, 0.22, 0.7]} />
-              <meshStandardMaterial color={icing} roughness={0.45} />
-            </mesh>
-          </>
-        );
+        return <group position={[0, -h / 2, 0]}><Lantern glow={emissive} /></group>;
 
       case 'porch_step':
         return (

@@ -7,7 +7,11 @@ import {
   BRICK_CATALOG_BY_KIND, getColorVariantSpec,
   type BrickKind, type ColorVariantSpec,
 } from '@gingerbread/domain';
-import type { StudGroup } from './studGroups';
+import { glowMap } from './Lanterns';
+import { DoorPosts } from './Confections';
+import { useReducedMotion } from '../lib/useReducedMotion';
+import { biscuit } from './miniatures';
+import { hasPiping, type StudGroup } from './studGroups';
 import { gridToWorldCenter, rotationToRadians } from './coords';
 
 // Share the same lift and fade for both individual decorations and whole roof courses.
@@ -56,8 +60,8 @@ function StudBatch({ group, lifted }: { group: StudGroup; lifted: boolean }) {
 
   return (
     <instancedMesh ref={ref} castShadow receiveShadow
-      args={[mold(group.width, group.studs), undefined, group.bricks.length]}>
-      <meshStandardMaterial vertexColors roughness={0.29} />
+      args={[mold(group.width, group.studs, group.piped), undefined, group.bricks.length]}>
+      <meshStandardMaterial vertexColors map={biscuit} bumpMap={biscuit} bumpScale={.022} roughness={.39} />
     </instancedMesh>
   );
 }
@@ -67,12 +71,12 @@ export function SettledStuds({ groups, lifted = false }: { groups: StudGroup[]; 
 }
 
 // The held piece and the settled course share the same mold.
-const molds = new Map<number, THREE.BufferGeometry>();
-function mold(width: number, studs = true) {
-  const key = studs ? width : -width;
+const molds = new Map<string, THREE.BufferGeometry>();
+function mold(width: number, studs: boolean, piped: boolean) {
+  const key = [width, studs, piped].join('/');
   const existing = molds.get(key);
   if (existing) return existing;
-  const body = new RoundedBoxGeometry(width - 0.026, 0.99, 0.974, 1, 0.052);
+  const body = new RoundedBoxGeometry(width - .025, .99, .975, 1, piped ? .128 : .084);
   const blocks: THREE.BufferGeometry[] = [body];
   for (let i = 0; studs && i < width; i++) {
     const center = i - (width - 1) / 2;
@@ -84,6 +88,23 @@ function mold(width: number, studs = true) {
     ], 16);
     blocks.push(stud.toNonIndexed().translate(center, 0, 0));
   }
+  const startIcing = blocks.reduce((sum, part) => sum + part.getAttribute('position').count, 0);
+  if (piped) {
+    blocks.push(new RoundedBoxGeometry(width + .094, .27, 1.09, 1, .132).translate(0, .368, 0));
+    // Shallow drips on the sides leave the clutch and the top of each stud clear.
+    const drip = new THREE.SphereGeometry(1, 8, 6).toNonIndexed();
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < width * 3; i++) {
+        const x = (i + .5) / 3 - width / 2;
+        const length = [.176, .33, .22, .162, .207, .267][i]!;
+        blocks.push(drip.clone().scale(.153, length, .086).translate(x, .31, side * .465));
+      }
+      for (const z of [-.19, .19]) {
+        blocks.push(drip.clone().scale(.11, .285 - z * .49, .169)
+          .translate(side * (width / 2 - .04), .275, z));
+      }
+    }
+  }
   const geometry = mergeGeometries(blocks);
   // Bake the faint contact ring and the brighter molded lip into each shared shape.
   const points = geometry.getAttribute('position');
@@ -91,14 +112,17 @@ function mold(width: number, studs = true) {
   for (let i = 0; i < points.count; i++) {
     const y = points.getY(i);
     let light = 1;
-    if (i < body.getAttribute('position').count) {
+    if (i >= startIcing) {
+      light = 1.15;
+    } else if (i < body.getAttribute('position').count) {
       light = y < -0.47 ? 0.66 : y < 0 ? 0.87 : y > 0.47 ? 1.04 : 1;
     } else if (y < 0.52) {
       light = y < 0.4985 ? 1.04 : 0.59;
     } else if (y > 0.65) {
       light = y < 0.67 ? 1.25 : 1.06;
     }
-    tint.setXYZ(i, light, light, light);
+    const baked = !piped && y < -.42;
+    tint.setXYZ(i, light * 1.09, light * (baked ? .73 : 1.075), light * (baked ? .61 : 1.05));
   }
   geometry.setAttribute('color', tint);
   molds.set(key, geometry);
@@ -115,20 +139,47 @@ const frame = new THREE.ExtrudeGeometry(pane, {
   depth: 0.055, bevelThickness: 0.02, bevelSize: 0.025, bevelSegments: 2, curveSegments: 9,
 });
 
+function CandleGlow({ size, power }: { size: number; power: number }) {
+  const light = useRef<THREE.SpriteMaterial>(null!);
+  const still = useReducedMotion();
+  useFrame(({ clock }) => {
+    const t = clock.elapsedTime;
+    light.current.opacity = power * (still ? 1 : 1 + .085 * Math.sin(t * 3) + .042 * Math.cos(t * 10.2));
+  });
+  return (
+    <sprite scale={[size, size, 1]} position={[0, 0, .71]} raycast={() => null}>
+      <spriteMaterial ref={light} map={glowMap} transparent color="#ff8a24" blending={THREE.AdditiveBlending}
+        toneMapped={false} depthWrite={false} />
+    </sprite>
+  );
+}
+
 function HalfWindow({ left, night }: { left: boolean; night: boolean }) {
   return (
-    <group position={[left ? 1 : -1, -0.13, 0.5]} scale={[left ? -1 : 1, 1, 1]}>
-      <mesh geometry={frame} scale={[0.98, 1, 1]} castShadow>
-        <meshStandardMaterial color="#ffefc5" roughness={0.32} />
+    <group position={[left ? 1 : -1, -.12, .5]} scale={[left ? -1 : 1, 1, 1]}>
+      <mesh geometry={frame} scale={[1.12, 1.13, 1]} castShadow>
+        <meshStandardMaterial color="#ffefc5" roughness={.32} />
       </mesh>
-      <mesh geometry={frame} scale={[0.85, 0.82, 1]} position={[0, 0, 0.08]}>
-        <meshStandardMaterial color="#e42747" roughness={0.18}
-          emissive="#fa251a" emissiveIntensity={night ? 1.65 : 0.16} />
+      <mesh geometry={frame} scale={[1.01, 1, 1]} position={[0, 0, .071]}>
+        <meshStandardMaterial color="#a34319" roughness={.28} />
       </mesh>
-      <mesh position={[0.52, 0.22, 0.16]} rotation={[0, 0, 0.55]}>
-        <sphereGeometry args={[0.096, 10, 8]} />
-        <meshStandardMaterial color="#fff7da" emissive="#ffdaa3" emissiveIntensity={0.8} />
+      <mesh geometry={frame} scale={[.94, .92, 1]} position={[0, 0, .15]}>
+        <meshStandardMaterial color={night ? '#ff7f35' : '#b90f34'} roughness={.23}
+          emissive={night ? '#ffae45' : '#ff123c'} emissiveIntensity={night ? 1.45 : .22} />
       </mesh>
+      <mesh position={[.039, -.353, .264]}>
+        <boxGeometry args={[.078, 1.34, .08]} />
+        <meshStandardMaterial color="#b44c1c" />
+      </mesh>
+      <mesh position={[.47, -.023, .264]}>
+        <boxGeometry args={[.94, .098, .085]} />
+        <meshStandardMaterial color="#aa451b" />
+      </mesh>
+      <mesh position={[.61, .319, .254]} scale={[.58, 1.54, .41]} rotation={[0, 0, .59]}>
+        <sphereGeometry args={[.094, 10, 8]} />
+        <meshBasicMaterial color="#fff7da" toneMapped={false} />
+      </mesh>
+      {night && <group position={[.34, -.121, -.37]}><CandleGlow size={4.65} power={.316} /></group>}
     </group>
   );
 }
@@ -179,8 +230,8 @@ export function StudBrick({ kind, width, variant, night }: {
   const door = kind === 'door_panel' || kind === 'door_latch';
   return (
     <>
-      <mesh castShadow receiveShadow geometry={mold(width)}>
-        <meshStandardMaterial color={glass ? '#fff7da' : variant.primaryHex} vertexColors roughness={0.29} />
+      <mesh castShadow receiveShadow geometry={mold(width, true, hasPiping(kind))}>
+        <meshStandardMaterial color={glass ? '#fff7da' : variant.primaryHex} vertexColors map={biscuit} bumpMap={biscuit} bumpScale={.022} roughness={.39} />
       </mesh>
       {(kind === 'heart_left' || kind === 'heart_right') && (
         <HalfWindow left={kind === 'heart_left'} night={night} />
@@ -194,20 +245,8 @@ export function StudBrick({ kind, width, variant, night }: {
             emissive={night ? variant.emissiveHex : '#80c3e2'} emissiveIntensity={night ? 1.58 : 0.05} />
         </mesh>
       ))}
-      {door && [-0.805, 0.805].map((x) => (
-        <group key={x} position={[x, 0, 0.5]}>
-          <mesh>
-            <boxGeometry args={[0.25, 0.98, 0.14]} />
-            <meshStandardMaterial color="#fff3cf" roughness={0.33} />
-          </mesh>
-          {[-0.235, 0.235].map((y) => (
-            <mesh key={y} position={[0, y, 0.08]} rotation={[0, 0, -0.45]}>
-              <boxGeometry args={[0.29, 0.21, 0.04]} />
-              <meshStandardMaterial color={variant.primaryHex} />
-            </mesh>
-          ))}
-        </group>
-      ))}
+      {glass && night && <CandleGlow size={3.45} power={.27} />}
+      {door && <DoorPosts color={variant.primaryHex} />}
       {kind === 'door_latch' && (
         <mesh position={[0.39, 0, 0.55]} castShadow>
           <sphereGeometry args={[0.17, 16, 10]} />
@@ -228,6 +267,7 @@ export function LightStrip({ variant, night }: { variant: ColorVariantSpec; nigh
         <boxGeometry args={[1.99, 0.21, 0.34]} />
         <meshStandardMaterial color={variant.primaryHex} />
       </mesh>
+      {night && <group position={[0, -.26, -.37]}><CandleGlow size={2.76} power={.52} /></group>}
       {colors.map((color, i) => (
         <mesh key={i} position={[(i - 1) * 0.67, -0.2, 0.15]}>
           <sphereGeometry args={[0.184, 12, 8]} />
@@ -255,8 +295,8 @@ const sockets = mergeGeometries(Array.from({ length: 64 }, (_, index) =>
   stud.clone().translate(index % 8 - 3.5, 0, Math.floor(index / 8) - 3.5),
 ));
 const pad = new RoundedBoxGeometry(8.14, .19, 8.14, 2, .088);
-const edge = new RoundedBoxGeometry(8.4, .2, 8.4, 2, .097);
-const shadow = new RoundedBoxGeometry(8.52, .2, 8.52, 2, .1);
+const edge = new RoundedBoxGeometry(8.48, .24, 8.48, 2, .117);
+const shadow = new RoundedBoxGeometry(8.66, .23, 8.66, 2, .11);
 const icing = '#fff0ca';
 
 export function FloorStuds() {
@@ -265,11 +305,11 @@ export function FloorStuds() {
       <mesh geometry={shadow} position={[0, -.075, 0]} receiveShadow raycast={() => null}>
         <meshStandardMaterial color="#713723" />
       </mesh>
-      <mesh geometry={edge} position={[0, -.056, 0]} receiveShadow raycast={() => null}>
+      <mesh geometry={edge} position={[0, -.073, 0]} receiveShadow raycast={() => null}>
         <meshStandardMaterial color="#cd8041" roughness={.43} />
       </mesh>
       <mesh geometry={pad} position={[0, -.041, 0]} receiveShadow raycast={() => null}>
-        <meshStandardMaterial color={icing} roughness={.44} />
+        <meshStandardMaterial color={icing} bumpMap={biscuit} bumpScale={.04} roughness={.44} />
       </mesh>
       <mesh geometry={sockets} position={[0, .054, 0]} castShadow receiveShadow raycast={() => null}>
         <meshStandardMaterial color={icing} vertexColors roughness={.37} />

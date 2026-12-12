@@ -75,6 +75,6 @@ export function holdAboveBook(point: Vector3, camera: Camera, side: number, widt
   const depth = distance * 0.66;
   const z = point.set(0, 0, -depth).applyMatrix4(camera.projectionMatrix).z;
   const page = height <= 560 ? 143 : 236;
-  const y = Math.min(0.65, 1 - page / height);
+  const y = Math.min(width < height ? .72 : .65, 1 - page / height);
   point.set(side * Math.min(0.39, 0.56 * height / width), 1 - 2 * y, z).unproject(camera);
 }

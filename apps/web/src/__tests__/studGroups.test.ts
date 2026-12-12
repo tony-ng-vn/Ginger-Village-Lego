@@ -31,4 +31,12 @@ describe('settled studded bricks', () => {
     expect(visible([lower, corner, wall])).toBe(false);
     expect(visible([lower, corner, wall], { [wall.brickId]: 15 })).toBe(true);
   });
+
+  it('keeps the piped roof trim out of the plain biscuit batches even at the same width', () => {
+    const { groups } = groupStuds(bricks);
+    const trim = groups.filter(group => group.piped).flatMap(group => group.bricks);
+    expect(trim.length).toBeGreaterThan(0);
+    expect(trim).toEqual(expect.arrayContaining(bricks.filter(b => b.brickKind === 'icing_brick')));
+    expect(trim.every(b => b.brickKind === 'icing_square' || b.brickKind === 'icing_brick')).toBe(true);
+  });
 });

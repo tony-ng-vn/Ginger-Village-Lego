@@ -1,29 +1,32 @@
-import { Html, RoundedBox } from '@react-three/drei';
+import { Html } from '@react-three/drei';
 import type { BrickCarry, BuilderSlot } from '@gingerbread/domain';
+
+import { biscuit, clay, type Bead } from './miniatures';
 
 export const wool = { A: '#b32137', B: '#087973' } as const;
 
+function knit(yarn: string) {
+  const parts: Bead[] = [
+    [yarn, -.105, 0, -.025, .557, .444, .417],
+    [yarn, -.349, -.142, .289, .299, .179, .161, .36],
+    ['#fff1d3', .404, 0, 0, .184, .482, .442],
+  ];
+  for (let i = 0; i < 19; i++) {
+    const a = i * Math.PI * 2 / 19;
+    parts.push(['#fff6dc', .414, Math.sin(a) * .421, Math.cos(a) * .38, .15, .083, .078]);
+  }
+  for (const sign of [-1, 1]) {
+    parts.push(['#ffefb9', .01 + sign * .066, .052, .39, .035, .124, .029, -sign * .58]);
+  }
+  return clay(parts);
+}
+const mittens = { A: knit(wool.A), B: knit(wool.B) };
+
 export function Mitt({ slot }: { slot: BuilderSlot }) {
-  const color = wool[slot];
   return (
-    <group rotation={[0, -0.18, -0.12]}>
-      <RoundedBox args={[1.01, 0.84, 0.83]} radius={0.21} smoothness={2} castShadow>
-        <meshStandardMaterial color={color} roughness={0.75} />
-      </RoundedBox>
-      <RoundedBox args={[0.58, 0.39, 0.38]} radius={0.16} smoothness={2}
-        position={[-0.4, 0.04, 0.33]} rotation={[0, -0.27, -0.41]} castShadow>
-        <meshStandardMaterial color={color} roughness={0.75} />
-      </RoundedBox>
-      <RoundedBox args={[0.38, 0.93, 0.89]} radius={0.09} smoothness={2} position={[0.48, 0, 0]}>
-        <meshStandardMaterial color="#fff3d6" />
-      </RoundedBox>
-      {[-1, 1].map(side => (
-        <mesh key={side} position={[0.09 + side * 0.075, 0.04, 0.423]} rotation={[0, 0, side * -0.56]}>
-          <boxGeometry args={[0.065, 0.22, 0.025]} />
-          <meshStandardMaterial color="#ffdd94" />
-        </mesh>
-      ))}
-    </group>
+    <mesh geometry={mittens[slot]} rotation={[-.15, -.18, -.12]} castShadow>
+      <meshStandardMaterial vertexColors map={biscuit} bumpMap={biscuit} bumpScale={.019} roughness={.79} />
+    </mesh>
   );
 }
 

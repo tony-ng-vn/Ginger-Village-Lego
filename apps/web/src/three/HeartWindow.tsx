@@ -7,7 +7,7 @@ import { BRICK_CATALOG_BY_KIND, type BuilderSlot } from '@gingerbread/domain';
 import { cozyAudio } from '../lib/audio';
 import { pressDelay, type HeartFrame } from '../lib/useHeartPage';
 import { useReducedMotion } from '../lib/useReducedMotion';
-import { glowMap } from './WinterClearing';
+import { glowMap } from './Lanterns';
 import type { Hand } from './CarriedBrick';
 import { useHandMotion, type ShareCarry } from './useHandMotion';
 import { Mitt, wool } from './Mitten';

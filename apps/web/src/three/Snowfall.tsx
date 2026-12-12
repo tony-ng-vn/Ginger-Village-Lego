@@ -50,7 +50,7 @@ export function Snowfall({
         speed: 0.9 + nextRand() * 1.4,
         driftPhase: nextRand() * Math.PI * 2,
         driftAmp: 0.35 + nextRand() * 0.6,
-        scale: 0.05 + nextRand() * 0.092,
+        scale: .024 + nextRand() ** 3 * .064,
       });
     }
     return arr;
@@ -58,7 +58,7 @@ export function Snowfall({
 
   const dummy = useMemo(() => new THREE.Object3D(), []);
 
-  useFrame(({ clock }, rawDelta) => {
+  useFrame(({ clock, camera }, rawDelta) => {
     const mesh = meshRef.current;
     if (!mesh) return;
     const delta = Math.min(rawDelta, 0.05);
@@ -77,7 +77,7 @@ export function Snowfall({
 
       dummy.position.set(x, f.y, z);
       dummy.scale.setScalar(f.scale);
-      dummy.rotation.set(0, t * 0.5 + f.driftPhase, 0);
+      dummy.quaternion.copy(camera.quaternion);
       dummy.updateMatrix();
       mesh.setMatrixAt(i, dummy.matrix);
     }
@@ -91,11 +91,11 @@ export function Snowfall({
       frustumCulled={false}
       raycast={() => null}
     >
-      <boxGeometry args={[1, 1, 1]} />
+      <circleGeometry args={[1, 8]} />
       <meshBasicMaterial
         color={isNight ? '#e8f3ff' : '#ffffff'}
         transparent
-        opacity={isNight ? 0.85 : 0.92}
+        opacity={isNight ? 0.73 : 0.84} depthWrite={false}
       />
     </instancedMesh>
   );
