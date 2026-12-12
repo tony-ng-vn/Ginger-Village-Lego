@@ -1,3 +1,4 @@
+import { PrintAhead } from './PrintAhead';
 import { WinterVisitor } from './WinterVisitor';
 import { districtFor, districts } from '../lib/album';
 import { cottage, landmarkStage, type HousePlan } from '../lib/housePlans';
@@ -387,6 +388,7 @@ export function PlotScene({
       style={{ width: '100%', height: '100%' }}
     >
       {mode === 'free_remix' && <Postcard tracks={grips} onReady={onPostcardReady} />}
+      {step && <PrintAhead plan={plan} page={step.number} />}
       <LightingRig evening
         isNight={isNight || windowLit || Boolean(heart.frame?.joining)}
         hearthPosition={hearthLit ? hearthPos : null}

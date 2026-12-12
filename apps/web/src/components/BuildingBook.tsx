@@ -5,6 +5,7 @@ import {
   type BuilderSlot,
   type getBuildStep,
 } from '@gingerbread/domain';
+import { portrait } from '../three/piecePrints';
 import fullPieces from '../assets/full-pieces.json';
 import type { Hand } from '../three/CarriedBrick';
 import { cottage, type HousePlan } from '../lib/housePlans';
@@ -65,6 +66,14 @@ export function fittingClue(step: BookProps['step'], slot: BuilderSlot) {
 function Piece({ target }: { target: BlueprintTarget }) {
   const file = `${target.brickKind}_${target.defaultColorVariant}.webp`;
   const medium = fullPieces.includes(file) ? '' : `/pieces/216/${file} 216w, `;
+  const current = useRef<HTMLCanvasElement>(null);
+  const tile = portrait(target);
+  useLayoutEffect(() => {
+    if (!tile) return;
+    current.current?.getContext('2d')?.putImageData(tile, 0, 0);
+  }, [tile]);
+  if (tile) return <canvas ref={current} width={tile.width} height={tile.height}
+    role="img" aria-label={BRICK_CATALOG_BY_KIND[target.brickKind].label} />;
   return (
     <img
       sizes="(max-height: 560px) 58px, clamp(82px, 12vh, 118px)"
