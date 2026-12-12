@@ -116,7 +116,7 @@ export function WinterClearing({
         </>
       )}
       {(['A', 'B'] as const).map(slot => (slot === 'A' || paired) && (
-        <CookieBuilder key={slot} away={away === slot} track={tracks[slot]}
+        <CookieBuilder key={slot} paired={paired && !away} away={away === slot} track={tracks[slot]}
           reaction={reactions.find(e => e.actorSlot === slot)}
           footsteps={footsteps} press={press} rear={rear} partnerHolding={slot === 'A' ? tealHolding : redHolding}
           finished={finished} beforeGarden={beforeGarden} />
