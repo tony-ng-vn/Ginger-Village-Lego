@@ -25,7 +25,7 @@ export function builderGesture(seconds: number, mine: boolean, still: boolean) {
   };
 }
 
-export function builderSeatGesture(press: LastPress, slot: BuilderSlot, now: number, still: boolean) {
+export function builderSeatGesture(press: LastPress, slot: BuilderSlot, now: number, still: boolean, _share = true) {
   return builderGesture((now - press.time) / 1000, press.slot === slot, still);
 }
 

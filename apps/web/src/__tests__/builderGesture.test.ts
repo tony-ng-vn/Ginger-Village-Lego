@@ -60,6 +60,15 @@ it('keeps reduced motion still even when both builders seat together', () => {
   }
 });
 
+it('lets the next pickup cut the shared celebration while the seating nod finishes', () => {
+  const press: LastPress = { slot: 'B', time: 1000, times: { A: 1000, B: 1000 } };
+  const interrupted = builderSeatGesture(press, 'A', 1210, false, false);
+  expect(interrupted.nod).toBe(builderGesture(.21, true, false).nod);
+  expect(interrupted.turn).toBe(0);
+  expect(interrupted.cheer).toBe(0);
+  expect(builderSeatGesture(press, 'A', 1390, false, false)).toEqual(builderGesture(0, true, false));
+});
+
 it('supports a legacy press and a press with only one recorded seat', () => {
   const press: LastPress = { slot: 'B', time: 1000 };
   for (const event of [press, { ...press, times: { B: 1000 } }]) {
