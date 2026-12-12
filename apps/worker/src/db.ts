@@ -12,6 +12,13 @@ import {
 import { constantTimeEqual } from './crypto.js';
 
 const SCHEMA_STATEMENTS = [
+  `CREATE TABLE IF NOT EXISTS private_hands (
+    plot_id TEXT NOT NULL,
+    slot TEXT NOT NULL,
+    hand_json TEXT NOT NULL,
+    updated_ms INTEGER NOT NULL,
+    PRIMARY KEY (plot_id, slot)
+  )`,
   `CREATE TABLE IF NOT EXISTS public_houses (
     public_id TEXT PRIMARY KEY,
     plot_id TEXT NOT NULL UNIQUE,

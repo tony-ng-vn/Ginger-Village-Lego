@@ -159,11 +159,23 @@ test.describe('Gingerbread Village End-to-End Journeys', () => {
       await guest.getByTestId('join-claim-btn').tap();
       await expect(host.getByText('Bea live')).toBeVisible({ timeout: 8000 });
       await expect(guest.getByText('Sam live')).toBeVisible();
-      await host.getByTestId('pick-brick').click();
+      const pickup = (await host.getByTestId('pick-brick').boundingBox())!;
+      await host.mouse.move(pickup.x + pickup.width / 2, pickup.y + pickup.height / 2);
+      await host.mouse.down();
+      await host.mouse.move(440, 346, { steps: 8 });
       await expect(guest.getByText('Sam has a piece in hand.')).toBeVisible();
       // The name follows the mittens in 3D. It should stay readable while Sam holds still.
       const marker = guest.getByText('Sam', { exact: true });
       await expect(marker).toBeVisible();
+      // Crossing the table must move the actual hand on the phone before the drop.
+      const start = (await marker.boundingBox())!;
+      await host.mouse.move(855, 346, { steps: 14 });
+      await expect.poll(async () => (await marker.boundingBox())!.x - start.x,
+        { timeout: 3500 }).toBeGreaterThan(56);
+      await host.mouse.up();
+      await expect(guest.getByTestId('book-step')).toHaveText('Step 1 of 115');
+      await expect(guest.getByTestId('pick-brick')).toBeVisible();
+      await expect(marker).toHaveAttribute('data-grip', 'held');
       const drift = await marker.evaluate(async label => {
         const heights: number[] = [];
         for (let i = 0; i < 24; i++) {
@@ -174,7 +186,11 @@ test.describe('Gingerbread Village End-to-End Journeys', () => {
       });
       expect(drift).toBeLessThan(1);
       await guest.getByTestId('pick-brick').tap();
-      await Promise.all([host.getByTestId('place-brick').click(), guest.getByTestId('place-brick').tap()]);
+      await expect(host.getByText('Bea', { exact: true })).toBeVisible();
+      await host.getByTestId('place-brick').click();
+      await expect(marker).toHaveCount(0);
+      await expect(guest.getByTestId('place-brick')).toBeVisible();
+      await guest.getByTestId('place-brick').tap();
       for (const page of [host, guest]) {
         await expect(page.getByTestId('book-step')).toHaveText('Step 2 of 115');
       }
@@ -450,6 +466,17 @@ test.describe('Gingerbread Village End-to-End Journeys', () => {
     await expect(noahPage.getByTestId('keepsake-modal')).toBeVisible();
     await expect(noahPage.getByTestId('keepsake-note-text')).toHaveText(SEALED_NOTE);
     await noahPage.getByTestId('keepsake-close-btn').click();
+
+    await miaPage.getByRole('button', { name: 'Decorate together' }).click();
+    await miaPage.getByTestId('kit-brick-butter_brick').click();
+    await miaPage.mouse.move(478, 500);
+    const decorating = noahPage.getByText('Mia', { exact: true });
+    await expect(decorating).toHaveAttribute('data-grip', 'decorating', { timeout: 4000 });
+    const before = (await decorating.boundingBox())!;
+    await miaPage.mouse.move(966, 500, { steps: 20 });
+    await expect.poll(async () => (await decorating.boundingBox())!.x - before.x).toBeGreaterThan(130);
+    await miaPage.getByRole('button', { name: 'Done', exact: true }).click();
+    await expect(decorating).toHaveCount(0);
 
     await openMenu(miaPage);
     await miaPage.getByTestId('lift-roof-toggle').click();

@@ -55,19 +55,21 @@ describe('Dual-Client Live WebSocket Co-Play & Async Replay Convergence', () => 
     expect(snapB.plot.viewerSlot).toBe('B');
     expect(presenceA.onlineSlots).toEqual(['A', 'B']);
 
-    // Live mittens cursor_move
+    const carry = { grip: 'drag', points: [[-1.25, 2, 4]] } as const;
     wsA.send({
       type: 'cursor_move',
       slot: 'A',
       brickKind: 'gingerbread_base_slab',
       grid: { x: 4, y: 0, z: 4 },
       rotation: 0,
-      targetId: 's1_base_left',
+      targetId: 's1_base_left', carry,
     });
     const cursorMsg = await wsB.waitForMessage<Extract<WsServerMessage, { type: 'presence_update' }>>(
       (m) => m.type === 'presence_update' && m.cursors.A?.targetId === 's1_base_left',
     );
     expect(cursorMsg.cursors.A?.brickKind).toBe('gingerbread_base_slab');
+
+    expect(cursorMsg.cursors.A).toMatchObject({ carry });
 
     // A player can release the last brick and lift a half before the next cursor broadcast.
     wsA.send({ type: 'cursor_move', slot: 'A', brickKind: null, grid: null, rotation: 0, targetId: null });

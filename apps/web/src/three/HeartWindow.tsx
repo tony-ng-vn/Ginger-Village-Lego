@@ -1,6 +1,7 @@
+import type { PartnerGrip } from '../lib/usePartnerHand';
 import { useEffect, useMemo, useRef, type MutableRefObject } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { Html, RoundedBox } from '@react-three/drei';
+import { Html } from '@react-three/drei';
 import * as THREE from 'three';
 import { BRICK_CATALOG_BY_KIND, type BuilderSlot } from '@gingerbread/domain';
 import { cozyAudio } from '../lib/audio';
@@ -8,6 +9,8 @@ import { pressDelay, type HeartFrame } from '../lib/useHeartPage';
 import { useReducedMotion } from '../lib/useReducedMotion';
 import { glowMap } from './WinterClearing';
 import type { Hand } from './CarriedBrick';
+import { useHandMotion, type ShareCarry } from './useHandMotion';
+import { Mitt, wool } from './Mitten';
 import { StudBrick } from './StudParts';
 
 const { smoothstep, lerp } = THREE.MathUtils;
@@ -15,35 +18,14 @@ const approachMs = 440;
 const lightAt = 385;
 type Clock = MutableRefObject<{ elapsed: number; lock: number; seated: number }>;
 
-function Mitt({ color }: { color: string }) {
-  return (
-    <group rotation={[0, -0.18, -0.12]}>
-      <RoundedBox args={[1.01, 0.84, 0.83]} radius={0.21} smoothness={2} castShadow>
-        <meshStandardMaterial color={color} roughness={0.75} />
-      </RoundedBox>
-      <RoundedBox args={[0.58, 0.39, 0.38]} radius={0.16} smoothness={2}
-        position={[-0.4, 0.04, 0.33]} rotation={[0, -0.27, -0.41]} castShadow>
-        <meshStandardMaterial color={color} roughness={0.75} />
-      </RoundedBox>
-      <RoundedBox args={[0.38, 0.93, 0.89]} radius={0.09} smoothness={2} position={[0.48, 0, 0]}>
-        <meshStandardMaterial color="#fff3d6" />
-      </RoundedBox>
-      {[-1, 1].map(side => (
-        <mesh key={side} position={[0.09 + side * 0.075, 0.04, 0.423]} rotation={[0, 0, side * -0.56]}>
-          <boxGeometry args={[0.065, 0.22, 0.025]} />
-          <meshStandardMaterial color="#ffdd94" />
-        </mesh>
-      ))}
-    </group>
-  );
-}
-
-function Half({ slot, grip, name, clock, hand, joining, lit, still }: {
+function Half({ slot, grip, name, clock, hand, onCarry, remote, joining, lit, still }: {
   slot: BuilderSlot;
   grip: HeartFrame[BuilderSlot];
   name: string;
   clock: Clock;
   hand?: Hand;
+  onCarry?: ShareCarry;
+  remote?: PartnerGrip;
   joining: boolean;
   lit: boolean;
   still: boolean;
@@ -53,6 +35,7 @@ function Half({ slot, grip, name, clock, hand, joining, lit, still }: {
   const body = useRef<THREE.Group>(null);
   const mitt = useRef<THREE.Group>(null);
   const point = useMemo(() => new THREE.Vector3(), []);
+  const motion = useHandMotion(onCarry);
   const rest = useRef(0);
   const lift = useRef(0);
 
@@ -66,7 +49,7 @@ function Half({ slot, grip, name, clock, hand, joining, lit, still }: {
     if (!piece || !glove) return;
     const { elapsed, lock, seated } = clock.current;
     const pointer = hand?.current;
-    const parked = grip === 'ready' || pointer?.aligned;
+    const parked = grip === 'ready' || pointer?.aligned || remote?.grip === 'aligned';
     const blend = still ? 1 : 1 - Math.exp(-dt * 15);
     lift.current = lerp(lift.current, 1, blend);
     rest.current = lerp(rest.current, parked ? 1 : 0, blend);
@@ -89,7 +72,12 @@ function Half({ slot, grip, name, clock, hand, joining, lit, still }: {
       ).unproject(camera);
       point.z = Math.max(5.4, point.z);
     }
-    piece.position.lerp(point, still || elapsed >= 110 ? 1 : 1 - Math.exp(-dt * (dragging ? 42 : 23)));
+    if (!parked && !joining && remote?.grip === 'drag') {
+      motion.follow(piece.position, remote.points.current, performance.now(), still);
+    } else {
+      piece.position.lerp(point, still || elapsed >= 110 ? 1 : 1 - Math.exp(-dt * (dragging ? 42 : 23)));
+    }
+    if (grip === 'held') motion.publish(piece.position, pointer ?? null, performance.now());
     piece.rotation.z = still ? 0 : side * spread * 0.065;
     piece.rotation.y = still ? 0 : -side * spread * 0.072;
     const release = still && lock ? 1 : smoothstep(seated, 55, 475);
@@ -98,13 +86,13 @@ function Half({ slot, grip, name, clock, hand, joining, lit, still }: {
     glove.scale.setScalar(1 - release);
   });
 
-  const color = side < 0 ? '#b32137' : '#087973';
+  const color = wool[slot];
   return (
     <group ref={body} position={[side * 2.6, 6.7, 5.3]}>
       <StudBrick kind={kind} width={2} variant={BRICK_CATALOG_BY_KIND[kind].colorVariants[0]!}
         night={lit} />
       <group ref={mitt}>
-        <group scale={[side, 1, 1]}><Mitt color={color} /></group>
+        <group scale={[side, 1, 1]}><Mitt slot={slot} /></group>
       </group>
       {!joining && (
         <Html center position={[side * 0.35, 1.09, 0]} zIndexRange={[4, 3]} style={{ pointerEvents: 'none' }}>
@@ -163,9 +151,11 @@ function Warmth({ clock, still }: { clock: Clock; still: boolean }) {
   );
 }
 
-export function HeartWindow({ frame, viewer, hand, names }: {
+export function HeartWindow({ frame, viewer, hand, names, onCarry, remote }: {
   frame: HeartFrame;
   viewer: BuilderSlot;
+  onCarry: ShareCarry;
+  remote?: PartnerGrip;
   hand: Hand;
   names: Record<BuilderSlot, string>;
 }) {
@@ -215,6 +205,7 @@ export function HeartWindow({ frame, viewer, hand, names }: {
     <>
       {(['A', 'B'] as const).map(slot => frame[slot] !== 'empty' && (
         <Half key={slot} slot={slot} grip={frame[slot]} name={names[slot]} clock={clock}
+          onCarry={viewer === slot ? onCarry : undefined} remote={viewer === slot ? undefined : remote}
           hand={viewer === slot ? hand : undefined} joining={frame.joining} lit={frame.lit} still={still} />
       ))}
       {frame.joining && <Warmth clock={clock} still={still} />}

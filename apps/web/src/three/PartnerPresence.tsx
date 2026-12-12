@@ -1,8 +1,9 @@
+import type { PartnerHand } from '../lib/usePartnerHand';
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import * as THREE from 'three';
-import type { BuilderCursorState, EmoteKind, GridCoord } from '@gingerbread/domain';
+import type { EmoteKind, GridCoord } from '@gingerbread/domain';
 import { useReducedMotion } from '../lib/useReducedMotion';
 import { studToWorldCenter } from './coords';
 
@@ -29,7 +30,7 @@ const EMOTE_META: Record<EmoteKind, { label: string; bg: string }> = {
 };
 
 interface PartnerMittensProps {
-  cursor: BuilderCursorState;
+  cursor: PartnerHand;
   partnerName: string;
   activeEmotes: readonly ActiveFloatingEmote[];
 }

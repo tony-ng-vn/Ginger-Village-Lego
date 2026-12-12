@@ -4,12 +4,16 @@ import * as THREE from 'three';
 import {
   BRICK_CATALOG_BY_KIND,
   getColorVariantSpec,
+  getRotatedFootprint,
+  type BuilderSlot,
   type BrickKind,
   type BrickLayer,
   type GridCoord,
   type RotationDeg,
 } from '@gingerbread/domain';
-import { CONTACT_MS, seatPose } from '../lib/brickFeedback';
+import { landingFrom, type GripPose } from './handMotion';
+import { HandGrip } from './Mitten';
+import { CONTACT_MS, HOVER_HEIGHT, seatPose } from '../lib/brickFeedback';
 import { StudBrick, LightStrip, useRoofLift } from './StudParts';
 import { hasStuds } from './studGroups';
 import { getPixelTexture } from '../lib/pixelTextures';
@@ -27,6 +31,7 @@ export interface BrickMeshProps {
   roofLifted?: boolean;
   ghostMode?: GhostVisualMode;
   justPlacedAt?: number;
+  grip?: { pose: GripPose; slot: BuilderSlot; targetId: string; partner: boolean };
   onContact?: () => number;
   onSeat?: (reducedMotion: boolean) => void;
   highlightRemovable?: boolean;
@@ -95,6 +100,7 @@ export function BrickMesh({
   roofLifted = false,
   ghostMode,
   justPlacedAt,
+  grip,
   onContact,
   onSeat,
   highlightRemovable = false,
@@ -122,6 +128,9 @@ export function BrickMesh({
   const rotY = rotationToRadians(rotation);
   const still = useMemo(() => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches, []);
 
+  const mitten = useRef<THREE.Group>(null);
+  const landing = useRef<{ at: number; path: ReturnType<typeof landingFrom> } | null>(null);
+
   const primary = variant.primaryHex;
   const accent = variant.accentHex;
   const icing = variant.icingHex ?? '#FFF8EC';
@@ -147,11 +156,26 @@ export function BrickMesh({
   useFrame(({ clock }) => {
     const group = groupRef.current;
     if (!group) return;
-    group.position.y = wy;
+    group.position.set(wx, wy, wz);
 
     if (justPlacedAt !== undefined && !isGhost) {
       const now = performance.now();
-      const elapsed = now - justPlacedAt;
+      let elapsed = now - justPlacedAt;
+      if (grip && !still) {
+        if (landing.current?.at !== justPlacedAt) {
+          const { pose, slot, partner, targetId } = grip;
+          const seen = pose.targetId === targetId && justPlacedAt - pose.time < 700;
+          const hover = new THREE.Vector3(wx, wy + HOVER_HEIGHT, wz);
+          const path = landingFrom(hover, seen ? pose.position : partner ? null : hover, slot);
+          landing.current = { at: justPlacedAt, path };
+        }
+        const path = landing.current.path;
+        if (elapsed < path.duration) {
+          path.move(group.position, elapsed);
+          return;
+        }
+        elapsed -= path.duration;
+      }
       let current = press.current;
       // Start the press on the frame that starts the recording, even after a slow frame.
       if (current?.placement !== justPlacedAt && (still || elapsed >= CONTACT_MS)) {
@@ -161,6 +185,13 @@ export function BrickMesh({
       if (current?.placement === justPlacedAt) {
         const pose = seatPose(CONTACT_MS + now - current.start, still, current.lockMs);
         group.position.y += pose.height;
+        if (mitten.current) {
+          const release = THREE.MathUtils.smoothstep(now - current.start - current.lockMs, 15, 189);
+          const side = grip?.slot === 'A' ? -1 : 1;
+          mitten.current.position.set(side * release * 1.65, release * 0.94, 0.62 * release);
+          mitten.current.scale.setScalar(1 - release);
+          mitten.current.visible = release < 1;
+        }
         if (pose.height === 0 && !current.seated) {
           current.seated = true;
           onSeat?.(still);
@@ -1097,6 +1128,13 @@ export function BrickMesh({
       onPointerOver={isLiftedRoof ? undefined : onPointerOver}
       onPointerOut={isLiftedRoof ? undefined : onPointerOut}
     >
+      {grip && !still && (
+        <group rotation={[0, -rotY, 0]}>
+          <group ref={mitten}>
+            <HandGrip slot={grip.slot} width={getRotatedFootprint(def.footprint, rotation).w} height={h} />
+          </group>
+        </group>
+      )}
       <group ref={contentRef}>
         {renderDetailGeometry()}
         {hoverTint && (

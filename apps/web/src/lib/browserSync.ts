@@ -19,13 +19,23 @@ export function browserSync(
   let timer: ReturnType<typeof setTimeout>;
   let active: AbortController | null = null;
   let failures = 0;
+  let due = Infinity;
+  let paired = false;
+  let lastPoll = 0;
+  let movingUntil = 0;
 
   function schedule(delay: number) {
+    // A stream of pointer moves can bring the next send forward, never postpone it.
+    const next = Date.now() + delay;
+    if (stopped || active || document.hidden || next >= due) return;
     clearTimeout(timer);
-    if (!stopped && !active && !document.hidden) timer = setTimeout(poll, delay);
+    due = next;
+    timer = setTimeout(poll, delay);
   }
 
   async function poll() {
+    due = Infinity;
+    lastPoll = Date.now();
     const controller = new AbortController();
     active = controller;
     const timeout = setTimeout(() => controller.abort(), 12000);
@@ -55,6 +65,8 @@ export function browserSync(
           const key = JSON.stringify(message);
           if (key === lastPresence) continue;
           lastPresence = key;
+          paired = message.onlineSlots.length > 1;
+          if (message.cursors[slot === 'A' ? 'B' : 'A']?.grid) movingUntil = Date.now() + 900;
         } else if (message.type === 'emote' || message.type === 'spot_ping') {
           const key = message.type === 'emote' ? message.emoteId : message.pingId;
           if (key === lastGesture) continue;
@@ -72,12 +84,16 @@ export function browserSync(
     } finally {
       clearTimeout(timeout);
       active = null;
-      schedule(failures ? Math.min(8000, 500 * 2 ** failures) : sent === revision ? 420 : 80);
+      const interval = sent !== revision || Date.now() < movingUntil ? 65 : paired ? 190 : 460;
+      schedule(failures ? Math.min(8000, 500 * 2 ** failures)
+        : Math.max(0, lastPoll + interval - Date.now()));
     }
   }
 
   function resume() {
     nextHeartbeat = 0;
+    clearTimeout(timer);
+    due = Infinity;
     schedule(0);
   }
   document.addEventListener('visibilitychange', resume);
@@ -88,7 +104,15 @@ export function browserSync(
     send(message: WsClientMessage) {
       if (message.type === 'cursor_move') {
         if (JSON.stringify(cursor) === JSON.stringify(message)) return;
-        cursor = message;
+        if (message.carry?.grip === 'drag' && cursor?.targetId === message.targetId &&
+            cursor.carry?.grip === 'drag') {
+          // Keep tight turns that happen during an in-flight request.
+          const points = [...cursor.carry.points, ...message.carry.points].slice(-8);
+          cursor = { ...message, carry: { grip: 'drag', points } };
+        } else {
+          cursor = message;
+        }
+        if (message.grid) movingUntil = Date.now() + 900;
       } else {
         const common = { actorSlot: slot, createdAt: new Date().toISOString() };
         if (message.type === 'emote') {
@@ -100,7 +124,7 @@ export function browserSync(
         receive(gesture);
       }
       revision++;
-      schedule(30);
+      if (!failures) schedule(Math.max(0, lastPoll + 65 - Date.now()));
     },
     close() {
       stopped = true;

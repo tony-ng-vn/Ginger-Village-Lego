@@ -20,6 +20,10 @@ During a drag the ring turns green when you can let go.
 You can also use Tab and Enter.
 Press and hold to lift the brick above the page.
 The game uses [recordings of real bricks](docs/brick-sounds.md) for the pickup and snap.
+One builder wears red mittens and the other wears teal.
+Watch the name above your partner's mitten as they move a piece.
+You hear their pickup and snap a little more quietly than your own.
+If you miss, drag again from the book or tap the glowing spot.
 The piece settles on the loudest click.
 Use the menu or press M to mute sounds.
 Your browser saves that setting if it allows local storage.
@@ -40,7 +44,7 @@ Only the two builder slots can see private surprises.
 - `apps/worker` runs the room rules in both hosting modes.
   The default Worker uses a Durable Object per room.
   The hosted browser build keeps rooms in private R2 storage.
-  D1 holds the public village and hashed invitation lookups.
+  D1 holds the public village, hashed invitation lookups and a separate private table for the latest hand in each slot.
 - `apps/web` renders the house with React Three Fiber.
 - `e2e` tests the game in desktop and touch browsers with a local worker and web server.
 
@@ -108,7 +112,13 @@ The build includes the SQL migrations under `dist/.openai/drizzle` for the host 
 Keep both bindings and the same hostname on updates so invitations and photos continue working.
 
 The browser checks for changes while the page is visible and catches up when it regains focus.
-This can add a short delay before a partner sees a move compared with WebSockets.
+The browser sends short paths in 3D coordinates while a hand is moving.
+The other browser follows the new part of each path at its own frame rate.
+A quick tap can reach the server before the pickup appears on the other screen.
+In that case the mitten makes a short reach into place when the placement arrives.
+The hosted version can lag behind a drag on a slow connection.
+Each hand update overwrites one private row, and the server ignores it after 18 seconds without a heartbeat.
+The house history records accepted placements and leaves out the hand paths.
 An unchanged room returns presence information without sending the whole house again.
 If two players move at once, the Worker checks the saved version and retries a conflicting move against the newer house.
 The public gallery still receives only the published house details.

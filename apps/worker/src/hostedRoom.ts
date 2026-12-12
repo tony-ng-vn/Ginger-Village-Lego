@@ -1,13 +1,12 @@
 import {
-  isValidEmoteKind, isValidRotation, projectPlotForBuilder,
+  isValidEmoteKind, projectPlotForBuilder,
   type BuilderCursorState, type BuilderSlot, type PlotState, type WsServerMessage,
 } from '@gingerbread/domain';
 import type { Env } from './env.js';
 import { errorResponse, jsonResponse } from './errors.js';
-import { isValidGridCoord, PlotRoom } from './plotRoom.js';
+import { readCursor, isValidGridCoord, PlotRoom } from './plotRoom.js';
 
 const stateKey = (id: string) => 'rooms/' + id + '/state';
-const handKey = (id: string, slot: BuilderSlot) => 'rooms/' + id + '/hand-' + slot;
 
 // Keep room data outside both the public database and the photo URL namespace.
 export function hostedRoom(env: Env, id: string) {
@@ -61,13 +60,7 @@ function readHand(slot: BuilderSlot, value: unknown): Hand {
   const { cursor, gesture } = value as Hand;
   const now = new Date().toISOString();
   if (cursor && isValidGridCoord(cursor.grid)) {
-    const { x, y, z } = cursor.grid;
-    hand.cursor = {
-      slot, grid: { x, y, z }, updatedAt: now,
-      brickKind: typeof cursor.brickKind === 'string' ? cursor.brickKind : null,
-      rotation: isValidRotation(cursor.rotation) ? cursor.rotation : 0,
-      targetId: typeof cursor.targetId === 'string' ? cursor.targetId.slice(0, 128) : null,
-    };
+    hand.cursor = readCursor(slot, cursor);
   }
   if (gesture?.type === 'emote' && isValidEmoteKind(gesture.emote) && typeof gesture.emoteId === 'string') {
     hand.gesture = {
@@ -97,9 +90,12 @@ export async function syncBrowser(request: Request, env: Env, id: string) {
   const bucket = env.SURPRISE_PHOTOS;
   const other = slot === 'A' ? 'B' : 'A';
   const version = typeof body.version === 'string' && /^[a-f0-9]{32}$/.test(body.version) ? body.version : null;
+  const receivedAt = Date.now();
   const [room, peer] = await Promise.all([
     bucket.get(stateKey(id), version ? { onlyIf: { etagDoesNotMatch: version } } : {}),
-    bucket.get(handKey(id, other)),
+    env.VILLAGE_DB.prepare(
+      'SELECT hand_json FROM private_hands WHERE plot_id = ? AND slot = ? AND updated_ms > ?',
+    ).bind(id, other, Date.now() - 18000).first<{ hand_json: string }>(),
   ]);
   if (!room || (slot === 'B' && room.customMetadata?.paired !== 'yes')) {
     return errorResponse(request, env, 403, 'UNAUTHORIZED', 'Join the house first.', privacy);
@@ -108,11 +104,15 @@ export async function syncBrowser(request: Request, env: Env, id: string) {
   const messages: WsServerMessage[] = [];
   if (body.heartbeat) {
     const hand = readHand(slot, body.hand);
-    await bucket.put(handKey(id, slot), JSON.stringify(hand));
+    // Replace a single private row per hand. Moving never rewrites the house or its replay.
+    await env.VILLAGE_DB.prepare(
+      `INSERT INTO private_hands (plot_id, slot, hand_json, updated_ms) VALUES (?, ?, ?, ?)
+       ON CONFLICT(plot_id, slot) DO UPDATE SET hand_json = excluded.hand_json, updated_ms = excluded.updated_ms
+       WHERE excluded.updated_ms >= private_hands.updated_ms`,
+    ).bind(id, slot, JSON.stringify(hand), receivedAt).run();
   }
-  const live = peer && Date.now() - peer.uploaded.getTime() < 18000;
-  const partner = live ? await peer.json<Hand>() : null;
-  const onlineSlots: BuilderSlot[] = live ? ['A', 'B'] : [slot];
+  const partner: Hand | null = peer ? JSON.parse(peer.hand_json) : null;
+  const onlineSlots: BuilderSlot[] = partner ? ['A', 'B'] : [slot];
   messages.push({
     type: 'presence_update', onlineSlots,
     cursors: partner?.cursor ? { [other]: partner.cursor } : {},
