@@ -114,3 +114,43 @@ test('leaving a mistaken seat in an older house offers a fresh name without losi
   const room = await request.get('/api/plots/' + pairKey);
   expect((await room.json()).builders).toMatchObject({ A: { nickname: 'Tony' }, B: { nickname: 'Mai' } });
 });
+
+test('a one-use link restores a builder on another device without leaking into invitations', async ({ page, browser }) => {
+  const invite = await inviteTony(page);
+  const fresh = await browser.newPage({ viewport: { width: 320, height: 568 }, hasTouch: true, isMobile: true });
+  try {
+    await page.getByTestId('build-menu').click();
+    await page.getByRole('button', { name: 'My builder key' }).click({ timeout: 2000 });
+    await page.getByRole('button', { name: 'Make a private link' }).click();
+    const link = await page.getByLabel('Your one-use link').inputValue();
+    expect(link.startsWith(invite + '#key=')).toBe(true);
+    const token = new URL(link).hash.slice(5);
+    let leaked = false;
+    fresh.on('request', r => { if (r.url().includes(token)) leaked = true; });
+    await fresh.goto(link);
+    await fresh.getByRole('button', { name: 'Use my key' }).tap();
+    await expect(fresh.getByTestId('book-step')).toBeVisible();
+    expect(fresh.url() === invite).toBe(true);
+    expect(leaked).toBe(false);
+    expect(await fresh.evaluate(t => [history.state, localStorage, sessionStorage, document.body.innerText]
+      .some(item => JSON.stringify(item).includes(t)), token)).toBe(false);
+    await fresh.getByTestId('build-menu').tap();
+    await fresh.getByRole('button', { name: 'Private link' }).tap();
+    expect((await fresh.getByTestId('pair-link-input').inputValue()) === invite).toBe(true);
+    await fresh.getByRole('button', { name: 'Close' }).tap();
+    await fresh.getByTestId('build-menu').tap();
+    await fresh.getByRole('button', { name: 'My builder key' }).tap();
+    await fresh.getByRole('button', { name: 'Change builder' }).tap();
+    await fresh.getByRole('button', { name: 'Forget me here' }).tap();
+    await expect(fresh.getByTestId('join-nickname-input')).toBeVisible();
+    await fresh.goto(link);
+    await fresh.getByRole('button', { name: 'Use my key' }).tap();
+    await expect(fresh.getByRole('alert')).toContainText(/already used|no longer works/);
+    await fresh.getByRole('button', { name: 'Open invitation' }).tap();
+    await expect(fresh.getByTestId('join-nickname-input')).toBeVisible();
+    await page.reload();
+    await expect(page.getByTestId('book-step')).toBeVisible();
+  } finally {
+    await fresh.context().close();
+  }
+});
