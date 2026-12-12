@@ -467,6 +467,17 @@ test.describe('Gingerbread Village End-to-End Journeys', () => {
     await expect(noahPage.getByTestId('keepsake-note-text')).toHaveText(SEALED_NOTE);
     await noahPage.getByTestId('keepsake-close-btn').click();
 
+    await miaPage.getByRole('button', { name: 'Decorate together' }).click();
+    await miaPage.getByTestId('kit-brick-butter_brick').click();
+    await miaPage.mouse.move(478, 500);
+    const decorating = noahPage.getByText('Mia', { exact: true });
+    await expect(decorating).toHaveAttribute('data-grip', 'decorating', { timeout: 4000 });
+    const before = (await decorating.boundingBox())!;
+    await miaPage.mouse.move(966, 500, { steps: 20 });
+    await expect.poll(async () => (await decorating.boundingBox())!.x - before.x).toBeGreaterThan(130);
+    await miaPage.getByRole('button', { name: 'Done', exact: true }).click();
+    await expect(decorating).toHaveCount(0);
+
     await openMenu(miaPage);
     await miaPage.getByTestId('lift-roof-toggle').click();
     await openMenu(miaPage);
