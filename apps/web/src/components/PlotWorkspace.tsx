@@ -520,7 +520,6 @@ export function PlotWorkspace({
             surprises={plot.surprises}
             guidedTarget={held}
             partnerPiece={partnerPiece}
-            matching={Boolean(clue)}
             onCarry={carry => {
               if (held) onCursorMove?.({
                 brickKind: held.brickKind, grid: held.grid, rotation: held.requiredRotation,

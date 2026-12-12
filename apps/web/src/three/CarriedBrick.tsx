@@ -10,7 +10,7 @@ import { HOVER_HEIGHT } from '../lib/brickFeedback';
 import { useReducedMotion } from '../lib/useReducedMotion';
 import { BrickMesh } from './BrickMesh';
 import { carryPoint, gridToWorldCenter } from './coords';
-import type { GripPose } from './handMotion';
+import { holdAboveBook, type GripPose } from './handMotion';
 import { HandGrip } from './Mitten';
 import { useHandMotion, type ShareCarry } from './useHandMotion';
 
@@ -23,12 +23,10 @@ export type Hand = MutableRefObject<{
   aligned: boolean;
 } | null>;
 
-export function CarriedBrick({ hand, target, puzzle, isNight, onPlace, onCarry, remote, name, pose }: {
+export function CarriedBrick({ hand, target, isNight, onCarry, remote, name, pose }: {
   hand?: Hand;
   target: BlueprintTarget;
-  puzzle: boolean;
   isNight: boolean;
-  onPlace?: (target: BlueprintTarget) => void;
   onCarry?: ShareCarry;
   remote?: BrickCarry;
   name?: string;
@@ -84,16 +82,11 @@ export function CarriedBrick({ hand, target, puzzle, isNight, onPlace, onCarry, 
       );
       tilt = lift;
     } else if (!aligned) {
-      // Keep the two puzzle answers hidden until somebody actually makes a match.
-      if (puzzle) {
-        const depth = desired.project(camera).z;
-        desired.set(side * 0.42, -0.15, depth).unproject(camera);
-      }
+      holdAboveBook(desired, camera, side, size.width, size.height);
       const reach = still || pointer ? 1 : MathUtils.smoothstep(now - started.current, 0, 255);
       if (reach < 1) {
-        desired.x += side * (1 - reach) * 2.1;
-        desired.y += Math.sin(reach * Math.PI) * 0.54;
-        desired.z += (1 - reach) * 2.2;
+        desired.y -= (1 - reach) * 1.7;
+        desired.z += (1 - reach) * 0.65;
         tilt = 1 - reach;
       }
     }
@@ -115,10 +108,7 @@ export function CarriedBrick({ hand, target, puzzle, isNight, onPlace, onCarry, 
       <group ref={model} position={inverted}>
         <BrickMesh brickKind={target.brickKind} layer={target.layer} grid={target.grid}
           rotation={target.requiredRotation} colorVariant={target.defaultColorVariant}
-          isNight={isNight} onClick={onPlace && ((event) => {
-            event.stopPropagation();
-            if (event.delta < 7) onPlace(target);
-          })} />
+          isNight={isNight} />
       </group>
       <HandGrip slot={target.kit} width={w} height={h} name={name} grip={remote?.grip ?? 'held'} />
     </group>

@@ -78,7 +78,6 @@ export interface PlotSceneProps {
   onCursorMove: (grid: GridCoord | null) => void;
   guidedTarget: BlueprintTarget | null;
   partnerPiece: BlueprintTarget | null;
-  matching: boolean;
   onCarry: ShareCarry;
   partnerFit: BlueprintTarget | null;
   onWrongFit: () => void;
@@ -228,7 +227,6 @@ export function PlotScene({
   onCursorMove,
   guidedTarget,
   partnerPiece,
-  matching,
   onCarry,
   partnerFit,
   onWrongFit,
@@ -385,12 +383,12 @@ export function PlotScene({
       {guidedTarget && !heart.frame && (
         <CarriedBrick key={guidedTarget.targetId + '-in-hand'} hand={hand} target={guidedTarget}
           pose={grips[viewerSlot]} onCarry={onCarry}
-          puzzle={matching} isNight={isNight} onPlace={onPlaceGuidedTarget} />
+          isNight={isNight} />
       )}
       {partnerPiece && !heart.frame && (
         <CarriedBrick key={partnerPiece.targetId + '-across'} target={partnerPiece}
           pose={grips[partnerPiece.kit]} name={partnerName} remote={partnerCursor?.carry}
-          puzzle={matching} isNight={isNight} />
+          isNight={isNight} />
       )}
       {partnerFit && (
         <Placement

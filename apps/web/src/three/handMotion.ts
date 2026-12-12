@@ -1,4 +1,4 @@
-import { MathUtils, Vector3 } from 'three';
+import { MathUtils, Vector3, type Camera } from 'three';
 import type { BrickCarry, BuilderSlot } from '@gingerbread/domain';
 
 type Trail = BrickCarry['points'];
@@ -63,4 +63,15 @@ export function landingFrom(hover: Vector3, hand: Vector3 | null, slot: BuilderS
       position.y += Math.sin(t * Math.PI) * Math.min(0.76, distance * 0.25);
     },
   };
+}
+
+// On a tap the two builders hold their pieces on opposite sides of the open book.
+// Use camera depth so a far-side wall never hides a piece or gives away a puzzle.
+export function holdAboveBook(point: Vector3, camera: Camera, side: number, width: number, height: number) {
+  const distance = Math.hypot(camera.position.x, camera.position.y - 2, camera.position.z);
+  const depth = distance * 0.66;
+  const z = point.set(0, 0, -depth).applyMatrix4(camera.projectionMatrix).z;
+  const page = height <= 560 ? 143 : 236;
+  const y = Math.min(0.65, 1 - page / height);
+  point.set(side * Math.min(0.39, 0.56 * height / width), 1 - 2 * y, z).unproject(camera);
 }
