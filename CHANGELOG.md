@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.32.16
+
+2026-12-12
+
+**Performance**
+
+- Busy streets open faster because neighboring homes can share matching trees, sweets and furniture.
+- Each house keeps its own colors and lights.
+
+---
+
 ## v0.32.15
 
 2026-12-12
