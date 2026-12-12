@@ -129,7 +129,7 @@ it('listens for the first move during setup and backs off if a direct link never
   }
 });
 
-it('keeps the moving hand present until its room response, without clearing a newer pickup', async () => {
+it.each(['held', 'aligned', 'drag'] as const)('holds a %s piece until a reply or a newer pickup', async grip => {
   vi.useFakeTimers();
   vi.stubGlobal('fetch', async () => {
     await new Promise(resolve => setTimeout(resolve, 290));
@@ -141,7 +141,7 @@ it('keeps the moving hand present until its room response, without clearing a ne
   });
   try {
     peer.connected = true;
-    const moving = { ...holding, carry: { grip: 'aligned', points: [] } } as const;
+    const moving = { ...holding, carry: { grip, points: [] } } as const;
     peer.show(moving);
     await vi.advanceTimersByTimeAsync(310);
     peer.show(null);
