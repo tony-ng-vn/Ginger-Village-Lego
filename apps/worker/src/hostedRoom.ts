@@ -5,7 +5,7 @@ import {
 import type { Env } from './env.js';
 import { errorResponse, jsonResponse } from './errors.js';
 import { PlotRoom } from './plotRoom.js';
-import { readRoom } from './roomStorage.js';
+import { encodeRoom, readRoom, roomFormat } from './roomStorage.js';
 
 const stateKey = (id: string) => 'rooms/' + id + '/state';
 
@@ -30,9 +30,9 @@ export function hostedRoom(env: Env, id: string) {
               return object ? readRoom(object) : undefined;
             },
             async put(_, state) {
-              const saved = await bucket.put(key, JSON.stringify(state), {
+              const saved = await bucket.put(key, await encodeRoom(state), {
                 onlyIf: version ? { etagMatches: version } : { etagDoesNotMatch: '*' },
-                customMetadata: { paired: state.builders.B ? 'yes' : 'no' },
+                customMetadata: { format: roomFormat, paired: state.builders.B ? 'yes' : 'no' },
               });
               if (!saved) {
                 conflict = true;
