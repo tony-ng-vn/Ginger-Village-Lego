@@ -8,7 +8,7 @@ import { cozyAudio } from '../lib/audio';
 import { pressDelay, type HeartFrame } from '../lib/useHeartPage';
 import type { PartnerGrip } from '../lib/usePartnerHand';
 import { BuilderTrack } from '../three/builderTrack';
-import { builderAt, station } from '../three/builderWalk';
+import { station } from '../three/builderWalk';
 import { HeartWindow } from '../three/HeartWindow';
 import type { Hand } from '../three/CarriedBrick';
 import { gridToWorldCenter } from '../three/coords';
@@ -46,8 +46,13 @@ function heartScene(wide: boolean, still = false) {
   const tracks = { A: new BuilderTrack(-1), B: new BuilderTrack(1) };
   for (const track of Object.values(tracks)) {
     track.moveTo(station(track.base.side, wide, false, false));
+    track.bricks = CANONICAL_BLUEPRINT.slice(0, house.length).map((t, i) => ({
+      brickId: t.targetId, targetId: t.targetId, placedAtSeq: i + 1, placedBy: t.kit,
+      brickKind: t.brickKind, colorVariant: t.defaultColorVariant, grid: t.grid,
+      layer: t.layer, rotation: t.requiredRotation,
+    }));
     const side = track.base.side;
-    track.feet = builderAt({ position: new THREE.Vector3(side, 6.5, 2.5), yaw: -side * 2.16 }, track.base, 6);
+    track.feet = { x: side * 1.5, y: 6, z: 4.5, yaw: -side * 2.16, bend: .4 };
   }
   vi.stubGlobal('matchMedia', () => Object.assign(new EventTarget(), { matches: still }));
   let time = 1000;
@@ -64,7 +69,7 @@ function heartScene(wide: boolean, still = false) {
         store = root.render(<HeartWindow frame={frame} tracks={tracks} hand={hand} remote={remote}
           viewer="A" names={{ A: 'Mia', B: 'Noah' }} onCarry={onCarry} />);
       });
-      return store.getState().scene.children as [THREE.Group, THREE.Group];
+      return store.getState().scene.children.filter(o => o.name === 'heart-half') as [THREE.Group, THREE.Group];
     },
     step(ms: number) {
       time += ms;
@@ -86,6 +91,22 @@ function pickupFrame(partner: HeartFrame['B']): HeartFrame {
     lit: false, onLight: vi.fn(), onFinish: vi.fn(),
   };
 }
+
+it.each([true, false])('leaves room for two faces and a window between the builders on wide=%s', async wide => {
+  const { tracks, draw, step, close } = heartScene(wide);
+  try {
+    const pieces = await draw(pickupFrame('held'));
+    for (let i = 0; i < 130; i++) step(16);
+    for (const [i, track] of Object.values(tracks).entries()) {
+      const side = track.base.side;
+      const feet = track.feet;
+      expect((feet.x - pieces[i]!.position.x) * side).toBeGreaterThan(1.1);
+      expect(Math.sin(feet.yaw) * side).toBeLessThan(-.65);
+    }
+  } finally {
+    close();
+  }
+});
 
 it.each([
   { wide: true, partnerReady: true },
@@ -115,7 +136,7 @@ it.each([
     expect.soft(feet(tracks.A).distanceTo(returning), 'first joint frame moved the returning builder').toBeLessThan(.1);
     expect.soft(right.position.distanceTo(partner), 'first joint frame moved the partner half').toBeLessThan(.1);
 
-    const delay = pressDelay(frame.savedAt, Date.now());
+    const delay = pressDelay(frame.savedAt, Date.now(), false);
     for (let ms = 10; ms < delay; ms += 10) {
       const before = left.position.clone();
       const previousFeet = feet(tracks.A);
@@ -137,7 +158,7 @@ it.each([
     }
     for (let ms = 0; ms < 200; ms += 10) step(10);
     for (const [i, half] of [left, right].entries()) {
-      expect(half.position.toArray()).toEqual([i ? 1 : -1, 6.5, 3.5]);
+      expect(half.position.distanceTo(new THREE.Vector3(i ? 1 : -1, 6.5, 3.5))).toBeLessThan(1e-8);
       expect(half.rotation.y).toBeCloseTo(0);
       expect(half.rotation.z).toBeCloseTo(0);
     }
@@ -158,15 +179,15 @@ it.each(['local', 'partner'] as const)('keeps the %s half in hand when a quick d
     const half = halves[partner ? 1 : 0];
     const track = tracks[partner ? 'B' : 'A'];
     step(16);
-    expect(half.scale.x).toBe(1);
+    const original = half.scale.x;
     if (!partner) expect(onCarry).toHaveBeenLastCalledWith({ grip: 'drag', points: [expect.any(Array)] });
     const before = half.position.clone();
 
     if (hand.current) hand.current.aligned = true;
     await draw(frame, partner ? { ...remote, grip: 'aligned' } : undefined);
     step(16);
-    expect.soft(half.scale.x).toBe(1);
-    expect.soft(track.handsFree).toBeUndefined();
+    expect.soft(half.scale.x).toBeCloseTo(original);
+    expect.soft(track.feet.y).toBeLessThanOrEqual(6);
     expect.soft(half.position.y).toBeGreaterThan(before.y - .25);
     if (!partner) expect(onCarry).toHaveBeenLastCalledWith({ grip: 'aligned', points: [] });
   } finally {
@@ -194,6 +215,22 @@ it('restores a parked half and seats both on contact with reduced motion', async
     expect(cozyAudio.playContact).toHaveBeenCalledExactlyOnceWith('join', 4);
     expect(left.position.toArray()).toEqual([-1, 6.5, 3.5]);
     expect(right.position.toArray()).toEqual([1, 6.5, 3.5]);
+  } finally {
+    close();
+  }
+});
+
+it('skips the climb delay when both builders are already holding the window up', async () => {
+  const { draw, step, close } = heartScene(false);
+  const frame = pickupFrame('held');
+  try {
+    await draw(frame);
+    for (let i = 0; i < 135; i++) step(16);
+    await draw({ ...frame, A: 'ready', B: 'ready', joining: true });
+    vi.mocked(cozyAudio.playContact).mockClear();
+    step(16);
+    for (let ms = 0; ms < pressDelay(frame.savedAt, Date.now()); ms += 10) step(10);
+    expect(cozyAudio.playContact).toHaveBeenCalledExactlyOnceWith('join', 4);
   } finally {
     close();
   }
