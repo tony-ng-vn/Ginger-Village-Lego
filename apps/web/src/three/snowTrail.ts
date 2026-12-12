@@ -31,6 +31,8 @@ export class SnowTrail {
     // A step on the lift, on the plate or beyond the level snow leaves no mark.
     if (position.y > .09 || edge < 4.36 || edge > 7.55) return;
     if (this.prints.length === printLimit) this.prints.shift();
-    this.prints.push({ x, z, yaw, size, time });
+    const mark = { x, z, yaw, size, time };
+    this.prints.push(mark);
+    return mark;
   }
 }

@@ -1,13 +1,14 @@
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
-import { Group, MathUtils, Mesh, MeshStandardMaterial } from 'three';
+import { Group, MathUtils, Mesh, MeshStandardMaterial, Vector3 } from 'three';
+import { cozyAudio } from '../lib/audio';
 import { useReducedMotion } from '../lib/useReducedMotion';
 import { BootMarks } from './BootMarks';
 import { SnowTrail } from './snowTrail';
 import { station, walkHome, wideTable } from './builderWalk';
 import type { BuilderTrack } from './builderTrack';
 import { homecomingPose } from './coords';
-import { builderAttention, builderGesture, type LastPress } from './builderGesture';
+import { builderAttention, builderGesture, builderSeatGesture, seatGestureSeconds, type LastPress } from './builderGesture';
 import { builderReactionAge, builderReactionPose, type BuilderReaction } from './builderReaction';
 import { BuilderReactionEffect } from './BuilderReactionEffect';
 import { Expression, type FacePose } from './Expressions';
@@ -98,6 +99,7 @@ interface BuilderProps {
   press: LastPress;
   rear?: boolean;
   portrait?: boolean;
+  footsteps?: boolean;
   reaction?: BuilderReaction;
 }
 
@@ -105,7 +107,7 @@ const doorstepTime = 6.65;
 
 export function CookieBuilder({
   track, away = false, portrait = false, finished = false, beforeGarden = true, partnerHolding = false, press, rear = false,
-  reaction,
+  reaction, footsteps = false,
 }: BuilderProps) {
   const body = useRef<Group>(null!);
   const coat = useRef<Group>(null!);
@@ -119,16 +121,20 @@ export function CookieBuilder({
   const elapsed = useRef(0);
   const attention = useRef({ watch: 0, dip: 0 });
   const returning = useRef<ReturnType<typeof walkHome>>();
+  const interruptedSeat = useRef(-Infinity);
   const reactionMotion = useRef<{ event?: BuilderReaction; allowed: boolean; posed: boolean }>({
     allowed: false, posed: false,
   });
+  const foot = useMemo(() => new Vector3(), []);
   const trail = useMemo(() => new SnowTrail(), []);
   const gait = useRef({ phase: 0, speed: 0, forward: 0, across: 0, grip: 0 });
   const reduced = useReducedMotion();
   const wide = useThree(state => wideTable(state.size.width, state.size.height));
   const side = track.base.side;
+  const slot = side < 0 ? 'A' : 'B';
   const suit = clothes[side < 0 ? 0 : 1];
   const tilt = portrait ? -.11 : beforeGarden ? -.55 : -.24;
+  const scripted = portrait || finished;
 
   useLayoutEffect(() => {
     const base = station(side, wide, !beforeGarden, rear);
@@ -145,14 +151,11 @@ export function CookieBuilder({
     body.current.rotation.y = track.base.yaw;
   }, [track, side, wide, beforeGarden, rear, trail, finished]);
 
-  useFrame(({ gl, clock }, delta) => {
+  useFrame(({ gl, clock, camera }, delta) => {
     const dt = Math.min(.08, delta);
     const now = performance.now();
     const t = reduced ? 0 : clock.elapsedTime;
-    const mine = press.slot === (side < 0 ? 'A' : 'B');
     const age = (now - press.time) / 1000;
-    const placement = builderGesture(age, mine, reduced || (away && !finished));
-    const { turn, cheer, nod } = placement;
     const damp = (a: number, b: number, rate = 13) => reduced ? b : MathUtils.damp(a, b, rate, dt);
     const breath = reduced ? 0 : Math.sin(t * 2.68 + side) * .021;
     elapsed.current = finished ? (reduced ? doorstepTime : Math.min(doorstepTime, elapsed.current + dt)) : 0;
@@ -162,6 +165,16 @@ export function CookieBuilder({
       : track.sample(now, reduced, away);
     const rest = pose.current.rest = damp(pose.current.rest, resting ? 1 : 0, resting ? 2.6 : 5.3);
     const hello = away || holding || finished || reduced ? 0 : 4 * rest * (1 - rest);
+    // A new track write also catches a hands-free pickup or the heart's descent.
+    if (press.times && age < seatGestureSeconds &&
+      (scripted || away || holding || partnerHolding || rest > .01 || track.time > press.time)) {
+      interruptedSeat.current = press.time;
+    }
+    const seat = scripted || away
+      ? undefined
+      : builderSeatGesture(press, slot, now, reduced, interruptedSeat.current !== press.time);
+    const placement = seat ?? builderGesture(age, press.slot === slot, reduced || (away && !finished));
+    const { turn, cheer, nod } = placement;
     const walk = gait.current;
     const root = body.current;
     const { bend, yaw } = feet;
@@ -191,7 +204,7 @@ export function CookieBuilder({
       // A recent track write also covers the hands-free descent after the heart joins.
       // Once interrupted, keep the prop and let the next emote start a fresh pose.
       motion.allowed &&= !reduced && !away && !finished && !portrait && !holding &&
-        !moved && walk.speed < .06 && walk.grip < .02 && now - track.time >= 90 && age >= 1.28;
+        !moved && walk.speed < .06 && walk.grip < .02 && now - track.time >= 90 && age >= seatGestureSeconds;
       emotePose = builderReactionPose(reaction.emote, reactionAge, motion.allowed);
     }
     const waveLift = emotePose?.wave ?? 0;
@@ -205,7 +218,11 @@ export function CookieBuilder({
     root.rotation.y = yaw;
     if (finished) root.scale.setScalar(MathUtils.lerp(1.12, .88, MathUtils.smoothstep(elapsed.current, .1, 2)));
     if (!portrait && !reduced) {
-      trail.step(root.position, root.rotation.y, root.scale.x, stride, t);
+      const mark = trail.step(root.position, root.rotation.y, root.scale.x, stride, t);
+      // Hear the trip home too, but keep idle wandering quiet.
+      if (mark && footsteps && !away && !finished && (holding || now - track.time < 1350)) {
+        cozyAudio.playSnowStep(foot.set(mark.x, 0, mark.z).project(camera).x);
+      }
     }
     platform.current.visible = riding > .01;
     platform.current.scale.setScalar(riding);
@@ -213,9 +230,9 @@ export function CookieBuilder({
     const shuffle = stride * walk.across;
     const hop = .084 * Math.abs(stride) + .115 * cheer * (1 - walk.grip) + lift - crouch;
     coat.current.position.set(.042 * stride, hop - .17 * bend, .11 * bend);
-    coat.current.rotation.set(.18 * bend + Math.abs(step) * .064, 0, -.046 * stride - side * waveLift * .095);
+    const roll = -.046 * stride - side * waveLift * .095 + side * (seat?.sharedLean ?? 0) * (1 - walk.grip);
+    coat.current.rotation.set(.18 * bend + Math.abs(step) * .064, 0, roll);
     pose.current.lean = lean;
-    const scripted = portrait || finished;
     const watching = partnerHolding && !scripted && !away && !holding && !reduced;
     const focus = attention.current;
     const watch = focus.watch = damp(focus.watch, watching ? 1 : 0, watching ? 9 : 5);
@@ -246,7 +263,7 @@ export function CookieBuilder({
       arm.scale.y = 1 + .53 * walk.grip;
     }
     const posing = delight > 0 || lift > 0 || crouch > 0;
-    if (posing || motion.posed || (!reduced && ((finished ? !track.atDoor : moved) || age < 1.28 || walk.grip > .02 ||
+    if (posing || motion.posed || (!reduced && ((finished ? !track.atDoor : moved) || age < seatGestureSeconds || walk.grip > .02 ||
       (rest > .01 && rest < .99) || (watch > .01 && watch < .99)))) {
       gl.shadowMap.needsUpdate = true;
     }

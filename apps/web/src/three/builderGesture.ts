@@ -4,24 +4,66 @@ import type { BuilderSlot } from '@gingerbread/domain';
 export interface LastPress {
   slot: BuilderSlot;
   time: number;
+  times?: Partial<Record<BuilderSlot, number>>;
 }
 
 const rest = { nod: 0, turn: 0, cheer: 0, blink: 0 };
+export const seatGestureSeconds = 1.28;
+const sharedSeatWindowMs = 430;
+const sharedLookEnd = 1.05;
 
 function beat(t: number, start: number, peak: number, end: number) {
   return MathUtils.smoothstep(t, start, peak) * (1 - MathUtils.smoothstep(t, peak, end));
 }
 
+function seatNod(seconds: number) {
+  return beat(seconds, 0, .11, .29);
+}
+
 // The builder follows the press down. Their friend looks over first, then raises a mitten.
 export function builderGesture(seconds: number, mine: boolean, still: boolean) {
-  if (still || seconds <= 0 || seconds >= 1.28) return rest;
+  if (still || seconds <= 0 || seconds >= seatGestureSeconds) return rest;
   const turnAt = mine ? .17 : .03;
   return {
-    nod: mine ? beat(seconds, 0, .11, .29) : beat(seconds, .15, .25, .4),
-    turn: beat(seconds, turnAt, turnAt + .28, 1.28),
+    nod: mine ? seatNod(seconds) : beat(seconds, .15, .25, .4),
+    turn: beat(seconds, turnAt, turnAt + .28, seatGestureSeconds),
     cheer: mine ? beat(seconds, .32, .54, .89) * .5 : beat(seconds, .24, .46, .91),
     blink: beat(seconds, turnAt, turnAt + .065, turnAt + .144),
   };
+}
+
+type SeatGesture = ReturnType<typeof builderGesture> & { sharedLean?: number };
+
+export function builderSeatGesture(
+  press: LastPress, slot: BuilderSlot, now: number, still: boolean, share = true,
+): SeatGesture {
+  const age = (now - press.time) / 1000;
+  if (still || age < 0 || age >= seatGestureSeconds) return rest;
+
+  const mine = press.slot === slot;
+  const earlier = press.times?.[press.slot === 'A' ? 'B' : 'A'];
+  if (earlier === undefined || earlier > press.time || press.time - earlier > sharedSeatWindowMs) {
+    return builderGesture(age, mine, false);
+  }
+
+  // Each nod follows its own seat. Both builders start the look on the later seat.
+  const ownAge = mine ? age : (now - earlier) / 1000;
+  const nod = seatNod(ownAge);
+  if (!share || age >= sharedLookEnd) return nod ? { ...rest, nod } : rest;
+
+  const { lerp, smoothstep } = MathUtils;
+  const turn = smoothstep(age, .035, .29) * (1 - smoothstep(age, .54, sharedLookEnd));
+  const cheer = .34 * beat(age, .17, .36, .76);
+  const shared = { nod, turn, cheer, blink: 0, sharedLean: .078 * turn };
+  if (mine || earlier === press.time || age >= .14) return shared;
+
+  // If the first builder has already started to react, ease that pose into the shared look.
+  const first = builderGesture(ownAge, true, false);
+  const blend = smoothstep(age, 0, .14);
+  shared.turn = lerp(first.turn, turn, blend);
+  shared.cheer = lerp(first.cheer, cheer, blend);
+  shared.blink = first.blink * (1 - blend);
+  return shared;
 }
 
 const idleAttention = { turn: .07, glance: .016, dip: 0 };

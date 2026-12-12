@@ -1,3 +1,4 @@
+import { listenToTable } from './tableSounds';
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { buildTogether } from './helpers';
 
@@ -139,6 +140,30 @@ if (process.env.GINGER_HOSTED === '1') {
       await expect(right.getByText('The fire is lit.')).toHaveCount(0);
     } finally {
       await Promise.all([left.context().close(), right.context().close()]);
+    }
+  });
+
+  test('boots sound on the snowy walk to the house and stay quiet in still mode', async ({ browser, request }) => {
+    const left = await browser.newPage(phone);
+    const right = await browser.newPage({ ...phone, reducedMotion: 'reduce' });
+    const pages = [left, right];
+    try {
+      await joinPair(request, left, right, true);
+      await Promise.all(pages.map(page => page.evaluate(listenToTable)));
+      await left.getByTestId('pick-brick').tap();
+      await expect.poll(() => left.evaluate(() => window.tableSounds.steps.length), { timeout: 2400 })
+        .toBeGreaterThan(0);
+      const { bricks, steps } = await left.evaluate(() => window.tableSounds);
+      expect(bricks).toHaveLength(1);
+      expect(steps[0]!.at).toBeGreaterThan(bricks[0]!.at);
+      expect(steps[0]!.pan).toBeLessThan(0);
+      await left.getByTestId('place-brick').tap();
+      for (const p of pages) {
+        await expect.poll(() => p.evaluate(() => window.tableSounds.bricks.length)).toBe(2);
+      }
+      expect(await right.evaluate(() => window.tableSounds.steps)).toEqual([]);
+    } finally {
+      await Promise.all(pages.map(p => p.context().close()));
     }
   });
 
@@ -350,15 +375,7 @@ if (process.env.GINGER_HOSTED === '1') {
         }
         await joinPair(request, laptop, mobile, direct);
         for (const page of pages) {
-          await page.evaluate(() => {
-            const start = AudioBufferSourceNode.prototype.start;
-            const tones: number[] = [];
-            AudioBufferSourceNode.prototype.start = function (...args) {
-              tones.push(performance.timeOrigin + performance.now());
-              return start.apply(this, args);
-            };
-            Object.assign(window, { tones });
-          });
+          await page.evaluate(listenToTable);
           if (direct) {
             await page.route('**/commands', async route => {
               await new Promise(done => setTimeout(done, 300));
@@ -393,8 +410,8 @@ if (process.env.GINGER_HOSTED === '1') {
           });
           await player.getByTestId('place-brick').tap();
           const clicks = await Promise.all(pages.map(async page => {
-            await page.waitForFunction(n => Reflect.get(window, 'tones').length >= n, 2 * (i + 1), { timeout: 3500 });
-            return page.evaluate<number>(() => Reflect.get(window, 'tones').at(-1));
+            await page.waitForFunction(n => window.tableSounds.bricks.length >= n, 2 * (i + 1), { timeout: 3500 });
+            return page.evaluate<number>(() => window.tableSounds.bricks.at(-1)!.at);
           }));
           expect.soft(await partner.evaluate(() => Reflect.get(window, 'largestStep')())).toBeLessThan(.14);
           expect.soft(Math.abs(clicks[0]! - clicks[1]!), 'snap for ' + (i ? 'phone' : 'laptop')).toBeLessThan(145);
@@ -476,18 +493,7 @@ if (process.env.GINGER_HOSTED === '1') {
     const right = await browser.newPage({ viewport: { width: 1280, height: 800 }, hasTouch: true });
     const pages = [left, right];
     try {
-      for (const page of pages) {
-        await page.addInitScript(() => {
-          const nodes: StereoPannerNode[] = [];
-          const create = AudioContext.prototype.createStereoPanner;
-          AudioContext.prototype.createStereoPanner = function () {
-            const node = create.call(this);
-            nodes.push(node);
-            return node;
-          };
-          Object.assign(window, { pans: () => nodes.map(node => Math.sign(node.pan.value)) });
-        });
-      }
+      for (const page of pages) await page.addInitScript(listenToTable);
       await joinPair(request, left, right, true);
       const expected: number[] = [];
       for (const page of pages) {
@@ -502,7 +508,7 @@ if (process.env.GINGER_HOSTED === '1') {
           if (page === left) await piece.tap();
           else await piece.click();
           for (const viewer of pages) {
-            await expect.poll(() => viewer.evaluate(() => Reflect.get(window, 'pans')()),
+            await expect.poll(() => viewer.evaluate(() => window.tableSounds.bricks.map(cue => Math.sign(cue.pan))),
               { timeout: 3000 }).toEqual(expected);
           }
         }

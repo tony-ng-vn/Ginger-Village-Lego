@@ -1,3 +1,4 @@
+import { listenToTable } from './tableSounds';
 import { expect, test } from '@playwright/test';
 import {
   assertWebGLCanvasRendered,
@@ -207,19 +208,7 @@ test.describe('Gingerbread Village End-to-End Journeys', () => {
   });
 
   test('Each click plays once even when the live update beats the command response', async ({ page }) => {
-    await page.addInitScript(() => {
-      const start = AudioBufferSourceNode.prototype.start;
-      AudioBufferSourceNode.prototype.start = function (...args) {
-        const count = Number(document.body.dataset.played ?? 0) + 1;
-        document.body.dataset.played = String(count);
-        // A cut from the shared recording must stop before the next take.
-        const [, offset, duration] = args;
-        if (this.buffer && duration && offset !== undefined && duration < this.buffer.duration) {
-          document.body.dataset['cut' + count] = String(offset);
-        }
-        return start.apply(this, args);
-      };
-    });
+    await page.addInitScript(listenToTable);
     await page.goto('/');
     await page.getByTestId('start-house-btn').click();
     await page.getByTestId('create-nickname-input').fill('Tim');
@@ -234,13 +223,14 @@ test.describe('Gingerbread Village End-to-End Journeys', () => {
     await page.getByTestId('pick-brick').click();
     const response = page.waitForResponse((res) => res.url().endsWith('/commands'));
     await page.getByTestId('place-brick').click();
-    await expect(page.locator('body')).toHaveAttribute('data-played', '2');
+    const clicks = () => page.evaluate(() => window.tableSounds.bricks);
+    await expect.poll(clicks).toHaveLength(2);
     await response;
-    const cuts = await page.locator('body').evaluate(({ dataset }) => [dataset.cut1, dataset.cut2]);
-    expect(cuts.every((offset) => offset != null)).toBe(true);
-    expect(cuts[0]).not.toBe(cuts[1]);
+    const cuts = await clicks();
+    expect(cuts.every(cue => cue.offset >= 0 && cue.duration < cue.bank)).toBe(true);
+    expect(cuts[0]!.offset).not.toBe(cuts[1]!.offset);
     await page.waitForTimeout(400);
-    await expect(page.locator('body')).toHaveAttribute('data-played', '2', { timeout: 800 });
+    expect(await clicks()).toHaveLength(2);
     await openMenu(page);
     await page.getByRole('button', { name: 'Mute sound' }).click();
     await page.reload();

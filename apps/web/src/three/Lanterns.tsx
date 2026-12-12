@@ -1,9 +1,10 @@
-import { useMemo, useRef } from 'react';
+import { useLayoutEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { useReducedMotion } from '../lib/useReducedMotion';
 import type { LastPress } from './builderGesture';
+import { writeGarlandGlow } from './garlandGlow';
 import { paint } from './miniatures';
 
 export const glowMap = (() => {
@@ -64,27 +65,22 @@ export function Garland({ press }: { press: LastPress }) {
       const point = cord.getPoint((i + 1) / (count + 1));
       const { x, y, z } = point;
       positions.push(x, y - .12, z + .09);
-      bulbs.push(paint(new THREE.SphereGeometry(.083, 10, 6)
-        .scale(1, 1.4, 1).translate(x, y - .12, z), i % 4 ? '#fff1bd' : '#ff7951'));
+      bulbs.push(paint(new THREE.SphereGeometry(.078, 10, 6)
+        .scale(1, 1.52, 1).translate(x, y - .12, z), i % 4 === 2 ? '#ff755a' : '#ffeeb5'));
     }
     const points = new THREE.BufferGeometry();
+    const colors = new THREE.BufferAttribute(new Float32Array(count * 3), 3).setUsage(THREE.DynamicDrawUsage);
     points.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-    points.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(count * 3), 3));
-    return { bulbs: mergeGeometries(bulbs), points };
+    points.setAttribute('color', colors);
+    return { bulbs: mergeGeometries(bulbs), points, colors };
   }, []);
   const glow = useRef<THREE.PointsMaterial>(null!);
+  useLayoutEffect(() => {
+    if (still) writeGarlandGlow(lights.colors);
+  }, [lights, still]);
   useFrame(({ clock, camera, size }) => {
-    const c = lights.points.getAttribute('color');
-    const travel = (performance.now() - press.time) / 580;
-    for (let i = 0; i < c.count; i++) {
-      const u = i / (c.count - 1);
-      const offset = (press.slot === 'A' ? u : 1 - u) - travel;
-      const wave = Math.max(0, 1 - Math.abs(offset) * 3.6);
-      const strength = still ? .51 : .51 + .12 * Math.sin(i * 2 + clock.elapsedTime * 2) + wave * .82;
-      c.setXYZ(i, strength, strength * (i % 4 ? .38 : .1), strength * .083);
-    }
-    c.needsUpdate = true;
-    glow.current.size = size.height * 1.09 / camera.position.length();
+    if (!still) writeGarlandGlow(lights.colors, clock.elapsedTime, press, performance.now());
+    glow.current.size = size.height * .98 / camera.position.length();
   });
   return (
     <group>

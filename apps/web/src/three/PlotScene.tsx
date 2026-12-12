@@ -313,7 +313,9 @@ export function PlotScene({
   const movingBricks = Object.keys(justPlacedMap).length > 0;
   const view = useBuildView(mode === 'free_remix' ? 5 : stage, rear && mode === 'guided',
     movingBricks && !isReplaying && !guidedTarget && !partnerPiece);
-  const press = useMemo(() => ({ slot: viewerSlot, time: -Infinity }), [viewerSlot]);
+  const press = useMemo(() => ({
+    slot: viewerSlot, time: -Infinity, times: { A: -Infinity, B: -Infinity },
+  }), [viewerSlot]);
   const grips = useMemo(() => ({ A: new BuilderTrack(-1), B: new BuilderTrack(1) }), []);
   const [hoveredBrickId, setHoveredBrickId] = useState<string | null>(null);
 
@@ -376,6 +378,7 @@ export function PlotScene({
       <BookCamera space={space} joining={heart.frame?.joining} section={view.section}
         rear={view.rear} decorating={Boolean(selectedBrickKind)} />
       <WinterClearing
+        footsteps={!isReplaying && Boolean(step) && !heart.frame?.joining && toolMode === 'build'}
         reactions={activeEmotes}
         tracks={grips}
         press={press}
@@ -458,6 +461,7 @@ export function PlotScene({
               if (!still) {
                 press.slot = brick.placedBy;
                 press.time = performance.now();
+                press.times[brick.placedBy] = press.time;
               }
               onSeat(brick, still);
             }}
