@@ -192,7 +192,8 @@ export function BrickMesh({
           const { pose, slot, partner, targetId } = grip;
           const seen = pose.targetId === targetId && justPlacedAt - pose.time < 700;
           const hover = new THREE.Vector3(wx, wy + HOVER_HEIGHT, wz);
-          const path = grip.guided ? pose.send(targetId, hover, justPlacedAt, arrival.delay)
+          const path = grip.guided ? pose.send(targetId, hover, justPlacedAt, arrival.delay,
+            getRotatedFootprint(def.footprint, rotation))
             : landingFrom(hover, seen ? pose.position : partner ? null : hover, slot);
           landing.current = { at: justPlacedAt, path };
         }

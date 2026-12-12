@@ -3,6 +3,8 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { Group, MathUtils, Mesh, MeshStandardMaterial, Vector3 } from 'three';
 import { cozyAudio, homeChordMs } from '../lib/audio';
 import { useReducedMotion } from '../lib/useReducedMotion';
+import { Ladders } from './Ladders';
+import { ground } from './workPath';
 import { BootMarks } from './BootMarks';
 import { SnowTrail } from './snowTrail';
 import { station, walkHome, wideTable } from './builderWalk';
@@ -12,7 +14,7 @@ import { builderAttention, builderGesture, builderSeatGesture, seatGestureSecond
 import { builderReactionAge, builderReactionPose, type BuilderReaction } from './builderReaction';
 import { BuilderReactionEffect } from './BuilderReactionEffect';
 import { Expression, type FacePose } from './Expressions';
-import { duetPose, mittenCenterY, poseDuetArm } from './homecomingDuet';
+import { duetPose, mittenCenterY, poseDuetArm, reachFor } from './homecomingDuet';
 import { biscuit, clay, flour, type Bead } from './miniatures';
 import { wool } from './Mitten';
 
@@ -76,21 +78,6 @@ const boot = clay([
   ['#914326', 0, -.287, .032, .163, .12, .197], [cream, 0, -.36, .032, .16, .049, .19],
 ]);
 
-// The little sandwich cookies carry the builders up to the gables.
-function stepCookie(yarn: string) {
-  const crumbs: Bead[] = [
-    ['#8b4326', 0, -.136, 0, .599, .101],
-    [cream, 0, -.088, 0, .592, .073],
-    ['#ca7132', 0, -.043, 0, .595, .069],
-  ];
-  for (let i = 0; i < 24; i++) {
-    const a = i * Math.PI / 12;
-    crumbs.push([i % 2 ? cream : yarn, .556 * Math.sin(a), -.086, .556 * Math.cos(a), .086, .063]);
-  }
-  return clay(crumbs);
-}
-const steps = [stepCookie(wool.A), stepCookie(wool.B)];
-
 interface BuilderProps {
   track: BuilderTrack;
   finished?: boolean;
@@ -119,7 +106,7 @@ export function CookieBuilder({
   const rightArm = useRef<Mesh>(null!);
   const left = useRef<Mesh>(null!);
   const right = useRef<Mesh>(null!);
-  const platform = useRef<Mesh>(null!);
+  const palm = useMemo(() => new Vector3(), []);
   const elapsed = useRef(0);
   const attention = useRef({ watch: 0, dip: 0 });
   const returning = useRef<ReturnType<typeof walkHome>>();
@@ -143,7 +130,8 @@ export function CookieBuilder({
     if (finished) {
       // Keep the last stance through the camera turn, even for the rear light.
       if (!track.base.garden) track.moveTo(base);
-      returning.current ??= walkHome(base, track.feet);
+      returning.current ??= walkHome(base, track.feet, ground(track.bricks));
+      track.ladders = returning.current.ladders;
       return;
     }
     returning.current = undefined;
@@ -187,7 +175,8 @@ export function CookieBuilder({
     const dz = feet.z - root.position.z;
     const distance = Math.hypot(dx, dz);
     const moved = distance > .0001 || Math.abs(root.position.y - feet.y - .02) > .002;
-    const riding = MathUtils.smoothstep(feet.y, .22, .87);
+    const climb = Math.abs(feet.climb ?? 0);
+    if (finished && elapsed.current >= 1.25 && track.ladders.length) track.ladders = [];
     walk.grip = damp(walk.grip, holding ? 1 : 0, 31);
     // Accumulate stride by distance travelled, so still hands never make boots march.
     if (distance > .0001 && !reduced) {
@@ -196,7 +185,7 @@ export function CookieBuilder({
       walk.phase += Math.min(distance * 3.48, dt * 18);
     }
     const speed = Math.min(1, distance / Math.max(.001, dt * 1.4));
-    walk.speed = reduced ? 0 : damp(walk.speed, speed * (1 - riding), 21);
+    walk.speed = reduced ? 0 : damp(walk.speed, speed * (1 - climb), 21);
     const stride = Math.sin(walk.phase) * walk.speed;
     const motion = reactionMotion.current;
     const reactionAge = reaction && builderReactionAge(reaction, now);
@@ -230,14 +219,13 @@ export function CookieBuilder({
         cozyAudio.playSnowStep(foot.set(mark.x, 0, mark.z).project(camera).x);
       }
     }
-    platform.current.visible = riding > .01;
-    platform.current.scale.setScalar(riding);
     const step = stride * walk.forward;
     const shuffle = stride * walk.across;
-    const hop = .084 * Math.abs(stride) + .115 * cheer * (1 - walk.grip) + lift - crouch;
+    const rung = Math.sin(feet.y * Math.PI * 2);
+    const hop = .024 * climb * Math.abs(rung) + .084 * Math.abs(stride) + .115 * cheer * (1 - walk.grip) + lift - crouch;
     coat.current.position.set(.042 * stride, hop - .17 * bend, .11 * bend);
     const roll = -.046 * stride - side * waveLift * .095 + side * (seat?.sharedLean ?? 0) * (1 - walk.grip);
-    coat.current.rotation.set(.18 * bend + Math.abs(step) * .064, 0, roll);
+    coat.current.rotation.set(.09 * climb + .18 * bend + Math.abs(step) * .064, 0, roll);
     pose.current.lean = lean;
     const watching = partnerHolding && !scripted && !away && !holding && !reduced;
     const focus = attention.current;
@@ -246,7 +234,7 @@ export function CookieBuilder({
     focus.dip = damp(focus.dip, gaze.dip, 18);
     const duetLook = duet?.look ?? 0;
     const look = scripted ? (portrait ? -.34 : .07) + turn * .72 + duetLook * .27 : gaze.turn;
-    const dip = scripted ? nod * .34 + duetLook * .042 : focus.dip;
+    const dip = scripted ? nod * .34 + duetLook * .042 : focus.dip - (feet.climb ?? 0) * .37;
     pose.current.glance = scripted ? .016 + turn * .035 + duetLook * .12 : gaze.glance;
     head.current.rotation.y = damp(head.current.rotation.y, -side * (look + lean * .12), 9);
     head.current.rotation.x = tilt + dip - cheer * .11 + breath + .13 * lean + .38 * bend + .51 * rest - delight * .17;
@@ -257,9 +245,11 @@ export function CookieBuilder({
     for (const sign of [-1, 1]) {
       const boot = sign < 0 ? left.current : right.current;
       const arm = sign < 0 ? leftArm.current : rightArm.current;
-      boot.rotation.x = step * sign * .75;
+      const steppingUp = sign * rung * climb;
+      boot.rotation.x = step * sign * .75 - Math.max(0, steppingUp) * .41;
+      boot.position.z = .105 * climb - .085 * Math.max(0, steppingUp);
       boot.rotation.z = -sign * shuffle * .42;
-      boot.position.y = .4 + Math.max(0, sign * Math.cos(walk.phase)) * walk.speed * .116 + lift;
+      boot.position.y = .4 + .157 * steppingUp + Math.max(0, sign * Math.cos(walk.phase)) * walk.speed * .116 + lift;
       const wave = sign === side ? .51 + cheer * .56 + breath * 2 + 1.65 * hello : .43 + cheer * 1.57 + lean * .24;
       const waving = sign === side ? waveLift : 0;
       const reach = Math.max(waving, raised);
@@ -268,6 +258,25 @@ export function CookieBuilder({
       arm.rotation.set(MathUtils.lerp(pitch, .37, reach), 0,
         sign * MathUtils.lerp(MathUtils.lerp(wave, .37, walk.grip), angle, reach));
       arm.scale.y = 1 + .53 * walk.grip;
+      const rail = climb * (holding && sign === side ? 0 : 1);
+      if (holding || rail) {
+        const dx = Math.sin(yaw);
+        const dz = Math.cos(yaw);
+        // Aim both mittens at the near edge. Free one for the next rung on a climb.
+        const gripX = .36 * sign * root.scale.x;
+        const gripZ = -.31 * root.scale.x;
+        palm.copy(track.position);
+        palm.x += gripX * dz + gripZ * dx;
+        palm.z += gripZ * dz - gripX * dx;
+        palm.y -= .125;
+        if (rail) {
+          const x = .31 * dx + .405 * sign * dz + feet.x;
+          const z = .31 * dz - .405 * sign * dx + feet.z;
+          const y = feet.y + 1.05 - .2 * sign * rung;
+          palm.set(MathUtils.lerp(palm.x, x, rail), MathUtils.lerp(palm.y, y, rail), MathUtils.lerp(palm.z, z, rail));
+        }
+        reachFor(arm, palm, holding ? walk.grip : rail, 1.94);
+      }
       if (duet) poseDuetArm(arm, feet, side, sign, sign === side ? duet.firstGrip : duet.finalGrip, duet.squeeze);
     }
     const posing = delight > 0 || lift > 0 || crouch > 0;
@@ -282,8 +291,8 @@ export function CookieBuilder({
   return (
     <>
       {!portrait && !reduced && <BootMarks trail={trail} />}
+      {!portrait && !reduced && <Ladders track={track} />}
       <group ref={body} scale={beforeGarden ? 1.38 : 1.12}>
-        <mesh ref={platform} geometry={steps[side < 0 ? 0 : 1]} material={material} castShadow visible={false} />
         <group ref={coat}>
           <mesh geometry={suit.coat} material={material} castShadow />
           <group ref={head} position={[0, 1.235, .03]} rotation={[tilt, 0, -side * .09]}>

@@ -10,7 +10,7 @@ import type { PartnerHand } from '../lib/usePartnerHand';
 import type { DecorationDrag } from '../components/DecorationBook';
 import { Raycaster, Vector2 } from 'three';
 import { decorationYard, type DecorationSpot } from './decorationYard';
-import { useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { useBuildView } from './useBuildView';
 import { BuilderTrack } from './builderTrack';
 import type { GripPose } from './handMotion';
@@ -330,7 +330,16 @@ export function PlotScene({
   const press = useMemo(() => ({
     slot: viewerSlot, time: -Infinity, times: { A: -Infinity, B: -Infinity },
   }), [viewerSlot]);
-  const grips = useMemo(() => ({ A: new BuilderTrack(-1), B: new BuilderTrack(1) }), []);
+  const grips = useMemo(() => {
+    const A = new BuilderTrack(-1);
+    const B = new BuilderTrack(1);
+    A.partner = B;
+    B.partner = A;
+    return { A, B };
+  }, []);
+  useLayoutEffect(() => {
+    grips.A.bricks = grips.B.bricks = placedBricks;
+  }, [grips, placedBricks]);
   const [hoveredBrickId, setHoveredBrickId] = useState<string | null>(null);
 
   // Leave picking to the individual meshes when the tool needs a brick identity.

@@ -10,11 +10,12 @@ import {
 import { cozyAudio } from '../lib/audio';
 import { HOVER_HEIGHT } from '../lib/brickFeedback';
 import { useReducedMotion } from '../lib/useReducedMotion';
+import { PlaceGuide } from './PlaceGuide';
 import { BrickMesh } from './BrickMesh';
 import { carryPoint, gridToWorldCenter } from './coords';
 import { Html } from '@react-three/drei';
 import type { BuilderTrack } from './builderTrack';
-import { approachYaw, carryScale, halfHeight, liftPiece, station, turnTo, wideTable, type Stance } from './builderWalk';
+import { carryScale, halfHeight, liftPiece, station, turnTo, wideTable, type Load } from './builderWalk';
 import type { GripPose } from './handMotion';
 import { HandGrip } from './Mitten';
 import { BuilderName } from './BuilderName';
@@ -105,6 +106,8 @@ export function CarriedBrick({ hand, pending, target, isNight, onCarry, remote, 
 }) {
   const ref = useRef<Group>(null);
   const model = useRef<Group>(null);
+  const preview = useRef<Group>(null!);
+  const returning = useRef<ReturnType<BuilderTrack['returnTrip']>>();
   const start = useRef(pose.feet);
   const started = useRef(0);
   const still = useReducedMotion();
@@ -130,56 +133,50 @@ export function CarriedBrick({ hand, pending, target, isNight, onCarry, remote, 
     const first = !started.current;
     if (first) {
       started.current = now;
+      returning.current = pose.returnTrip(start.current);
       if (partner) soundPickup(target, true, pickupX(pose, camera));
     }
     const age = still ? Infinity : now - started.current;
     const moving = remote?.grip === 'drag';
     const aligned = pointer?.aligned || remote?.grip === 'aligned';
     const base = pose.base;
-    const scale = aligned ? 1 : carryScale(base.size, w, d, h);
-    let yaw = base.yaw;
-    let tilt = 0;
-    let handsFree: Stance | undefined;
+    const scale = carryScale(base.size, w, d, h);
+    const partnerWalking = remote?.grip === 'held' && remote.points.current.length === 1;
+    const walking = (pending?.current === target.targetId || partnerWalking) && !still;
+    const guide = preview.current;
+    guide.visible = Boolean((moving || down) && !aligned && !walking);
     desired.copy(origin);
     desired.y += HOVER_HEIGHT;
-    // A held piece has one waypoint on a tap. Use our own station and the book's target.
-    const partnerWalking = remote?.grip === 'held' && remote.points.current.length === 1;
-    const walking = (pending?.current === target.targetId || partnerWalking) && !aligned && !still;
-    if (!walking) pose.cancelApproach(target.targetId);
-    if (aligned) {
-      yaw = approachYaw(base, desired);
-    } else if (walking) {
-      const step = pose.approach(target.targetId, desired, now);
-      desired.copy(step.position);
-      yaw = step.yaw;
-    } else if (moving) {
-      desired.copy(group.position);
-      motion.follow(desired, remote.points.current, now, still);
-      tilt = 1;
-    } else if (down) {
-      projectTouch(desired, { camera, size }, pointer, bounds, 1);
-      tilt = 1;
+    let load: Load;
+    let tilt = 0;
+    if (walking) {
+      load = pose.approach(target.targetId, desired, now, { w, d, h });
     } else {
-      const lift = liftPiece(base, age, start.current, h * scale / 2);
-      handsFree = lift.handsFree;
-      desired.copy(lift.position);
-      yaw = lift.yaw;
-      tilt = Math.sin(lift.age * Math.PI / 1000);
+      pose.cancelApproach(target.targetId);
+      const lift = liftPiece(base, age, start.current, h * scale / 2, returning.current);
+      if (lift.handsFree && returning.current) pose.ladders = returning.current.ladders;
+      else if (pose.ladders.length) pose.ladders = [];
+      load = lift;
+      tilt = still ? 0 : Math.sin(lift.age * Math.PI / 1000);
     }
 
-    const lag = first ? 0 : MathUtils.clamp(desired.x - group.position.x, -1, 1);
-    const blend = first || still || moving || walking ? 1 : 1 - Math.exp(-delta * (down ? 38 : 23));
-    group.position.lerp(desired, blend);
-    const roll = still ? 0 : tilt * (0.051 * side - 0.09 * lag);
-    group.rotation.z += (roll - group.rotation.z) * blend;
-    const carrying = turnTo(pose.yaw, yaw, blend);
+    // A fingertip can move across the entire table in one frame. Only its translucent
+    // guide can do that. The physical piece stays in the mittens until the press.
+    const lag = first ? 0 : MathUtils.clamp(load.position.x - group.position.x, -1, 1);
+    group.position.copy(load.position);
+    group.rotation.z = tilt * (0.051 * side - 0.09 * lag);
     const facing = d > w ? Math.PI / 2 : 0;
-    group.rotation.y = turnTo(group.rotation.y, aligned ? 0 : carrying + facing, blend);
-    group.scale.setScalar(MathUtils.lerp(group.scale.x, scale, blend));
+    group.rotation.y = turnTo(group.rotation.y, load.yaw + facing, first || still ? 1 : 1 - Math.exp(-delta * 35));
+    group.scale.setScalar(scale);
     pose.twist = group.rotation.y;
-    pose.scale = group.scale.x;
-    pose.carry(target.targetId, { position: group.position, yaw: carrying, handsFree }, now);
-    if (!walking) motion.publish(group.position, pointer, now);
+    pose.scale = scale;
+    pose.carry(target.targetId, load, now);
+    if (moving) motion.follow(guide.position, remote.points.current, now, still);
+    else if (down && !aligned && !walking) {
+      projectTouch(desired, { camera, size }, pointer, bounds, 1);
+      guide.position.copy(desired);
+    }
+    if (!walking) motion.publish(guide.visible ? guide.position : group.position, pointer, now);
   }, -3);
 
   return (
@@ -190,6 +187,9 @@ export function CarriedBrick({ hand, pending, target, isNight, onCarry, remote, 
             rotation={target.requiredRotation} colorVariant={target.defaultColorVariant}
             isNight={isNight} />
         </group>
+      </group>
+      <group ref={preview} visible={false}>
+        <PlaceGuide w={w} h={h} d={d} />
       </group>
       {name && <BuilderName track={pose} slot={target.kit} name={name} grip={remote?.grip ?? 'held'} />}
     </>
