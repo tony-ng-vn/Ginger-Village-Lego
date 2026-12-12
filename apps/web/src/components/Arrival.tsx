@@ -7,11 +7,25 @@ interface ArrivalProps {
   children?: ReactNode;
 }
 
+// Give nearby flakes a shorter fall and a softer edge.
+const snowfall = Array.from({ length: 36 }, (_, i) => {
+  const depth = (i * 11 % 17) / 16;
+  const seconds = 16 - depth * 9;
+  return <i key={i} style={{
+    left: (i * 61.8 % 100) + '%',
+    width: 1.5 + depth * 3,
+    opacity: .28 + depth * .52,
+    animationDuration: seconds + 's',
+    animationDelay: -(i * 1.37 % seconds) + 's',
+  }} />;
+});
+
 export function Arrival({ title, instruction, children }: ArrivalProps) {
   const length = title.length <= 19 ? 'short' : title.length <= 35 ? 'medium' : 'long';
   return (
     <main className="arrival">
       <div className="arrival-scene" aria-hidden="true" />
+      <div className="arrival-snow" aria-hidden="true">{snowfall}</div>
       <header className="arrival-title" data-length={length}>
         <h1>{title}</h1>
         <p role="status">{instruction}</p>
