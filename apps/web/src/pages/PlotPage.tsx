@@ -27,6 +27,8 @@ import {
   saveBuilderSlot,
   uploadSurprisePhoto,
 } from '../lib/api';
+import { recordFinish } from '../lib/album';
+import { cottage, planForRoom } from '../lib/housePlans';
 import type { MovingBricks } from '../lib/brickFeedback';
 import { RoomClock } from '../lib/roomClock';
 import { usePartnerHand } from '../lib/usePartnerHand';
@@ -44,6 +46,7 @@ import { reactionDurationMs, type ActiveEmote } from '../three/builderReaction';
 import type { ActiveSpotPing } from '../three/PartnerPresence';
 
 interface PlotPageProps {
+  onOpenPlans?: (path: string) => void;
   pairKey: string;
   initialPlot?: BuilderPlotView;
   isMuted: boolean;
@@ -59,6 +62,7 @@ export function PlotPage({
   onToggleMute,
   onNavigateVillage,
   onLeaveHouse,
+  onOpenPlans,
 }: PlotPageProps) {
   const [plotMeta, setPlotMeta] = useState<GetPlotResponse | null>(null);
   const [plot, setPlot] = useState<BuilderPlotView | null>(initialPlot ?? null);
@@ -538,9 +542,15 @@ export function PlotPage({
     [pairKey, viewerSlot],
   );
 
+  const plan = planForRoom(plot?.placedBricks ?? [], new URLSearchParams(window.location.search).get('plan'));
+  const finished = plot?.lightsOnFinaleTriggered && plot.builders.B && !plot.isSoloDemo;
+  useEffect(() => {
+    if (finished) recordFinish(plan);
+  }, [finished, plan]);
+
   const pairUrl = useMemo(
-    () => `${window.location.origin}/plot/${encodeURIComponent(pairKey)}`,
-    [pairKey],
+    () => window.location.origin + '/plot/' + encodeURIComponent(pairKey) + (plan === cottage ? '' : '?plan=' + plan.id),
+    [pairKey, plan],
   );
 
   if (loadError) {
@@ -584,6 +594,8 @@ export function PlotPage({
   return (
     <>
       <PlotWorkspace
+        plan={plan}
+        onOpenPlans={onOpenPlans}
         plot={plot}
         displayedBricks={displayedBricks}
         roomClock={roomClock}

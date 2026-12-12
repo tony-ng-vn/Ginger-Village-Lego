@@ -1,3 +1,5 @@
+import { cottage, landmarkStage, planForRoom } from '../lib/housePlans';
+import { Landmark } from './plans/Landmark';
 import { createTargetPicker } from './targetPicker';
 import type { FitAt, TakeBrick } from '../components/BuildingBook';
 import type { MovingBricks } from '../lib/brickFeedback';
@@ -314,6 +316,10 @@ export function PlotScene({
   paired,
   partnerOnline,
 }: PlotSceneProps) {
+  const plan = planForRoom(placedBricks);
+  const progress = useMemo(() => plan === cottage ? 0 : landmarkStage(placedBricks, justPlacedMap),
+    [plan, placedBricks, justPlacedMap]);
+  const initialProgress = useRef(progress);
   const movingBricks = Object.keys(justPlacedMap).length > 0;
   const view = useBuildView(mode === 'free_remix' ? 5 : stage, rear && mode === 'guided',
     movingBricks && !isReplaying && !guidedTarget && !partnerPiece);
@@ -384,7 +390,7 @@ export function PlotScene({
         movingShadows={Boolean(heart.frame || guidedTarget || partnerCursor?.grid || activeEmotes.length || movingBricks)}
       />
       <Snowfall count={355} spreadX={33} spreadZ={30} height={22} isNight={isNight} />
-      <BookCamera space={space} joining={heart.frame?.joining} section={view.section}
+      <BookCamera tall={plan !== cottage} space={space} joining={heart.frame?.joining} section={view.section}
         rear={view.rear} decorating={Boolean(selectedBrickKind)} />
       <WinterClearing
         footsteps={!isReplaying && Boolean(step) && !heart.frame?.joining && toolMode === 'build'}
@@ -438,10 +444,14 @@ export function PlotScene({
         }}
       />
 
-      {hearthLit && vent && !roofLifted && (
+      {plan === cottage && hearthLit && vent && !roofLifted && (
         <group position={vent} key={mode}><Steam /></group>
       )}
       <SettledStuds groups={groups} lifted={roofLifted} />
+      {progress > 0 && (
+        <Landmark id={plan.id} key={plan.id + progress} stage={progress} raised={roofLifted}
+          reveal={!isReplaying && progress > initialProgress.current} />
+      )}
       {individual.map((brick) => {
         const half = brick.brickKind === 'heart_left' || brick.brickKind === 'heart_right';
         if (heart.frame && half) return null;

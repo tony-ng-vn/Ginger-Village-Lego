@@ -87,3 +87,28 @@ it('backs up for the last possible brick on a tower by the front fence', () => {
   expect(stud.y).toBeLessThan(.97);
   expect(stud.x).toBeLessThan(.97);
 });
+
+it.each([[320, 568, 71, 307], [390, 844, 71, 630], [844, 390, 60, 245], [1280, 840, 71, 606]])(
+  'frames the tallest roof and both builders at %ix%i', (width, height, top, bottom) => {
+    const camera = new PerspectiveCamera(40, width / height, .4, 180);
+    const start = bookView(5, width, height, undefined, true);
+    for (const time of [0, 4, 7]) {
+      const view = porchFrame(start.distance, width, height, { top, bottom }, time, true);
+      frameBook(camera, { ...start, ...view }, false, width, height);
+      camera.updateMatrixWorld();
+      for (const x of [-4, 4]) {
+        for (const corner of [new Vector3(x, 16.9, -3), new Vector3(x, 0, 7.15)]) {
+          const pixel = (1 - corner.project(camera).y) * height / 2;
+          expect(pixel).toBeGreaterThan(top);
+          expect(pixel).toBeLessThan(bottom);
+        }
+      }
+    }
+  });
+
+it('prints the balloon and both sides of the yard on one postcard', () => {
+  const camera = postcardCamera([{ brickId: 'house-balloon-brk', brickKind: 'butter_brick',
+    grid: { x: 4, y: 0, z: 4 }, rotation: 0 }]);
+  expect(new Vector3(0, 17, -2).project(camera).y).toBeLessThan(.98);
+  expect(new Vector3(8, 0, 8).project(camera).y).toBeGreaterThan(-.98);
+});

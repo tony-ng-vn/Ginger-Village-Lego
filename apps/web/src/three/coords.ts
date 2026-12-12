@@ -120,12 +120,12 @@ export function homecomingPose(t: number, side: number, returning?: ReturnType<t
 // Fit the yard and chimney in the part of the canvas left between the controls.
 export function frameVillage(
   camera: PerspectiveCamera, target: Vector3, width: number, height: number,
-  top: number, bottom: number,
+  top: number, bottom: number, tall = false,
 ) {
   const focal = height / (2 * Math.tan(MathUtils.degToRad(camera.fov / 2)));
   // Allow for the front garden being closer to the eye than the ridge.
   const distance = Math.max(
-    24, 4 + 18 * focal / width, 4 + 16.5 * focal / Math.max(120, bottom - top),
+    24, 4 + (tall ? 21 : 18) * focal / width, 4 + (tall ? 22.8 : 16.5) * focal / Math.max(120, bottom - top),
   );
   camera.position.setFromSphericalCoords(distance, Math.PI / 2 - 0.36, 0.39).add(target);
   camera.setViewOffset(width, height, 0, (height - top - bottom) / 2, width, height);
@@ -153,25 +153,25 @@ export function windowFrame(width: number, height: number, frame: SceneFrame, jo
 
 // At the gate the boots are closest to the camera. At the door the chimney
 // occupies more of the shot. Ease between the two fits instead of chasing each step.
-export function porchFrame(start: number, width: number, height: number, frame: SceneFrame, seconds: number) {
+export function porchFrame(start: number, width: number, height: number, frame: SceneFrame, seconds: number, tall = false) {
   const t = MathUtils.smoothstep(seconds, 2.1, 7);
   const focal = height / (2 * Math.tan(MathUtils.degToRad(20)));
   const space = Math.max(96, frame.bottom - frame.top - 22);
   const center = (height - frame.top - frame.bottom) / 2;
-  const approach = Math.max(start, 7 + 14 * focal / space, 7 + 14.8 * focal / width);
-  const doorstep = Math.max(start * .79, 24, 2 + 12.8 * focal / space);
+  const approach = Math.max(start, 7 + (tall ? 22 : 14) * focal / space, 7 + 14.8 * focal / width);
+  const doorstep = Math.max(start * .79, 24, 2 + (tall ? 21 : 12.8) * focal / space);
   return {
     distance: MathUtils.lerp(approach, doorstep, t),
     pitch: MathUtils.lerp(.375, .226, t),
     yaw: MathUtils.lerp(.313, .086, t),
-    offset: center - MathUtils.lerp(.04, .1, t) * space,
+    offset: tall ? center : center - MathUtils.lerp(.04, .1, t) * space,
   };
 }
 
 // Fit the handoff at the near edge as well as the uppermost far corner.
 // This depends on the usable height between the nameplate and the open book.
-export function bookView(section: number, width: number, screenHeight: number, yard?: SceneFrame) {
-  const height = section === 1 ? .65 : section === 2 ? 1.85 : section === 3 ? 4.15 : 3.29;
+export function bookView(section: number, width: number, screenHeight: number, yard?: SceneFrame, tall = false) {
+  const height = section === 1 ? .65 : section === 2 ? 1.85 : section === 3 ? 4.15 : tall ? 7.35 : 3.29;
   const pitch = yard ? .5 : section === 1 ? .715 : section === 2 ? .648 : section === 3 ? .54 : .375;
   const narrow = !wideTable(width, screenHeight);
   const yaw = yard ? .19 : section === 1 ? .048 : section === 2 ? (narrow ? .085 : .137)
@@ -196,6 +196,11 @@ export function bookView(section: number, width: number, screenHeight: number, y
   }
   const high = section === 1 ? 1 : section === 2 ? 4 : 9;
   for (const side of [-1, 1]) {
+    if (tall && section >= 4) {
+      fit(side * 4, 16.9, -3, .35);
+      fit(side * 6, 0, 7.15, .35);
+      fit(side * 8, 4, 4, .35);
+    }
     if (yard) {
       fit(side * HALF_GRID, 0, HALF_GRID, .35);
       fit(side * HALF_GRID, 0, -HALF_GRID, .35);
@@ -230,10 +235,12 @@ export function frameBook(camera: PerspectiveCamera, view: ReturnType<typeof boo
 
 export const postcardSize = { width: 1440, height: 840 };
 
-export function postcardCamera(bricks: readonly Pick<PlacedBrick, 'brickKind' | 'grid' | 'rotation'>[]) {
+type PrintedBrick = Pick<PlacedBrick, 'brickKind' | 'grid' | 'rotation'> & { brickId?: string };
+export function postcardCamera(bricks: readonly PrintedBrick[]) {
   const camera = new PerspectiveCamera(39, postcardSize.width / postcardSize.height, .4, 180);
-  camera.position.set(2.5, 7.8, 24.1);
-  camera.lookAt(0, 4.1, 0);
+  const tall = bricks.some(b => b.brickId?.startsWith('house-'));
+  camera.position.set(2.5, tall ? 11.15 : 7.8, tall ? 32.8 : 24.1);
+  camera.lookAt(0, tall ? 7.1 : 4.1, 0);
   camera.updateMatrixWorld();
 
   // The upper front right stud is closest to this camera. Only pull back

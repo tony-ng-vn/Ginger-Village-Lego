@@ -30,6 +30,7 @@ export function ClearingPage({ onCreate, onResume }: {
                 New house
               </button>
             )}
+            <a href="/village?plans" className="text-link">House plans</a>
             <a href="/village" className="text-link">Visit the village</a>
           </div>
         </footer>

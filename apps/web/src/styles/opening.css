@@ -180,3 +180,11 @@
   .cover header p { font-size: clamp(.94rem, 4.6svh, 1.13rem); }
   .cover-page { gap: 4svh; }
 }
+
+@media (max-width: 425px) {
+  .cover-links:has(button) .text-link {
+    font-size: clamp(.79rem, 3.7vw, .96rem);
+    padding-inline: 1.6vw;
+    white-space: nowrap;
+  }
+}

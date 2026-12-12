@@ -126,7 +126,8 @@ export function WinterClearing({
 }
 
 // Keep the active studs between the header and the book, including after a phone turns.
-export function BookCamera({ section, rear = false, joining, space, decorating }: {
+export function BookCamera({ section, rear = false, joining, space, decorating, tall = false }: {
+  tall?: boolean;
   section: number;
   rear?: boolean;
   joining?: boolean;
@@ -135,23 +136,24 @@ export function BookCamera({ section, rear = false, joining, space, decorating }
 }) {
   const { camera, size } = useThree();
   const yard = decorating ? space : undefined;
-  const view = useMemo(() => bookView(section, size.width, size.height, yard),
-    [section, size.width, size.height, yard]);
+  const view = useMemo(() => bookView(section, size.width, size.height, yard, tall),
+    [section, size.width, size.height, yard, tall]);
   const { height, distance } = view;
   const welcome = section === 5 && !decorating ? space : undefined;
-  const far = welcome ? porchFrame(distance, size.width, size.height, welcome, 0).distance : distance;
+  const far = welcome ? porchFrame(distance, size.width, size.height, welcome, 0, tall).distance : distance;
   useLayoutEffect(() => {
     if (!(camera instanceof THREE.PerspectiveCamera)) return;
     // A rotation after the walk should keep the front door in view.
     const pose = welcome
-      ? { ...view, ...porchFrame(distance, size.width, size.height, welcome, 7) }
+      ? { ...view, ...porchFrame(distance, size.width, size.height, welcome, 7, tall) }
       : view;
     frameBook(camera, pose, rear, size.width, size.height);
-  }, [camera, view, rear, size.width, size.height, distance, welcome]);
+  }, [camera, view, rear, size.width, size.height, distance, welcome, tall]);
 
   return (
     <DioramaCamera
       key={section}
+      tall={tall}
       welcome={welcome && { frame: welcome, distance }}
       heart={joining === undefined ? undefined : space}
       joining={joining}
