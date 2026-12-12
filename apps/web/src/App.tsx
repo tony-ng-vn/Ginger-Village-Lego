@@ -2,17 +2,17 @@ import { useCallback, useEffect, useState } from 'react';
 import { cozyAudio } from './lib/audio';
 import { VillagePage } from './pages/VillagePage';
 import { PlotPage } from './pages/PlotPage';
-import { SoloDemoPage } from './pages/SoloDemoPage';
+import { ClearingPage } from './pages/ClearingPage';
 
 type RouteState =
   | { kind: 'village' }
-  | { kind: 'demo' }
+  | { kind: 'clearing' }
   | { kind: 'plot'; pairKey: string; freshlyCreated: boolean };
 
 function parsePathname(pathname: string): RouteState {
   const clean = pathname.replace(/\/+$/, '') || '/';
-  if (clean === '/demo') {
-    return { kind: 'demo' };
+  if (clean === '/village') {
+    return { kind: 'village' };
   }
   const plotMatch = /^\/plot\/([^/]+)$/.exec(clean);
   if (plotMatch && plotMatch[1]) {
@@ -22,7 +22,7 @@ function parsePathname(pathname: string): RouteState {
       freshlyCreated: false,
     };
   }
-  return { kind: 'village' };
+  return { kind: 'clearing' };
 }
 
 export function App() {
@@ -54,11 +54,7 @@ export function App() {
   }, []);
 
   const handleNavigateVillage = useCallback(() => {
-    navigate('/', { kind: 'village' });
-  }, [navigate]);
-
-  const handleNavigateDemo = useCallback(() => {
-    navigate('/demo', { kind: 'demo' });
+    navigate('/', { kind: 'clearing' });
   }, [navigate]);
 
   const handleNavigatePlot = useCallback(
@@ -72,17 +68,8 @@ export function App() {
     [navigate],
   );
 
-  if (route.kind === 'demo') {
-    return (
-      <SoloDemoPage
-        isNight={isNight}
-        onToggleNight={handleToggleNight}
-        isMuted={isMuted}
-        onToggleMute={handleToggleMute}
-        onNavigateVillage={handleNavigateVillage}
-        onNavigatePlot={handleNavigatePlot}
-      />
-    );
+  if (route.kind === 'clearing') {
+    return <ClearingPage onNavigatePlot={handleNavigatePlot} />;
   }
 
   if (route.kind === 'plot') {
@@ -107,7 +94,6 @@ export function App() {
       isMuted={isMuted}
       onToggleMute={handleToggleMute}
       onNavigatePlot={handleNavigatePlot}
-      onNavigateDemo={handleNavigateDemo}
     />
   );
 }

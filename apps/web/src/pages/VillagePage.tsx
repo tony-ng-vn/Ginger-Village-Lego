@@ -9,7 +9,6 @@ import {
   Sun,
   Volume2,
   VolumeX,
-  Wand2,
 } from 'lucide-react';
 import {
   SEEDED_SAMPLE_HOUSES,
@@ -35,7 +34,6 @@ interface VillagePageProps {
   isMuted: boolean;
   onToggleMute: () => void;
   onNavigatePlot: (pairKey: string, freshlyCreated?: boolean) => void;
-  onNavigateDemo: () => void;
 }
 
 export function VillagePage({
@@ -44,7 +42,6 @@ export function VillagePage({
   isMuted,
   onToggleMute,
   onNavigatePlot,
-  onNavigateDemo,
 }: VillagePageProps) {
   const [houses, setHouses] = useState<readonly PublicHouse[]>(SEEDED_SAMPLE_HOUSES);
   const [focusedIndex, setFocusedIndex] = useState(0);
@@ -54,7 +51,7 @@ export function VillagePage({
   const [reacting, setReacting] = useState(false);
 
   useEffect(() => {
-    document.title = 'Gingerbread Village — Cozy Pixel-3D Christmas Dioramas';
+    document.title = 'Gingerbread Village. Cozy Pixel-3D Christmas Dioramas';
     let active = true;
     void listVillageHouses().then((loaded) => {
       if (active && loaded.length > 0) {
@@ -229,8 +226,8 @@ export function VillagePage({
                   {focusedHouse.creatorsLabel
                     ? `Built by ${focusedHouse.creatorsLabel}`
                     : 'Community Gingerbread House'}{' '}
-                  · {safeIndex + 1} of {houses.length}
-                  {focusedHouse.isSeededSample ? ' · Village Showcase' : ' · Pair House'}
+                  / {safeIndex + 1} of {houses.length}
+                  {focusedHouse.isSeededSample ? ' / Village Showcase' : ' / Pair House'}
                 </div>
               </div>
               <div style={{ display: 'flex', gap: 6 }}>
@@ -286,15 +283,6 @@ export function VillagePage({
           </div>
 
           <div className="village-cta-group hud-interactive">
-            <button
-              type="button"
-              className="btn btn-holly"
-              data-testid="solo-demo-btn"
-              onClick={onNavigateDemo}
-            >
-              <Wand2 size={17} />
-              <span>Try Solo Demo</span>
-            </button>
             <button
               type="button"
               className="btn btn-primary"
