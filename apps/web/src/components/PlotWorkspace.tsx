@@ -135,7 +135,9 @@ export function PlotWorkspace({
   const [viewingSurprise, setViewingSurprise] = useState<ProjectedSurprise | null>(null);
   const [publishingBusy, setPublishingBusy] = useState(false);
 
-  const prevLightsOnRef = useRef(plot.lightsOnFinaleTriggered);
+  const [welcomed, setWelcomed] = useState(plot.lightsOnFinaleTriggered);
+  // The room can finish before the builders press the last two lights into place.
+  const lastDelivery = plot.lightsOnFinaleTriggered && !welcomed && Object.keys(justPlacedMap).length > 0;
   const prevStageRef = useRef(plot.stage);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -153,7 +155,9 @@ export function PlotWorkspace({
   );
 
   useEffect(() => {
-    if (plot.lightsOnFinaleTriggered && !prevLightsOnRef.current) {
+    if (lastDelivery) return;
+    if (plot.lightsOnFinaleTriggered && !welcomed) {
+      setWelcomed(true);
       setRoofLifted(false);
       if (!isNight) {
         onToggleNight();
@@ -166,9 +170,8 @@ export function PlotWorkspace({
       cozyAudio.playStageComplete();
       onTriggerBurst({ kind: 'sparkle', position: [0, 4.2, 0] });
     }
-    prevLightsOnRef.current = plot.lightsOnFinaleTriggered;
     prevStageRef.current = plot.stage;
-  }, [plot.lightsOnFinaleTriggered, plot.stage, isNight, onToggleNight, onTriggerBurst]);
+  }, [lastDelivery, welcomed, plot.lightsOnFinaleTriggered, plot.stage, isNight, onToggleNight, onTriggerBurst]);
 
   const step = plot.mode === 'guided' ? getBuildStep(plot.placedBricks, plot.stage) : null;
   const partnerSlot: BuilderSlot = plot.viewerSlot === 'A' ? 'B' : 'A';
@@ -508,7 +511,7 @@ export function PlotWorkspace({
   const activeBrickDef = selectedBrickKind ? BRICK_CATALOG_BY_KIND[selectedBrickKind] : null;
   const nightClass = isNight ? 'night-theme' : '';
   const done = plot.mode === 'free_remix';
-  const welcoming = done && !isReplaying && !customizing && toolMode === 'build';
+  const welcoming = done && !lastDelivery && !isReplaying && !customizing && toolMode === 'build';
   const { view, frame } = useSceneFrame(welcoming);
   const other = step?.[partnerSlot];
   const partnerPiece = partnerOnline && !isReplaying && other && other.targetId === partnerCursor?.targetId
@@ -815,7 +818,7 @@ export function PlotWorkspace({
               cozyAudio.playContact('pickup', w * d);
             }}
           />
-        ) : welcoming ? (
+        ) : lastDelivery ? null : welcoming ? (
           <section className="home-note hud-interactive" data-testid="lights-on-finale-banner">
             <span className="step" data-testid="stage-badge">
               Lights on
