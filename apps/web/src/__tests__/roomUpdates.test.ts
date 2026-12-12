@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { expect, it, vi } from 'vitest';
 import {
-  createInitialPlotState, getStageTargets, placeBrick, projectPlotForBuilder, roomChanges,
+  claimBuilderSlot, createInitialPlotState, getStageTargets, placeBrick, projectPlotForBuilder, roomChanges,
   type WsServerMessage,
 } from '@gingerbread/domain';
 import { browserSync } from '../lib/browserSync';
@@ -16,24 +16,30 @@ const move = {
 } as const;
 
 function fixture() {
-  const saved = placeBrick(initial, { ...move, now });
+  const joined = claimBuilderSlot(initial, { nickname: 'Mint', now });
+  if (!joined.ok) throw Error(joined.error.message);
+  const saved = placeBrick(joined.value.state, { ...move, now });
   if (!saved.ok) throw Error(saved.error.message);
+  const state = { ...saved.value.state, revision: 3 };
   return {
-    base: projectPlotForBuilder(initial, 'A'),
-    final: projectPlotForBuilder(saved.value.state, 'A'),
-    changes: roomChanges(saved.value.state, 'A', 0)!,
+    base: projectPlotForBuilder({ ...joined.value.state, revision: 2 }, 'A'),
+    final: projectPlotForBuilder(state, 'A'),
+    changes: roomChanges(state, 'A', 0)!,
+    batch: roomChanges(state, 'A', 0, 2)!,
   };
 }
 
 it('rebuilds a command reply from its original view and accepts full replies from older rooms', async () => {
-  const { base, final, changes } = fixture();
+  const { base, final, changes, batch } = fixture();
   const full = { plot: final, emittedEvents: changes.events };
-  const send = vi.fn().mockResolvedValueOnce(Response.json({ changes, emitted: 1 }))
+  const send = vi.fn().mockResolvedValueOnce(Response.json({ changes: batch, emitted: 1 }))
+    .mockResolvedValueOnce(Response.json({ changes, emitted: 1 }))
     .mockResolvedValueOnce(Response.json(full));
   vi.stubGlobal('fetch', send);
   try {
     expect(await executePlotCommand('room', 'A', move, base)).toEqual(full);
-    expect(JSON.parse(send.mock.calls[0]![1].body).after).toBe(0);
+    expect(JSON.parse(send.mock.calls[0]![1].body)).toMatchObject({ after: 0, revision: 2 });
+    expect(await executePlotCommand('room', 'A', move, base)).toEqual(full);
     expect(await executePlotCommand('room', 'A', move, base)).toEqual(full);
   } finally {
     vi.unstubAllGlobals();
@@ -58,11 +64,11 @@ it('recovers a missing event with a fresh read and never applies a partial house
   const sync = browserSync('house', 'A', 0, message => received.push(message));
   try {
     await vi.advanceTimersByTimeAsync(2500);
-    expect(requests[1]).toMatchObject({ version: '1', changes: true });
+    expect(requests[1]).toMatchObject({ version: '1', changes: true, revision: 2 });
     expect(requests[2]?.version).toBeUndefined();
     expect(requests[2]?.changes).toBeFalsy();
     expect(received.map(m => m.type)).toEqual(['snapshot', 'event_applied']);
-    expect(requests[3]).toMatchObject({ version: '3', changes: true, after: 1 });
+    expect(requests[3]).toMatchObject({ version: '3', changes: true, after: 1, revision: 3 });
   } finally {
     sync.close();
     vi.useRealTimers();

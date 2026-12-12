@@ -1,6 +1,6 @@
 import {
   SEEDED_SAMPLE_HOUSES,
-  applyRoomChanges,
+  readRoomUpdate,
   type BuilderPlotView,
   type CommandChanges,
   type AckReplayResponse,
@@ -157,12 +157,12 @@ export async function executePlotCommand(
   const reply = await roomRequest<ExecutePlotCommandResponse | CommandChanges>(`/api/plots/${encodeURIComponent(pairKey)}/commands`, {
     method: 'POST',
     headers: jsonHeaders,
-    body: JSON.stringify({ slot, command, after: base?.latestSeq, seenSeq }),
+    body: JSON.stringify({ slot, command, after: base?.latestSeq, revision: base?.revision, seenSeq }),
   }, command.type === 'place_brick' ? 5000 : undefined);
   if ('plot' in reply) return reply;
-  const plot = base && applyRoomChanges(base, reply.changes);
-  if (!plot) throw new Error('Could not confirm the room update.');
-  const { events } = reply.changes;
+  const update = base && readRoomUpdate(base, reply.changes);
+  if (!update) throw new Error('Could not confirm the room update.');
+  const { plot, events } = update;
   return { plot, emittedEvents: events.slice(events.length - reply.emitted) };
 }
 

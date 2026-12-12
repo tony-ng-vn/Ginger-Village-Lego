@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.32.13
+
+2026-12-12
+
+**Building together**
+
+- The book uses shorter replies for ordinary moves and checks that it has the right house and page before applying them.
+- Older browsers still get full room details, as do players who missed a title edit or changed stages.
+
+---
+
 ## v0.32.12
 
 2026-12-12

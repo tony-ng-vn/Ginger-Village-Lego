@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import {
   acknowledgeReplay, applyRoomChanges, CANONICAL_BLUEPRINT, claimBuilderSlot, createInitialPlotState,
-  placeBrick, placeSurprise, projectPlotForBuilder, roomChanges, updateSurprise,
+  placeBrick, placeSurprise, projectPlotForBuilder, readRoomUpdate, roomChanges, updateSurprise,
   type DomainResult,
 } from '../index.js';
 
@@ -29,15 +29,16 @@ it('reconstructs both views through missed pages, replay receipts, stage changes
       rotation: t.requiredRotation, grid: t.grid, actorSlot: t.kit, now,
     })).state;
     if (state.latestSeq % 5 === 0) state = acknowledgeReplay(state, 'A', state.latestSeq, now);
-    const update = roomChanges(state, 'A', a.latestSeq)!;
-    a = applyRoomChanges(a, JSON.parse(JSON.stringify(update)))!;
+    state = { ...state, revision: (state.revision ?? 0) + 1 };
+    const update = roomChanges(state, 'A', a.latestSeq, a.revision)!;
+    a = readRoomUpdate(a, JSON.parse(JSON.stringify(update)))!.plot;
     if (state.placedBricks.length % 11 !== 0 && !state.lightsOnFinaleTriggered) continue;
-    const catchup = roomChanges(state, 'B', b.latestSeq)!;
-    b = applyRoomChanges(b, catchup)!;
+    const catchup = roomChanges(state, 'B', b.latestSeq, b.revision)!;
+    b = readRoomUpdate(b, catchup)!.plot;
     expect(a).toEqual(projectPlotForBuilder(state, 'A'));
     expect(b).toEqual(projectPlotForBuilder(state, 'B'));
-    expect(applyRoomChanges(b, catchup)).toBeNull();
-    expect(applyRoomChanges(b, update)).toBeNull();
+    expect(readRoomUpdate(b, catchup)).toBeNull();
+    expect(readRoomUpdate(b, update)).toBeNull();
   }
   expect(b.lightsOnFinaleTriggered).toBe(true);
   expect(roomChanges(state, 'B', 0)).toBeNull();
@@ -61,4 +62,33 @@ it('keeps a sealed note out of updates and handles edits with no new replay even
     const change = roomChanges(edited, slot, placed.latestSeq)!;
     expect(applyRoomChanges(projectPlotForBuilder(placed, slot), change)).toEqual(projectPlotForBuilder(edited, slot));
   }
+});
+
+it('only omits room details for a matching revision made entirely of placements', () => {
+  const before = { ...house(), revision: 12 };
+  const base = projectPlotForBuilder(before, 'B');
+  const t = CANONICAL_BLUEPRINT[0]!;
+  const state = { ...value(placeBrick(before, {
+    brickId: 'first', targetId: t.targetId, brickKind: t.brickKind,
+    rotation: t.requiredRotation, grid: t.grid, actorSlot: t.kit, now,
+  })).state, revision: 13 };
+  const legacy = roomChanges(state, 'B', 0)!;
+  const packet = roomChanges(state, 'B', 0, base.revision)!;
+  const json = JSON.stringify(packet);
+  expect(json.length).toBeLessThan(JSON.stringify(legacy).length / 2);
+  const restored = readRoomUpdate(base, JSON.parse(json))!;
+  expect(restored.plot).toEqual(projectPlotForBuilder(state, 'B'));
+  expect(restored.events).toEqual(state.events);
+  expect(readRoomUpdate({ ...base, revision: 11 }, packet)).toBeNull();
+  expect(readRoomUpdate({ ...base, viewerSlot: 'A' }, packet)).toBeNull();
+  expect(readRoomUpdate({ ...base, plotId: 'another' }, packet)).toBeNull();
+  expect(readRoomUpdate(restored.plot, packet)).toBeNull();
+  const damaged = JSON.parse(json);
+  damaged.rows[0].pop();
+  expect(readRoomUpdate(base, damaged)).toBeNull();
+
+  // A title edit adds a revision without a replay event.
+  const renamed = { ...state, revision: 14, title: 'New name' };
+  const updated = roomChanges(renamed, 'B', 0, base.revision)!;
+  expect(readRoomUpdate(base, updated)?.plot).toEqual(projectPlotForBuilder(renamed, 'B'));
 });

@@ -92,7 +92,10 @@ function readHand(slot: BuilderSlot, value: unknown): Hand {
 }
 
 export async function syncBrowser(request: Request, env: Env, id: string) {
-  const body = await request.json<{ slot: BuilderSlot; after: number; changes?: boolean; session?: string; version?: string; heartbeat?: boolean; hand?: unknown }>()
+  const body = await request.json<{
+    slot: BuilderSlot; after: number; changes?: boolean; revision?: number;
+    session?: string; version?: string; heartbeat?: boolean; hand?: unknown;
+  }>()
     .catch(() => null);
   const slot = body?.slot;
   const privacy = { isPrivate: true };
@@ -134,7 +137,7 @@ export async function syncBrowser(request: Request, env: Env, id: string) {
   }
   if ('body' in room) {
     const state = await readRoom(room);
-    const changes = body.changes === true ? roomChanges(state, slot, body.after) : null;
+    const changes = body.changes === true ? roomChanges(state, slot, body.after, body.revision) : null;
     if (changes) {
       messages.push({ type: 'changes', changes });
     } else {
