@@ -191,7 +191,7 @@ export function CarriedBrick({ hand, pending, target, isNight, onCarry, remote, 
       <group ref={preview} visible={false}>
         <PlaceGuide w={w} h={h} d={d} />
       </group>
-      {name && <BuilderName track={pose} slot={target.kit} name={name} grip={remote?.grip ?? 'held'} />}
+      {name && <BuilderName guide={preview} track={pose} slot={target.kit} name={name} grip={remote?.grip ?? 'held'} />}
     </>
   );
 }

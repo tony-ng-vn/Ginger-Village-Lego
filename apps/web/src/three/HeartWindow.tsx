@@ -118,7 +118,7 @@ function Half({ slot, track, grip, name, clock, hand, onCarry, remote, joining, 
           night={lit} />
       </group>
       <group ref={guide} visible={false}><PlaceGuide w={2} h={1} d={1} /></group>
-      {!joining && <BuilderName track={track} slot={slot} name={name} grip={grip} heart />}
+      {!joining && <BuilderName guide={guide} track={track} slot={slot} name={name} grip={grip} heart />}
     </>
   );
 }
