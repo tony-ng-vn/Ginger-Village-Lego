@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import {
   BRICK_CATALOG,
   BRICK_CATALOG_BY_KIND,
@@ -11,7 +11,14 @@ import '../styles/decoration.css';
 
 type Tool = 'build' | 'recolor' | 'remove';
 
+export interface DecorationDrag {
+  move: (x: number, y: number) => void;
+  drop: (x: number, y: number) => void;
+  cancel: () => void;
+}
+
 interface Props {
+  drag: React.RefObject<DecorationDrag>;
   kind: BrickKind;
   color: string;
   rotation: RotationDeg;
@@ -39,7 +46,22 @@ function tilePosition(kind: BrickKind, color: string) {
   return `${index % 12 * 100 / 11}% ${Math.floor(index / 12) * 100 / 16}%`;
 }
 
-export function DecorationBook({ kind, color, rotation, tool, onChoose, onColor, onRotate, onTool, onDone }: Props) {
+export function DecorationBook({ drag, kind, color, rotation, tool, onChoose, onColor, onRotate, onTool, onDone }: Props) {
+  const press = useRef<{ id: number; x: number; y: number } | null>(null);
+  const lifted = useRef(false);
+  useEffect(() => {
+    function stop() {
+      press.current = null;
+      drag.current?.cancel();
+    }
+    window.addEventListener('pagehide', stop);
+    window.addEventListener('blur', stop);
+    return () => {
+      stop();
+      window.removeEventListener('pagehide', stop);
+      window.removeEventListener('blur', stop);
+    };
+  }, [drag]);
   const selected = useRef<HTMLButtonElement>(null);
   const active = BRICK_CATALOG_BY_KIND[kind];
   useLayoutEffect(() => {
@@ -49,7 +71,7 @@ export function DecorationBook({ kind, color, rotation, tool, onChoose, onColor,
   function pick(next: BrickKind) {
     const { w, d } = BRICK_CATALOG_BY_KIND[next].footprint;
     cozyAudio.playContact('pickup', w * d);
-    onChoose(next);
+    if (next !== kind || tool === 'remove') onChoose(next);
   }
 
   return (
@@ -103,7 +125,37 @@ export function DecorationBook({ kind, color, rotation, tool, onChoose, onColor,
                 title={label}
                 tabIndex={current ? 0 : -1}
                 ref={current ? selected : undefined}
-                onClick={() => pick(brickKind)}
+                onPointerDown={event => {
+                  if (!event.isPrimary || event.button !== 0) return;
+                  lifted.current = false;
+                  if (tool !== 'build') return;
+                  press.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
+                  event.currentTarget.setPointerCapture(event.pointerId);
+                }}
+                onPointerMove={event => {
+                  const start = press.current;
+                  if (start?.id !== event.pointerId) return;
+                  if (!lifted.current) {
+                    // Leave a sideways swipe to the native scrolling strip.
+                    if (start.y - event.clientY < Math.max(7, Math.abs(start.x - event.clientX))) return;
+                    lifted.current = true;
+                    pick(brickKind);
+                  }
+                  drag.current?.move(event.clientX, event.clientY);
+                }}
+                onPointerUp={event => {
+                  if (press.current?.id !== event.pointerId) return;
+                  press.current = null;
+                  if (lifted.current) drag.current?.drop(event.clientX, event.clientY);
+                }}
+                onLostPointerCapture={event => {
+                  if (press.current?.id !== event.pointerId) return;
+                  press.current = null;
+                  drag.current?.cancel();
+                }}
+                onClick={event => {
+                  if (!lifted.current || event.detail === 0) pick(brickKind);
+                }}
                 onKeyDown={event => {
                   if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
                   event.preventDefault();

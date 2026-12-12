@@ -1,12 +1,14 @@
 import type { TakeBrick } from '../components/BuildingBook';
 import type { MovingBricks } from '../lib/brickFeedback';
 import type { PartnerHand } from '../lib/usePartnerHand';
-import { useEffect, useMemo, useState } from 'react';
+import type { DecorationDrag } from '../components/DecorationBook';
+import { Plane, Raycaster, Vector2, Vector3 } from 'three';
+import { useEffect, useImperativeHandle, useMemo, useState } from 'react';
 import { useBuildView } from './useBuildView';
 import { BuilderTrack } from './builderTrack';
 import type { GripPose } from './handMotion';
 import type { ShareCarry } from './useHandMotion';
-import { Canvas, type ThreeEvent } from '@react-three/fiber';
+import { Canvas, useThree, type ThreeEvent } from '@react-three/fiber';
 import {
   BRICK_CATALOG_BY_KIND,
   BLUEPRINT_BY_TARGET_ID,
@@ -51,6 +53,7 @@ import { gridToWorldCenter, studToWorldCenter, worldToGridCell, type SceneFrame 
 export type WorkspaceToolMode = 'build' | 'remove' | 'recolor' | 'surprise' | 'ping';
 
 export interface PlotSceneProps {
+  decorationDrag: React.RefObject<DecorationDrag>;
   space?: SceneFrame;
   hand: Hand;
   pending: React.RefObject<string>;
@@ -102,6 +105,7 @@ export interface PlotSceneProps {
 const tapDistance = 7;
 
 function PlotBaseplate({
+  decorationDrag,
   slot,
   pose,
   pointing,
@@ -117,6 +121,7 @@ function PlotBaseplate({
   isNight: boolean;
   showFreeRemixCursor: boolean;
   showGrid: boolean;
+  decorationDrag: React.RefObject<DecorationDrag>;
   selectedBrickKind: BrickKind | null;
   selectedRotation: RotationDeg;
   selectedColorVariant: string;
@@ -127,6 +132,33 @@ function PlotBaseplate({
   onClickCell: (grid: GridCoord) => void;
 }) {
   const [hoverCell, setHoverCell] = useState<GridCoord | null>(null);
+
+  const { camera, size } = useThree();
+  useImperativeHandle(decorationDrag, () => {
+    const ray = new Raycaster();
+    const point = new Vector3();
+    const pointer = new Vector2();
+    const snow = new Plane(new Vector3(0, 1, 0), 0);
+    function hit(x: number, y: number) {
+      pointer.set((x - size.left) * 2 / size.width - 1, 1 - (y - size.top) * 2 / size.height);
+      ray.setFromCamera(pointer, camera);
+      if (!ray.ray.intersectPlane(snow, point)) return null;
+      if (Math.max(Math.abs(point.x), Math.abs(point.z)) > PLOT_GRID_SIZE / 2) return null;
+      return { ...worldToGridCell(point.x, point.z), y: 0 };
+    }
+    return {
+      move(x, y) {
+        const next = hit(x, y);
+        setHoverCell(prev => prev?.x === next?.x && prev?.z === next?.z ? prev : next);
+      },
+      drop(x, y) {
+        const cell = hit(x, y);
+        setHoverCell(null);
+        if (cell && showFreeRemixCursor) onClickCell(cell);
+      },
+      cancel() { setHoverCell(null); },
+    };
+  }, [camera, size, onClickCell, showFreeRemixCursor]);
 
   const active = showFreeRemixCursor || pointing;
   useEffect(() => {
@@ -200,6 +232,7 @@ function PlotBaseplate({
 }
 
 export function PlotScene({
+  decorationDrag,
   space,
   hand,
   step,
@@ -336,6 +369,7 @@ export function PlotScene({
         })}
 
       <PlotBaseplate
+        decorationDrag={decorationDrag}
         slot={viewerSlot}
         pose={grips[viewerSlot]}
         pointing={!isReplaying && toolMode === 'ping'}

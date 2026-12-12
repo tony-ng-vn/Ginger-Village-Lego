@@ -2,7 +2,7 @@ import { useSceneFrame } from '../lib/useSceneFrame';
 import type { MovingBricks } from '../lib/brickFeedback';
 import type { PartnerHand } from '../lib/usePartnerHand';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { DecorationBook } from './DecorationBook';
+import { DecorationBook, type DecorationDrag } from './DecorationBook';
 import { BuildingBook, fittingClue, type TakeBrick } from './BuildingBook';
 import { BuilderPortrait } from './BuilderPortrait';
 import {
@@ -123,6 +123,7 @@ export function PlotWorkspace({
   const [menuOpen, setMenuOpen] = useState(false);
   const [heldId, setHeldId] = useState<string | null>(null);
   const hand = useRef<Hand['current']>(null);
+  const decorationDrag = useRef<DecorationDrag>(null);
   const take = useRef<TakeBrick>(null);
   const pickup = useRef<((piece: BlueprintTarget) => void) | null>(null);
   const sharePiece = (piece: BlueprintTarget, carry: BrickCarry) => {
@@ -559,6 +560,7 @@ export function PlotWorkspace({
             hand={hand}
             pickup={pickup}
             pending={pending}
+            decorationDrag={decorationDrag}
             take={take}
             step={step}
             stage={plot.stage}
@@ -912,6 +914,7 @@ export function PlotWorkspace({
           </div>
         ) : selectedBrickKind && (
           <DecorationBook
+            drag={decorationDrag}
             kind={selectedBrickKind}
             color={selectedColorVariant}
             rotation={selectedRotation}

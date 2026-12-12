@@ -214,9 +214,9 @@ export function DecorationHand({ slot, kind, grid, rotation, color, night, pose,
   const picked = useRef<BrickKind>();
   useFrame(({ camera }, delta) => {
     if (!ref.current) return;
-    if (picked.current !== kind) {
+    if (name && picked.current !== kind) {
       picked.current = kind;
-      cozyAudio.playContact('pickup', w * d, { partner: Boolean(name), screenX: desired.clone().project(camera).x });
+      cozyAudio.playContact('pickup', w * d, { partner: true, screenX: desired.clone().project(camera).x });
     }
     ref.current.position.lerp(desired, still ? 1 : 1 - Math.exp(-delta * 32));
     pose.position.copy(ref.current.position);
