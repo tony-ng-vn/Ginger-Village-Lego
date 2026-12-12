@@ -120,7 +120,7 @@ class CozyAudioEngine {
     osc.stop(start + durationSec + 0.02);
   }
 
-  public playContact(kind: Contact, studs = 2, partner = false): number {
+  public playContact(kind: Contact, studs = 2, partner = false, screenX = 0): number {
     const index = this.variations.get(kind) ?? 0;
     this.variations.set(kind, index + 1);
     const take = recordedTake(kind, index, studs);
@@ -135,7 +135,8 @@ class CozyAudioEngine {
     source.connect(gain);
     if (ctx.createStereoPanner) {
       const pan = ctx.createStereoPanner();
-      pan.pan.value = kind === 'join' ? 0 : partner ? 0.32 : -0.08;
+      // A piece at the screen edge should still be audible in both ears.
+      pan.pan.value = Math.max(-1, Math.min(1, screenX)) * .72;
       gain.connect(pan).connect(ctx.destination);
     } else {
       gain.connect(ctx.destination);

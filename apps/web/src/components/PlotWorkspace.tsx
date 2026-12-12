@@ -565,9 +565,9 @@ export function PlotWorkspace({
             roofLifted={roofLifted}
             isReplaying={isReplaying}
             justPlacedMap={justPlacedMap}
-            onContact={(brick) => {
+            onContact={(brick, screenX) => {
               const { w, d } = BRICK_CATALOG_BY_KIND[brick.brickKind].footprint;
-              return cozyAudio.playContact('snap', w * d, brick.placedBy !== plot.viewerSlot);
+              return cozyAudio.playContact('snap', w * d, brick.placedBy !== plot.viewerSlot, screenX);
             }}
             onSeat={(brick, reducedMotion) => {
               const { footprint } = BRICK_CATALOG_BY_KIND[brick.brickKind];
@@ -822,8 +822,6 @@ export function PlotWorkspace({
               sharePiece(target, pickup.current?.(target) ?? { grip: 'held', points: [] });
               setRoofLifted(false);
               setHeldId(target.targetId);
-              const { w, d } = BRICK_CATALOG_BY_KIND[target.brickKind].footprint;
-              cozyAudio.playContact('pickup', w * d);
             }}
           />
         ) : lastDelivery ? null : welcoming ? (
