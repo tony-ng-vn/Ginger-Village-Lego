@@ -568,6 +568,7 @@ export function projectPlotForBuilder(state: PlotState, viewerSlot: BuilderSlot)
 // Full and incremental replies must make exactly the same privacy decisions.
 export function projectRoomDetails(state: PlotState, viewerSlot: BuilderSlot) {
   return {
+    revision: state.revision ?? 0,
     plotId: state.plotId,
     publicId: state.publicId,
     viewerSlot,

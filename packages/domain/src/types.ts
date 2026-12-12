@@ -237,6 +237,8 @@ export interface ReactionCounts {
 }
 
 export interface PlotState {
+  // Older rooms predate revisions. A claim or a note edit need not create a replay event.
+  readonly revision?: number;
   readonly plotId: string;
   readonly publicId: string;
   readonly pairKeyHash: string | null;
@@ -276,6 +278,7 @@ export interface StageProgressSummary {
 }
 
 export interface BuilderPlotView {
+  readonly revision?: number;
   readonly plotId: string;
   readonly publicId: string;
   readonly viewerSlot: BuilderSlot;

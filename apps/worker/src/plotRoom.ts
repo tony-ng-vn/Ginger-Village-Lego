@@ -8,6 +8,7 @@ import {
   isValidEmoteKind,
   isValidGridCoord,
   projectPlotForBuilder,
+  roomChanges,
   sanitizeNickname,
   setPlotPublished,
   type ApiErrorCode,
@@ -91,9 +92,11 @@ export class PlotRoom implements DurableObject {
     return this.cachedState;
   }
 
-  private async saveState(nextState: PlotState): Promise<void> {
-    await this.ctx.storage.put(STORAGE_KEY_PLOT_STATE, nextState);
-    this.cachedState = nextState;
+  private async saveState(state: PlotState): Promise<PlotState> {
+    const saved = { ...state, revision: (state.revision ?? 0) + 1 };
+    await this.ctx.storage.put(STORAGE_KEY_PLOT_STATE, saved);
+    this.cachedState = saved;
+    return saved;
   }
 
   // A room can receive a second request between a read and a write.
@@ -478,7 +481,7 @@ export class PlotRoom implements DurableObject {
       }
     }
 
-    await this.saveState(nextState);
+    nextState = await this.saveState(nextState);
 
     if (nextState.isPublished) {
       await syncPublicHouseFromPlotState(this.env.VILLAGE_DB, nextState);
@@ -533,8 +536,8 @@ export class PlotRoom implements DurableObject {
           now,
         });
 
-        await this.saveState(initial);
-        return internalJson({ plot: projectPlotForBuilder(initial, 'A') }, 201);
+        const saved = await this.saveState(initial);
+        return internalJson({ plot: projectPlotForBuilder(saved, 'A') }, 201);
       }
 
       // GET /internal/state
@@ -625,9 +628,8 @@ export class PlotRoom implements DurableObject {
           );
         }
 
-        const nextState = claimed.value.state;
+        const nextState = await this.saveState(claimed.value.state);
         const assignedSlot = claimed.value.slot;
-        await this.saveState(nextState);
 
         if (nextState.isPublished) {
           await syncPublicHouseFromPlotState(this.env.VILLAGE_DB, nextState);
@@ -657,6 +659,9 @@ export class PlotRoom implements DurableObject {
           return internalError(result.status, result.code, result.message);
         }
 
+        const changes = roomChanges(result.state, slot, body.after);
+        const emitted = result.emittedEvents.length;
+        if (changes && changes.events.length >= emitted) return internalJson({ changes, emitted });
         return internalJson({
           plot: projectPlotForBuilder(result.state, slot),
           emittedEvents: result.emittedEvents,
@@ -698,8 +703,7 @@ export class PlotRoom implements DurableObject {
           );
         }
 
-        const nextState = updated.value;
-        await this.saveState(nextState);
+        const nextState = await this.saveState(updated.value);
         const publicHouse = await syncPublicHouseFromPlotState(this.env.VILLAGE_DB, nextState);
         this.broadcastSnapshot(nextState);
 
@@ -894,8 +898,7 @@ export class PlotRoom implements DurableObject {
       ) {
         const acked = acknowledgeReplay(currentState, slot, msg.lastSeenSeq, new Date().toISOString());
         if (acked !== currentState) {
-          currentState = acked;
-          await this.saveState(currentState);
+          currentState = await this.saveState(acked);
         }
       }
 

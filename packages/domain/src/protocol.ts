@@ -1,4 +1,5 @@
 import { BRICK_CATALOG_BY_KIND, isValidRotation } from './bricks.js';
+import type { RoomChanges } from './changes.js';
 import type { PlotCommand } from './state.js';
 import type {
   BrickKind,
@@ -146,6 +147,12 @@ export interface ClaimPlotSlotResponse {
 export interface ExecutePlotCommandRequest {
   readonly slot: BuilderSlot;
   readonly command: PlotCommand;
+  readonly after?: number;
+}
+
+export interface CommandChanges {
+  readonly changes: RoomChanges;
+  readonly emitted: number;
 }
 
 export interface ExecutePlotCommandResponse {
@@ -295,6 +302,11 @@ export type WsClientMessage =
     };
 
 export type WsServerMessage =
+  | {
+      readonly type: 'changes';
+      readonly requestId?: string;
+      readonly changes: RoomChanges;
+    }
   | {
       readonly type: 'snapshot';
       readonly plot: BuilderPlotView;
