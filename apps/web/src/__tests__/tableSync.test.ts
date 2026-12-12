@@ -11,7 +11,7 @@ const peer = vi.hoisted(() => ({
 vi.mock('../lib/handLink', () => ({
   handLink(_key: string, _slot: string, changed: typeof peer.changed, show: typeof peer.show) {
     Object.assign(peer, { changed, show });
-    return { get connected() { return peer.connected; }, discover() {}, close() {} };
+    return { signal: { id: 'local' }, get connected() { return peer.connected; }, discover() {}, close() {} };
   },
 }));
 
