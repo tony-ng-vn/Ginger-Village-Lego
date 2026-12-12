@@ -43,3 +43,25 @@ it.each([
       }
     }
   });
+
+it.each([
+  [320, 568, 71, 379],
+  [390, 844, 72, 650],
+  [568, 320, 62, 192],
+  [844, 390, 62, 263],
+  [1280, 900, 71, 742],
+] as const)('keeps the yard above the decoration book at %ix%i', (width, height, top, bottom) => {
+  const camera = new PerspectiveCamera(40, width / height, .4, 180);
+  const view = bookView(5, width, height, { top, bottom });
+  frameBook(camera, view, false, width, height);
+  camera.updateMatrixWorld();
+  for (const x of [-8, 8]) {
+    for (const z of [-8, 8]) {
+      const corner = new Vector3(x, 0, z).project(camera);
+      expect(Math.abs(corner.x)).toBeLessThan(.99);
+      expect((1 - corner.y) * height / 2).toBeLessThan(bottom - 4);
+    }
+  }
+  const chimney = new Vector3(2.5, 10.4, -2.5).project(camera);
+  expect((1 - chimney.y) * height / 2).toBeGreaterThan(top + 3);
+});

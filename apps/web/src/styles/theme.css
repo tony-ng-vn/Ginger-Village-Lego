@@ -356,33 +356,6 @@ select {
   color: var(--icing);
 }
 
-.brick-tile.selected {
-  border-color: var(--crimson);
-  background: rgba(217, 56, 58, 0.14);
-  transform: translateY(-2px);
-}
-
-.night-theme .brick-tile.selected {
-  border-color: var(--amber);
-  background: rgba(255, 190, 85, 0.22);
-}
-
-.brick-tile-top {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-}
-
-.brick-swatch {
-  width: 16px;
-  height: 16px;
-  border-radius: 4px;
-  border: 1.5px solid rgba(0, 0, 0, 0.25);
-  flex-shrink: 0;
-}
-
 .brick-count-badge {
   font-size: 0.72rem;
   font-weight: 800;
@@ -396,27 +369,6 @@ select {
   font-size: 0.8rem;
   font-weight: 700;
   line-height: 1.2;
-}
-
-.color-swatches-row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-
-.swatch-btn {
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
-  border: 2.5px solid rgba(255, 255, 255, 0.85);
-  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.25);
-  cursor: pointer;
-}
-
-.swatch-btn.active {
-  outline: 3px solid var(--crimson);
-  transform: scale(1.1);
 }
 
 /* 3D HTML Labels */

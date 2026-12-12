@@ -168,19 +168,19 @@ export function porchFrame(start: number, width: number, height: number, frame: 
 
 // Fit the handoff at the near edge as well as the uppermost far corner.
 // This depends on the usable height between the nameplate and the open book.
-export function bookView(section: number, width: number, screenHeight: number) {
+export function bookView(section: number, width: number, screenHeight: number, yard?: SceneFrame) {
   const height = section === 1 ? .65 : section === 2 ? 1.85 : section === 3 ? 4.15 : 3.29;
-  const pitch = section === 1 ? .715 : section === 2 ? .648 : section === 3 ? .54 : .375;
+  const pitch = yard ? .5 : section === 1 ? .715 : section === 2 ? .648 : section === 3 ? .54 : .375;
   const narrow = !wideTable(width, screenHeight);
-  const yaw = section === 1 ? .048 : section === 2 ? (narrow ? .085 : .137)
+  const yaw = yard ? .19 : section === 1 ? .048 : section === 2 ? (narrow ? .085 : .137)
     : section === 3 && narrow ? .235 : .313;
   const aspect = width / screenHeight;
   const focus = screenHeight / (2 * Math.tan(MathUtils.degToRad(20)));
   const compact = screenHeight <= 560;
-  const floor = compact ? 103 : MathUtils.clamp(112 + screenHeight * .11, 184, 215);
-  const header = compact ? 53 : 79;
+  const floor = yard ? screenHeight - yard.bottom + 5 : compact ? 103 : MathUtils.clamp(112 + screenHeight * .11, 184, 215);
+  const header = yard ? yard.top + 5 : compact ? 53 : 79;
   const offset = (floor - header) * .5;
-  const half = Math.max(70, (screenHeight - floor - header) * .5);
+  const half = Math.max(yard ? 48 : 70, (screenHeight - floor - header) * .5);
   let distance = Math.max(section === 1 ? 19 : section === 2 ? 20.7 : section === 3 ? 22 : 29,
     (section <= 2 ? 15.9 : section === 3 ? 19 : 23.5) / aspect);
   function fit(x: number, y: number, z: number, radius: number) {
@@ -194,6 +194,11 @@ export function bookView(section: number, width: number, screenHeight: number) {
   }
   const high = section === 1 ? 1 : section === 2 ? 4 : 9;
   for (const side of [-1, 1]) {
+    if (yard) {
+      fit(side * HALF_GRID, 0, HALF_GRID, .35);
+      fit(side * HALF_GRID, 0, -HALF_GRID, .35);
+      fit(side * 2.5, 10.4, -2.5, .35);
+    }
     fit(side * 4, high, -4, .24);
     if (section >= 3) fit(side * 2.5, 10, -3, .22);
     if (section === 5) continue;

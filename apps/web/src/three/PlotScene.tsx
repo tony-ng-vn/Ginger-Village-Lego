@@ -98,6 +98,9 @@ export interface PlotSceneProps {
   partnerOnline: boolean;
 }
 
+// A camera orbit also emits a click when the pointer comes up over the same mesh.
+const tapDistance = 7;
+
 function PlotBaseplate({
   slot,
   pose,
@@ -141,6 +144,7 @@ function PlotBaseplate({
 
   const handleClick = (e: ThreeEvent<MouseEvent>) => {
     e.stopPropagation();
+    if (e.delta >= tapDistance) return;
     const { x, z } = worldToGridCell(e.point.x, e.point.z);
     setHoverCell(null);
     onClickCell({ x, y: 0, z });
@@ -305,7 +309,8 @@ export function PlotScene({
         movingShadows={Boolean(heart.frame || guidedTarget || partnerCursor?.grid || activeEmotes.length || movingBricks)}
       />
       <Snowfall count={355} spreadX={33} spreadZ={30} height={22} isNight={isNight} />
-      <BookCamera space={space} joining={heart.frame?.joining} section={view.section} rear={view.rear} />
+      <BookCamera space={space} joining={heart.frame?.joining} section={view.section}
+        rear={view.rear} decorating={Boolean(selectedBrickKind)} />
       <WinterClearing
         tracks={grips}
         press={press}
@@ -399,6 +404,7 @@ export function PlotScene({
               if (hoveredBrickId === brick.brickId) setHoveredBrickId(null);
             }}
             onClick={(e) => {
+              if (e.delta >= tapDistance) return;
               if (toolMode === 'ping') {
                 e.stopPropagation();
                 onDropSpotPing(brick.grid, brick.targetId);
@@ -524,7 +530,7 @@ function Placement({
         ghostMode="own"
         onClick={(event) => {
           event.stopPropagation();
-          if (event.delta < 7) onPlace(target);
+          if (event.delta < tapDistance) onPlace(target);
         }}
       />
       <Html center position={center} zIndexRange={partner ? [3, 2] : [5, 4]}>
