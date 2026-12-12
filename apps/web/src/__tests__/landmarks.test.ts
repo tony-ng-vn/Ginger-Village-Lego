@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { housePlans } from '../lib/housePlans';
+import { housePlans, planBook, landmarkStage } from '../lib/housePlans';
 import { makeLandmark } from '../three/plans/landmarks';
 
 it('builds every landmark in the clearing and keeps each one to three draws or fewer', () => {
@@ -25,4 +25,29 @@ it('builds every landmark in the clearing and keeps each one to three draws or f
     outlines.add([min.x, max.x, max.y, min.z, max.z].map((x) => x.toFixed(1)).join(','));
   }
   expect(outlines.size).toBe(20);
+});
+
+it('seats each addition only once both builders have finished that page', () => {
+  const book = planBook(housePlans[1]!);
+  const bricks = book.map(t => ({ targetId: t.targetId, brickId: 'house-beacon-' + t.targetId }));
+  expect(landmarkStage(bricks.slice(0, 89))).toBe(0);
+  expect(landmarkStage(bricks.slice(0, 90))).toBe(1);
+  expect(landmarkStage(bricks.slice(0, 118))).toBe(2);
+  expect(landmarkStage(bricks.slice(0, 213))).toBe(2);
+  const last = bricks[213]!;
+  expect(landmarkStage(bricks, { [last.brickId]: { at: 10, delay: 0 } })).toBe(2);
+  expect(landmarkStage(bricks)).toBe(3);
+});
+
+it('gives every house a different street front before its roof goes up', () => {
+  const fronts = new Set<string>();
+  for (const plan of housePlans.slice(1)) {
+    const front = makeLandmark(plan.id, 1).fixed!;
+    front.computeBoundingBox();
+    const { min, max } = front.boundingBox!;
+    expect(max.y, plan.id).toBeLessThan(4.65);
+    fronts.add([min.x, max.x, max.y, front.attributes.position!.count].join(','));
+    front.dispose();
+  }
+  expect(fronts.size).toBe(20);
 });
