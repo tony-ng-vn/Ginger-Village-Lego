@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { OpeningScene } from '../three/OpeningScene';
 import titleArt from '../assets/icing-title.webp';
+import titleSmall from '../assets/icing-title-768.webp';
+import titleMedium from '../assets/icing-title-1120.webp';
 import { StartHouseModal } from '../components/StartHouseModal';
 import '../styles/opening.css';
 
@@ -16,7 +18,16 @@ export function ClearingPage({ onCreate, onResume }: {
       <OpeningScene paused={starting} />
       <div className="cover-page">
         <header>
-          <h1><img src={titleArt} alt="Gingerbread Village" width="1400" height="596" /></h1>
+          <h1>
+            <img
+              sizes="(min-aspect-ratio: 28/25) min(41vw, 76svh), min(88vw, 43svh)"
+              srcSet={`${titleSmall} 768w, ${titleMedium} 1120w, ${titleArt} 1400w`}
+              src={titleArt}
+              alt="Gingerbread Village"
+              width="1400"
+              height="596"
+            />
+          </h1>
           <p>Build a home together</p>
         </header>
         <footer>

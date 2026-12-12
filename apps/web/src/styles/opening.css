@@ -57,6 +57,7 @@
 
 .cover h1 img {
   display: block;
+  aspect-ratio: 1400 / 596;
   width: 100%;
   height: auto;
 }
