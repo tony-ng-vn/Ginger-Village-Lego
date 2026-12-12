@@ -54,11 +54,18 @@ describe('Building book', () => {
     const spot = screen.getByText('Target');
     fireEvent.click(spot);
     fireEvent.click(spot);
+    // Even a second tap before the first frame should start the partner's walk.
+    expect(share).toHaveBeenLastCalledWith(expect.objectContaining({
+      carry: { grip: 'held', points: [[-3, .5, -3.5]] },
+    }));
     expect(execute).toHaveBeenCalledTimes(1);
     expect(execute).toHaveBeenCalledWith(expect.objectContaining({
       actorSlot: 'A', targetId: getBuildStep([], 1)!.A!.targetId, rotation: 0,
     }));
     await screen.findByText('Try again.');
+    expect(share).toHaveBeenLastCalledWith(expect.objectContaining({
+      carry: { grip: 'held', points: [] },
+    }));
     fireEvent.click(screen.getByText('Target'));
     await waitFor(() => expect(execute).toHaveBeenCalledTimes(2));
   });
