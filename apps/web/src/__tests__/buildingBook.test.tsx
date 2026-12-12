@@ -54,11 +54,18 @@ describe('Building book', () => {
     const spot = screen.getByText('Target');
     fireEvent.click(spot);
     fireEvent.click(spot);
+    // Even a second tap before the first frame should start the partner's walk.
+    expect(share).toHaveBeenLastCalledWith(expect.objectContaining({
+      carry: { grip: 'held', points: [[-3, .5, -3.5]] },
+    }));
     expect(execute).toHaveBeenCalledTimes(1);
     expect(execute).toHaveBeenCalledWith(expect.objectContaining({
       actorSlot: 'A', targetId: getBuildStep([], 1)!.A!.targetId, rotation: 0,
     }));
     await screen.findByText('Try again.');
+    expect(share).toHaveBeenLastCalledWith(expect.objectContaining({
+      carry: { grip: 'held', points: [] },
+    }));
     fireEvent.click(screen.getByText('Target'));
     await waitFor(() => expect(execute).toHaveBeenCalledTimes(2));
   });
@@ -79,7 +86,7 @@ describe('Building book', () => {
       <PlotWorkspace plot={{ ...plot, mode: done ? 'free_remix' : 'guided', lightsOnFinaleTriggered: done }}
         roomClock={new RoomClock()} displayedBricks={[]} isNight={false} isMuted={false} onToggleNight={night}
         onToggleMute={vi.fn()} onNavigateVillage={vi.fn()} onExecuteCommand={vi.fn()}
-        justPlacedMap={Object.fromEntries(moving.map(id => [id, 1]))} bursts={[]} onTriggerBurst={vi.fn()} />
+        justPlacedMap={Object.fromEntries(moving.map(id => [id, { at: 1, delay: 0 }]))} bursts={[]} onTriggerBurst={vi.fn()} />
     );
     const view = render(show(false, []));
     try {

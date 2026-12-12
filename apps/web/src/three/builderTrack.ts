@@ -66,7 +66,8 @@ export class BuilderTrack {
   // Walk while the room checks the move. Only a saved brick can start the press.
   approach(id: string, hover: Vector3, now: number) {
     if (this.trip?.id !== id) {
-      this.trip = { id, start: now, route: delivery(this.base, this, hover) };
+      const start = this.targetId === id ? this : liftPiece(this.base, 260);
+      this.trip = { id, start: now, route: delivery(this.base, start, hover) };
     }
     return this.trip.route.at(now - this.trip.start);
   }
@@ -75,19 +76,24 @@ export class BuilderTrack {
     if (this.trip?.id === id) this.trip = undefined;
   }
 
-  send(id: string, destination: Vector3, at: number) {
+  send(id: string, destination: Vector3, at: number, delay = 0) {
     const seen = id === this.targetId && at - this.time < 700;
     const start = seen ? this : liftPiece(this.base, 260);
     const trip = this.trip?.id === id ? this.trip : undefined;
     const path = trip?.route ?? delivery(this.base, start, destination);
     const elapsed = trip ? Math.max(0, at - trip.start) : 0;
+    // A live walk already spent part of the wait on screen. Only speed up the
+    // missing part, keeping the full route and at least half its normal time.
+    const remaining = Math.max(0, path.duration - elapsed);
+    const duration = Math.max(remaining / 2, path.duration - Math.max(elapsed, delay));
+    const speed = duration ? remaining / duration : 1;
     this.cancelApproach(id);
     const twist = seen ? this.twist : 0;
     const scale = seen ? this.scale : 1;
     if (at >= this.time) this.targetId = id;
     return {
-      duration: Math.max(0, path.duration - elapsed),
-      at: (ms: number) => path.at(ms + elapsed),
+      duration,
+      at: (ms: number) => path.at(ms * speed + elapsed),
       twist, scale,
       hold: (load: Load, now: number) => {
         if (this.targetId === id) this.carry(id, load, now);

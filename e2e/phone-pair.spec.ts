@@ -205,6 +205,97 @@ if (process.env.GINGER_HOSTED === '1') {
     }
   });
 
+  for (const direct of [true, false]) {
+    const mode = direct ? 'across a slow save' : 'without a direct connection';
+    test('a tap starts one walk on both layouts and the snap stays together ' + mode, async ({ browser, request }) => {
+      const laptop = await browser.newPage({ hasTouch: true, viewport: { width: 1280, height: 900 } });
+      const mobile = await browser.newPage(phone);
+      const pages = [laptop, mobile];
+      try {
+        if (direct) {
+          // Deliver the save just before the canvas draws the last frame of the held brick.
+          for (const page of pages) await page.addInitScript(() => {
+            const read = Response.prototype.json;
+            let release: (() => void) | undefined;
+            function frame() {
+              if (release) release();
+              else requestAnimationFrame(frame);
+            }
+            requestAnimationFrame(frame);
+            Response.prototype.json = async function () {
+              const body = await read.call(this);
+              if (this.url.endsWith('/commands')) {
+                Response.prototype.json = read;
+                await new Promise<void>(done => { release = done; });
+              }
+              return body;
+            };
+          });
+        } else {
+          // The laptop's first placement lets it measure its clock before hearing the phone.
+          await laptop.addInitScript(() => {
+            const now = Date.now;
+            Date.now = () => now() + 600;
+          });
+        }
+        await joinPair(request, laptop, mobile, direct);
+        for (const page of pages) {
+          await page.evaluate(() => {
+            const start = AudioBufferSourceNode.prototype.start;
+            const tones: number[] = [];
+            AudioBufferSourceNode.prototype.start = function (...args) {
+              tones.push(performance.timeOrigin + performance.now());
+              return start.apply(this, args);
+            };
+            Object.assign(window, { tones });
+          });
+          if (direct) {
+            await page.route('**/commands', async route => {
+              await new Promise(done => setTimeout(done, 300));
+              await route.continue();
+            });
+          }
+          await page.route('**/sync', async route => {
+            const response = await route.fetch();
+            await new Promise(done => setTimeout(done, 195));
+            await route.fulfill({ response });
+          });
+        }
+        for (const [i, player] of pages.entries()) {
+          const partner = pages[1 - i]!;
+          await player.getByTestId('loose-piece').tap();
+          const name = partner.locator('.hand-name');
+          await expect(name).toBeVisible();
+          // Follow the hat across the transition from holding to walking.
+          await name.evaluate(node => {
+            const rect = () => node.getBoundingClientRect();
+            let previous = rect();
+            let jump = 0;
+            function frame() {
+              if (!node.isConnected) return;
+              const next = rect();
+              jump = Math.max(jump, Math.hypot(next.x - previous.x, next.y - previous.y));
+              previous = next;
+              requestAnimationFrame(frame);
+            }
+            Object.assign(window, { largestStep: () => jump / innerWidth });
+            frame();
+          });
+          await player.getByTestId('place-brick').tap();
+          const clicks = await Promise.all(pages.map(async page => {
+            await page.waitForFunction(n => Reflect.get(window, 'tones').length >= n, 2 * (i + 1), { timeout: 3500 });
+            return page.evaluate<number>(() => Reflect.get(window, 'tones').at(-1));
+          }));
+          expect.soft(await partner.evaluate(() => Reflect.get(window, 'largestStep')())).toBeLessThan(.14);
+          expect.soft(Math.abs(clicks[0]! - clicks[1]!), 'snap for ' + (i ? 'phone' : 'laptop')).toBeLessThan(145);
+        }
+      } finally {
+        await Promise.all(pages.map(p => p.unrouteAll({ behavior: 'wait' })));
+        await Promise.all(pages.map(p => p.context().close()));
+      }
+    });
+  }
+
   test('a laptop pickup stays by the boots on a phone until the finger moves', async ({ browser, request }) => {
     const left = await browser.newPage(phone);
     const right = await browser.newPage({ hasTouch: true, viewport: { width: 1280, height: 800 } });

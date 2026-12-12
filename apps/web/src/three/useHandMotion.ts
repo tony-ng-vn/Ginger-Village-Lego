@@ -10,12 +10,12 @@ export type ShareCarry = (carry: BrickCarry) => void;
 export function useHandMotion(share?: ShareCarry) {
   const follow = useMemo(followHand, []);
   const sent = useRef<{ time: number; grip: BrickCarry['grip']; point: number[] } | null>(null);
-  function publish(position: Vector3, pointer: Hand['current'], now: number, walking = false) {
+  function publish(position: Vector3, pointer: Hand['current'], now: number) {
     if (!share) return;
     // The two layouts put the builders in different places. A press alone
     // should lift the brick locally on each screen, without moving either actor.
     const dragging = pointer?.dragged && pointer.releasedAt === null;
-    const grip = pointer?.aligned ? 'aligned' : walking || dragging ? 'drag' : 'held';
+    const grip = pointer?.aligned ? 'aligned' : dragging ? 'drag' : 'held';
     const last = sent.current;
     if (!last && grip === 'held') return;
     if (last?.grip === grip && (grip !== 'drag' || now - last.time < 15)) return;

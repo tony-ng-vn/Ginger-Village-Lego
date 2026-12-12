@@ -28,6 +28,12 @@ export class RoomClock {
     this.sample = { offset, trip, received };
   }
 
+  deliveryDelay(createdAt: string, received = Date.now()) {
+    const elapsed = received - Date.parse(createdAt) - (this.sample?.offset ?? 0);
+    // After a reconnect there is no live walk to match. Let the builder take their time.
+    return elapsed > 0 && elapsed < 1000 ? elapsed : 0;
+  }
+
   windowTime(pieces: readonly Piece[], fallback: string) {
     // A replay acknowledgement can change the room timestamp after the click.
     let last = 0;

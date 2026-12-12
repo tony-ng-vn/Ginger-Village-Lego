@@ -137,8 +137,10 @@ export function CarriedBrick({ hand, pending, target, isNight, onCarry, remote, 
     let handsFree: Stance | undefined;
     desired.copy(origin);
     desired.y += HOVER_HEIGHT;
-    const walking = pending?.current === target.targetId && !aligned && !still;
-    if (!partner && !walking) pose.cancelApproach(target.targetId);
+    // A held piece has one waypoint on a tap. Use our own station and the book's target.
+    const partnerWalking = remote?.grip === 'held' && remote.points.current.length === 1;
+    const walking = (pending?.current === target.targetId || partnerWalking) && !aligned && !still;
+    if (!walking) pose.cancelApproach(target.targetId);
     if (aligned) {
       yaw = approachYaw(base, desired);
     } else if (walking) {
@@ -172,7 +174,7 @@ export function CarriedBrick({ hand, pending, target, isNight, onCarry, remote, 
     pose.twist = group.rotation.y;
     pose.scale = group.scale.x;
     pose.carry(target.targetId, { position: group.position, yaw: carrying, handsFree }, now);
-    motion.publish(group.position, pointer, now, walking);
+    if (!walking) motion.publish(group.position, pointer, now);
   }, -3);
 
   return (

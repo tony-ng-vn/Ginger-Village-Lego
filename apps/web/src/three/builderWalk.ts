@@ -172,7 +172,11 @@ export function delivery(base: Station, load: Load, target: Vector3, still = fal
   const destination = target.clone();
   const yaw = load.yaw;
   const distance = start.distanceTo(destination);
-  const duration = still || distance < .15 ? 0 : Math.min(890, 160 + 71 * distance);
+  // A room read can skip the departure entirely. Pace both routes from the same
+  // front station even if one player stands beside the house or looks at the back.
+  const reference = station(base.side, false, base.garden, false);
+  const travel = liftPiece(reference, 1000).position.distanceTo(destination);
+  const duration = still || distance < .15 ? 0 : Math.min(890, 160 + 71 * travel);
   const face = approachYaw(base, destination);
   const route = around(base, start, destination);
   const high = destination.y > 2.1;

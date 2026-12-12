@@ -27,6 +27,7 @@ import {
   saveBuilderSlot,
   uploadSurprisePhoto,
 } from '../lib/api';
+import type { MovingBricks } from '../lib/brickFeedback';
 import { RoomClock } from '../lib/roomClock';
 import { usePartnerHand } from '../lib/usePartnerHand';
 import { browserSync } from '../lib/browserSync';
@@ -81,7 +82,7 @@ export function PlotPage({
   const [activeEmotes, setActiveEmotes] = useState<ActiveFloatingEmote[]>([]);
 
   // Baking juice & animation timestamps
-  const [justPlacedMap, setJustPlacedMap] = useState<Record<string, number>>({});
+  const [justPlacedMap, setJustPlacedMap] = useState<MovingBricks>({});
   const { bursts, addBurst } = useBursts();
 
   // Async Stop-Motion Replay state
@@ -93,14 +94,14 @@ export function PlotPage({
   const replayTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const replayInitializedRef = useRef(false);
 
-  const animateBrick = useCallback((brick: PlacedBrick, replay = false) => {
+  const animateBrick = useCallback((brick: PlacedBrick, { replay = false, delay = 0 } = {}) => {
     const { brickId } = brick;
-    const now = performance.now();
-    setJustPlacedMap((prev) => ({ ...prev, [brickId]: now }));
+    const timing = { at: performance.now(), delay };
+    setJustPlacedMap((prev) => ({ ...prev, [brickId]: timing }));
     // Keep the individual model until the longest trip and the press have both finished.
     setTimeout(() => {
       setJustPlacedMap((prev) => {
-        if (prev[brickId] !== now) return prev;
+        if (prev[brickId] !== timing) return prev;
         const next = { ...prev };
         delete next[brickId];
         return next;
@@ -112,11 +113,11 @@ export function PlotPage({
   // those bricks seated and give each builder only their latest delivery.
   const [roomClock] = useState(() => new RoomClock());
   const delivered = useRef({ A: 0, B: 0 });
-  const deliverBrick = useCallback((brick: PlacedBrick, current: BuilderPlotView) => {
+  const deliverBrick = useCallback((brick: PlacedBrick, current: BuilderPlotView, delay = 0) => {
     // The reply, a recovery read and the room can all report the same placement.
     if (brick.placedAtSeq <= delivered.current[brick.placedBy]) return;
     delivered.current[brick.placedBy] = brick.placedAtSeq;
-    if (current.placedBricks.some(b => b.placedAtSeq === brick.placedAtSeq)) animateBrick(brick);
+    if (current.placedBricks.some(b => b.placedAtSeq === brick.placedAtSeq)) animateBrick(brick, { delay });
   }, [animateBrick]);
 
   const deliver = useCallback((events: readonly PlotEvent[], current: BuilderPlotView, sent?: number) => {
@@ -124,7 +125,8 @@ export function PlotPage({
       const event = events[i]!;
       if (event.kind !== 'brick_placed') continue;
       roomClock.record(event.brick, event.createdAt, sent);
-      deliverBrick(event.brick, current);
+      const ours = event.brick.placedBy === current.viewerSlot;
+      deliverBrick(event.brick, current, ours ? 0 : roomClock.deliveryDelay(event.createdAt));
     }
   }, [deliverBrick, roomClock]);
 
@@ -306,7 +308,7 @@ export function PlotPage({
         setReplayStepIndex(idx);
 
         if (ev.kind === 'brick_placed') {
-          animateBrick(ev.brick, true);
+          animateBrick(ev.brick, { replay: true });
         } else if (ev.kind === 'surprise_placed') {
           cozyAudio.playUnwrapSparkle();
           addBurst({ kind: 'sparkle', position: [0, 3.2, 0] });

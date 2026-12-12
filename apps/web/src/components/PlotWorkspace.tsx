@@ -1,4 +1,5 @@
 import { useSceneFrame } from '../lib/useSceneFrame';
+import type { MovingBricks } from '../lib/brickFeedback';
 import type { PartnerHand } from '../lib/usePartnerHand';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, ChevronUp, Palette, RotateCw, Trash2 } from 'lucide-react';
@@ -78,7 +79,7 @@ export interface PlotWorkspaceProps {
   onSendEmote?: (emote: EmoteKind) => void;
   onCursorMove?: (hand: Omit<BuilderCursorState, 'slot' | 'updatedAt'>) => void;
   onNavigateVillage: () => void;
-  justPlacedMap: Readonly<Record<string, number>>;
+  justPlacedMap: MovingBricks;
   bursts: readonly JuiceBurst[];
   onTriggerBurst: (burst: Omit<JuiceBurst, 'id' | 'createdAt'>) => void;
 }
@@ -188,8 +189,13 @@ export function PlotWorkspace({
 
   useEffect(() => {
     if (heldId && !held) setHeldId(null);
-    if (!held) onCursorMove?.({ brickKind: null, grid: null, rotation: 0, targetId: null });
-  }, [held, heldId, onCursorMove]);
+    if (!held) {
+      // A save can resolve just before the last frame of the old mesh. Let that
+      // frame keep walking until the placed brick takes over.
+      if (pending.current !== mine?.targetId) pending.current = null;
+      onCursorMove?.({ brickKind: null, grid: null, rotation: 0, targetId: null });
+    }
+  }, [held, heldId, mine?.targetId, onCursorMove]);
 
   const shareCell = useCallback((grid: GridCoord | null) => {
     const decorating = customizing && toolMode === 'build' && grid;
@@ -275,11 +281,19 @@ export function PlotWorkspace({
   const handlePlaceGuidedTarget = async (target: BlueprintTarget) => {
     if (reconnecting || menuOpen || held?.targetId !== target.targetId || pending.current === target.targetId) return;
     pending.current = target.targetId;
+    const walk = !heart.frame && !hand.current?.aligned;
+    // A tap can beat the first frame. Send the destination directly from the book.
+    if (walk) {
+      const { footprint } = BRICK_CATALOG_BY_KIND[target.brickKind];
+      const goal = gridToWorldCenter(target.grid, footprint, target.requiredRotation);
+      sharePiece(target, { grip: 'held', points: [goal] });
+    }
     setPlacement(null);
     // A normal trip should finish without flashing a progress message.
     const checking = setTimeout(() => {
       if (pending.current === target.targetId) setPlacement({ id: target.targetId, phase: 'checking' });
     }, 800);
+    let saved = false;
     try {
       const res = await onExecuteCommand({
         type: 'place_brick',
@@ -293,12 +307,16 @@ export function PlotWorkspace({
         layer: target.layer,
       });
       if (pending.current !== target.targetId) return;
+      saved = res.ok;
       setPlacement(res.ok ? null : { id: target.targetId, phase: 'retry' });
       if (res.ok) setHeldId(id => id === target.targetId ? null : id);
-      else if (res.errorMessage) showToast(res.errorMessage);
+      else {
+        if (walk) sharePiece(target, { grip: 'held', points: [] });
+        if (res.errorMessage) showToast(res.errorMessage);
+      }
     } finally {
       clearTimeout(checking);
-      if (pending.current === target.targetId) pending.current = null;
+      if (!saved && pending.current === target.targetId) pending.current = null;
     }
   };
 

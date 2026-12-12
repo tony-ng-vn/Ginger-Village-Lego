@@ -24,7 +24,7 @@ export type StudGroup = {
   bricks: PlacedBrick[];
 };
 
-export function groupStuds(bricks: readonly PlacedBrick[], active: Readonly<Record<string, number>> = {}) {
+export function groupStuds(bricks: readonly PlacedBrick[], active: Readonly<Record<string, unknown>> = {}) {
   const individual: PlacedBrick[] = [];
   const groups = new Map<string, StudGroup>();
   const occupied = new Map<string, boolean>();
