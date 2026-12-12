@@ -3,6 +3,7 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { LightingRig } from './LightingRig';
+import { homecomingPose } from './coords';
 import { Snowfall } from './Snowfall';
 import { DioramaCamera } from './DioramaCamera';
 
@@ -105,19 +106,11 @@ function Builder({
   useFrame((_, dt) => {
     if (!body.current || !left.current || !right.current || !finished) return;
     elapsed.current = reduced ? 6 : Math.min(6, elapsed.current + Math.min(dt, 0.1));
-    const t = elapsed.current;
-    const walk = THREE.MathUtils.smoothstep(t, 0.55, 4.85);
-    const stride = Math.sin(t * 12) * Math.sin(walk * Math.PI);
-    const turn = THREE.MathUtils.smoothstep(t, 4.7, 5.9);
+    const { x, z, yaw, stride } = homecomingPose(elapsed.current, side);
     left.current.rotation.x = stride * 0.72;
     right.current.rotation.x = -stride * 0.72;
-    body.current.position.set(
-      side * THREE.MathUtils.lerp(start, 0.46, walk),
-      0.04 + Math.abs(stride) * 0.1,
-      6.95 - 2.15 * walk,
-    );
-    body.current.rotation.y =
-      -side * (0.55 + 1.48 * THREE.MathUtils.smoothstep(t, 0, 0.65) - 1.85 * turn);
+    body.current.position.set(x, 0.04 + Math.abs(stride) * 0.1, z);
+    body.current.rotation.y = yaw;
   });
 
   return (
