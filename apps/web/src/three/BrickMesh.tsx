@@ -9,7 +9,7 @@ import {
   type GridCoord,
   type RotationDeg,
 } from '@gingerbread/domain';
-import { seatPose } from '../lib/brickFeedback';
+import { CONTACT_MS, seatPose } from '../lib/brickFeedback';
 import { StudBrick, LightStrip } from './StudParts';
 import { getPixelTexture } from '../lib/pixelTextures';
 import { gridToWorldCenter, rotationToRadians } from './coords';
@@ -26,6 +26,7 @@ export interface BrickMeshProps {
   roofLifted?: boolean;
   ghostMode?: GhostVisualMode;
   justPlacedAt?: number;
+  onContact?: () => number;
   onSeat?: (reducedMotion: boolean) => void;
   highlightRemovable?: boolean;
   highlightRecolor?: boolean;
@@ -93,6 +94,7 @@ export function BrickMesh({
   roofLifted = false,
   ghostMode,
   justPlacedAt,
+  onContact,
   onSeat,
   highlightRemovable = false,
   highlightRecolor = false,
@@ -106,7 +108,7 @@ export function BrickMesh({
   const groupRef = useRef<THREE.Group>(null);
   const contentRef = useRef<THREE.Group>(null);
   const liftProgressRef = useRef(layer === 'roof' && roofLifted ? 1 : 0);
-  const soundedAt = useRef<number | undefined>(undefined);
+  const press = useRef<{ placement: number; start: number; lockMs: number; seated: boolean } | null>(null);
   const twinkleRef = useRef<THREE.Group>(null);
 
   const isGhost = ghostMode !== undefined;
@@ -184,13 +186,24 @@ export function BrickMesh({
       });
     }
 
-    // Play once on the first rendered frame where the studs enter the brick.
     if (justPlacedAt !== undefined && !isGhost) {
-      const pose = seatPose(performance.now() - justPlacedAt, still);
-      group.position.y += pose.height;
-      if (pose.contact && soundedAt.current !== justPlacedAt) {
-        soundedAt.current = justPlacedAt;
-        onSeat?.(still);
+      const now = performance.now();
+      const elapsed = now - justPlacedAt;
+      let current = press.current;
+      // Start the press on the frame that starts the recording, even after a slow frame.
+      if (current?.placement !== justPlacedAt && (still || elapsed >= CONTACT_MS)) {
+        current = { placement: justPlacedAt, start: now, lockMs: onContact?.() ?? 40, seated: false };
+        press.current = current;
+      }
+      if (current?.placement === justPlacedAt) {
+        const pose = seatPose(CONTACT_MS + now - current.start, still, current.lockMs);
+        group.position.y += pose.height;
+        if (pose.height === 0 && !current.seated) {
+          current.seated = true;
+          onSeat?.(still);
+        }
+      } else {
+        group.position.y += seatPose(elapsed, still).height;
       }
     }
 

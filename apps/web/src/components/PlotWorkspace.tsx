@@ -531,10 +531,13 @@ export function PlotWorkspace({
             roofLifted={roofLifted}
             isReplaying={isReplaying}
             justPlacedMap={justPlacedMap}
+            onContact={(brick) => {
+              const { w, d } = BRICK_CATALOG_BY_KIND[brick.brickKind].footprint;
+              return cozyAudio.playContact('snap', w * d, brick.placedBy !== plot.viewerSlot);
+            }}
             onSeat={(brick, reducedMotion) => {
               const { footprint } = BRICK_CATALOG_BY_KIND[brick.brickKind];
               const partner = brick.placedBy !== plot.viewerSlot;
-              cozyAudio.playContact('snap', footprint.w * footprint.d, partner);
               if (brick.brickKind === 'heart_left' || brick.brickKind === 'heart_right') {
                 cozyAudio.playWindowNote(brick.brickKind === 'heart_left');
               }

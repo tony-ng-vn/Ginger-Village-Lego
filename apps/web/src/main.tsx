@@ -3,6 +3,11 @@ import { createRoot } from 'react-dom/client';
 import './styles/theme.css';
 import './styles/book.css';
 import { App } from './App';
+import { cozyAudio } from './lib/audio';
+
+// Decode without opening the speakers. The first actual gesture unlocks playback.
+void cozyAudio.preload();
+window.addEventListener('click', () => cozyAudio.unlock(), { once: true, capture: true });
 
 const rootEl = document.getElementById('root');
 if (!rootEl) {
