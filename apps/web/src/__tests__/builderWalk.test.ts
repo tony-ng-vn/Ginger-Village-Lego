@@ -3,6 +3,28 @@ import { Vector3 } from 'three';
 import { builderAt, delivery, liftPiece, station, walkHome } from '../three/builderWalk';
 
 describe('working together', () => {
+  it('leaves the next piece where it was tapped while its builder finishes walking back', () => {
+    for (const wide of [false, true]) {
+      for (const side of [-1, 1]) {
+        const base = station(side, wide, false, false);
+        const waiting = liftPiece(base, 0);
+        for (const start of [
+          { x: base.x - side, y: 0, z: base.z, yaw: base.yaw - side * .65, bend: 0 },
+          { x: 2 * side, y: 5.6, z: 4.2, yaw: -side * 2, bend: .3 },
+        ]) {
+          const contact = liftPiece(base, 0, start);
+          expect(contact.position.toArray()).toEqual(waiting.position.toArray());
+          expect(contact.yaw).toBe(waiting.yaw);
+          const feet = builderAt(contact, base);
+          expect(feet).toEqual(start);
+          const firstStep = builderAt(liftPiece(base, 16, start), base);
+          expect(Math.hypot(firstStep.x - feet.x, firstStep.y - feet.y, firstStep.z - feet.z)).toBeLessThan(.2);
+          expect(liftPiece(base, 1600, start)).toEqual(liftPiece(base, 1600));
+        }
+      }
+    }
+  });
+
   it('bends for the piece, lifts before walking and waits clear of the first floor', () => {
     for (const side of [-1, 1]) {
       const base = station(side, false, false, false);
