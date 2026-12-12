@@ -1,19 +1,18 @@
 import {
   acknowledgeReplay,
-  BRICK_CATALOG_BY_KIND,
+  readCursor,
   applyPlotCommand,
   canViewerReadSurprisePhoto,
   claimBuilderSlot,
   createInitialPlotState,
   isValidEmoteKind,
-  isValidRotation,
+  isValidGridCoord,
   projectPlotForBuilder,
   sanitizeNickname,
   setPlotPublished,
   type ApiErrorCode,
   type BuilderCursorState,
   type BuilderSlot,
-  type BrickCarry,
   type GetPlotResponse,
   type PlotCommand,
   type PlotEvent,
@@ -60,40 +59,6 @@ function parseSlot(value: unknown): BuilderSlot | null {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-export function isValidGridCoord(value: unknown): value is { x: number; y: number; z: number } {
-  if (!isRecord(value)) return false;
-  return (
-    typeof value.x === 'number' &&
-    Number.isFinite(value.x) &&
-    typeof value.y === 'number' &&
-    Number.isFinite(value.y) &&
-    typeof value.z === 'number' &&
-    Number.isFinite(value.z)
-  );
-}
-
-// Nothing in a hand update can commit a brick. Ignore unknown fields and invalid coordinates.
-export function readCursor(
-  slot: BuilderSlot, { carry, colorVariant, brickKind, rotation, grid, targetId }: Omit<BuilderCursorState, 'slot' | 'updatedAt'>,
-): BuilderCursorState {
-  const details: { carry?: BrickCarry; colorVariant?: string } = {};
-  if (typeof colorVariant === 'string') details.colorVariant = colorVariant.slice(0, 64);
-  if (carry && (carry.grip === 'drag' || carry.grip === 'aligned' || carry.grip === 'held') &&
-      Array.isArray(carry.points) && carry.points.length <= 8 &&
-      (carry.grip !== 'drag' || carry.points.length > 0) &&
-      carry.points.every(point => Array.isArray(point) && point.length === 3 &&
-        point.every(n => Number.isFinite(n) && Math.abs(n) <= 64))) {
-    details.carry = { grip: carry.grip, points: carry.points };
-  }
-  return {
-    ...details, slot, updatedAt: new Date().toISOString(),
-    grid: isValidGridCoord(grid) ? { x: grid.x, y: grid.y, z: grid.z } : null,
-    brickKind: typeof brickKind === 'string' && Object.hasOwn(BRICK_CATALOG_BY_KIND, brickKind) ? brickKind : null,
-    rotation: isValidRotation(rotation) ? rotation : 0,
-    targetId: typeof targetId === 'string' ? targetId.slice(0, 128) : null,
-  };
 }
 
 // The hosted Worker reuses the same command validation without a socket runtime.

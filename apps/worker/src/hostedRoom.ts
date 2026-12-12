@@ -1,10 +1,10 @@
 import {
-  isValidEmoteKind, projectPlotForBuilder,
+  isValidEmoteKind, projectPlotForBuilder, isValidGridCoord, readCursor,
   type BuilderCursorState, type BuilderSlot, type HandSignal, type PlotState, type WsServerMessage,
 } from '@gingerbread/domain';
 import type { Env } from './env.js';
 import { errorResponse, jsonResponse } from './errors.js';
-import { readCursor, isValidGridCoord, PlotRoom } from './plotRoom.js';
+import { PlotRoom } from './plotRoom.js';
 
 const stateKey = (id: string) => 'rooms/' + id + '/state';
 
