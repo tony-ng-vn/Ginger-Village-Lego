@@ -141,6 +141,11 @@ On HTTPS the browser uses [Cloudflare STUN](https://developers.cloudflare.com/re
 The game never requests the camera or microphone.
 The direct channel sends the held piece, its position and a short message that tells the other browser when to check for edits.
 After the connection opens, each phone checks the room about once a second while both hands are idle.
+When a player switches apps, the game pauses room checks and tells the other builder to rest.
+It sends the pause over the direct channel and leaves a temporary away marker in the room for phones without a direct connection.
+If the phone loses its connection before it can send that marker, the room stops showing the hand after 18 seconds without an update.
+Returning to the same tab restores the selected piece if it still fits the current step.
+An interrupted drag needs a fresh tap or drag to place the piece.
 When a partner lets go, the browser requests the latest room state and holds their last pose for up to 550 milliseconds.
 A new pickup takes over immediately.
 The Worker still checks every placement and saves the house.
