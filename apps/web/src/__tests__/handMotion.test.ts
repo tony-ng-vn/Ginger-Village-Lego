@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { Vector3 } from 'three';
-import { followHand } from '../three/handMotion';
+import { followHand, landingFrom } from '../three/handMotion';
 
 it('rounds the corner of a drag and never plays overlapping samples backwards', () => {
   const follow = followHand();
@@ -19,4 +19,25 @@ it('rounds the corner of a drag and never plays overlapping samples backwards', 
   expect(position.x).toBe(2);
   follow(position, next, 195, true);
   expect(position.toArray()).toEqual([2, 2, 3]);
+});
+
+it('finishes the last reach above the studs before pressing, even if a fast tap beat the hand update', () => {
+  const studs = new Vector3(2, 1.22, 4);
+  const hand = new Vector3(-3, 2, 1);
+  const landing = landingFrom(studs, hand, 'A');
+  const point = new Vector3();
+  landing.move(point, 0);
+  expect(point.toArray()).toEqual(hand.toArray());
+  hand.set(8, 8, 8);
+  landing.move(point, landing.duration / 2);
+  expect(point.x).toBeCloseTo(-0.5);
+  expect(point.y).toBeGreaterThan(studs.y);
+  landing.move(point, landing.duration);
+  expect(point.toArray()).toEqual(studs.toArray());
+  expect(landingFrom(studs, studs, 'B').duration).toBe(0);
+  const fast = landingFrom(studs, null, 'B');
+  fast.move(point, 0);
+  expect(point.x).toBeGreaterThan(studs.x);
+  fast.move(point, 250);
+  expect(point.toArray()).toEqual(studs.toArray());
 });
