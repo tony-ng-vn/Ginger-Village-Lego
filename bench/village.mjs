@@ -68,6 +68,7 @@ async function walk(browser, url, published, phone) {
   const page = await browser.newPage(phone
     ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 }
     : { viewport: { width: 1440, height: 900 } });
+  if (stillMode) await page.emulateMedia({ reducedMotion: 'reduce' });
   const layout = phone ? 'phone' : 'laptop';
   const errors = [];
   page.on('pageerror', err => errors.push(err.name));
@@ -119,7 +120,8 @@ async function walk(browser, url, published, phone) {
   return { ...result, start, end, frames, tasks, times };
 }
 
-const walkMode = process.argv.includes('--walk');
+const stillMode = process.argv.includes('--still');
+const walkMode = stillMode || process.argv.includes('--walk');
 let browser;
 const app = new Miniflare(convertV4MiniflareOptions({ workers: [{
   name: 'village', modules: true, script, compatibilityDate: '2025-04-01',
@@ -149,7 +151,7 @@ try {
     }
   }
   mkdirSync(dirname(output), { recursive: true });
-  writeFileSync(output, JSON.stringify({ node: process.version, browser: browser?.version(), styles,
+  writeFileSync(output, JSON.stringify({ node: process.version, browser: browser?.version(), styles, stillMode,
     bundle: hash(script), rows }) + '\n');
 } finally {
   await browser?.close();
