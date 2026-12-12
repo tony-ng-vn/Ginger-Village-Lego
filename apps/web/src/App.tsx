@@ -38,9 +38,9 @@ export function App() {
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
-  const navigate = useCallback((path: string, nextRoute: RouteState) => {
+  const navigate = useCallback((path: string, nextRoute: RouteState, state: { fromBook?: true } = {}) => {
     if (window.location.pathname !== path) {
-      window.history.pushState({}, '', path);
+      window.history.pushState(state, '', path);
     }
     setRoute(nextRoute);
   }, []);
@@ -69,7 +69,9 @@ export function App() {
   }
 
   if (route.kind === 'clearing') {
-    return <ClearingPage onCreate={createHouse} />;
+    // The invitation stays on the previous history entry. Only mark the way back.
+    const canResume = window.history.state?.fromBook === true && window.history.length > 1;
+    return <ClearingPage onCreate={createHouse} onResume={canResume ? () => window.history.back() : undefined} />;
   }
 
   if (route.kind === 'plot') {
@@ -83,6 +85,7 @@ export function App() {
         isMuted={isMuted}
         onToggleMute={handleToggleMute}
         onNavigateVillage={handleNavigateVillage}
+        onLeaveHouse={() => navigate('/', { kind: 'clearing' }, { fromBook: true })}
       />
     );
   }

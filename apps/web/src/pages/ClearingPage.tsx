@@ -4,7 +4,8 @@ import titleArt from '../assets/icing-title.webp';
 import { StartHouseModal } from '../components/StartHouseModal';
 import '../styles/opening.css';
 
-export function ClearingPage({ onCreate }: {
+export function ClearingPage({ onCreate, onResume }: {
+  onResume?: () => void;
   onCreate: (nickname: string, title?: string) => Promise<void>;
 }) {
   const [starting, setStarting] = useState(false);
@@ -19,10 +20,18 @@ export function ClearingPage({ onCreate }: {
           <p>Build a home together</p>
         </header>
         <footer>
-          <button className="brick-button" data-testid="start-house-btn" onClick={() => setStarting(true)}>
-            Start a house
+          <button className="brick-button" data-testid={onResume ? 'resume-house-btn' : 'start-house-btn'}
+            onClick={onResume ?? (() => setStarting(true))}>
+            {onResume ? 'Back to our house' : 'Start a house'}
           </button>
-          <a href="/village" className="text-link">Visit the village</a>
+          <div className="cover-links">
+            {onResume && (
+              <button className="text-link" data-testid="start-house-btn" onClick={() => setStarting(true)}>
+                New house
+              </button>
+            )}
+            <a href="/village" className="text-link">Visit the village</a>
+          </div>
         </footer>
       </div>
       {starting && <StartHouseModal onClose={() => setStarting(false)} onCreate={onCreate} />}
