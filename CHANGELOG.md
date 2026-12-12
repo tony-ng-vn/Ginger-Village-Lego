@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.32.8
+
+2026-12-12
+
+**Sound and motion**
+
+- The first brick now clicks when you take it even if the 3D table is still loading.
+- Once the table is ready, the sound follows the brick across the screen.
+
+---
+
 ## v0.32.7
 
 2026-12-12

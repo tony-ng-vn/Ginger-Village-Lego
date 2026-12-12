@@ -22,7 +22,7 @@ vi.mock('../lib/audio', () => ({
   },
 }));
 vi.mock('../three/Lanterns', () => ({ glowMap: null }));
-vi.mock('../three/CarriedBrick', () => ({ soundPickup: vi.fn() }));
+vi.mock('../three/CarriedBrick', () => ({ soundPickup: vi.fn(), pickupX: () => 0 }));
 vi.mock('../three/BuilderName', () => ({ BuilderName: () => null }));
 vi.mock('../three/StudParts', () => ({ StudBrick: () => null }));
 
