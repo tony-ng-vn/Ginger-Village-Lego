@@ -27,6 +27,8 @@ export function browserSync(
   let fastChecksUntil = 0;
   let peerSession: string | undefined;
   let partnerHolding = false;
+  let inTransit = false;
+  let release: ReturnType<typeof setTimeout> | undefined;
   let refreshPending = false;
 
   function refresh() {
@@ -35,6 +37,16 @@ export function browserSync(
   }
 
   const other = slot === 'A' ? 'B' : 'A';
+  function cancelRelease() {
+    clearTimeout(release);
+    release = undefined;
+  }
+
+  function finishRelease() {
+    cancelRelease();
+    receive({ type: 'presence_update', onlineSlots: ['A', 'B'], cursors: {} });
+  }
+
   const link = handLink(pairKey, slot, () => {
     lastPresence = '';
     revision++;
@@ -44,8 +56,17 @@ export function browserSync(
     paired = true;
     // An empty hand can mean either a save or a cancellation. Check the room
     // before changing the house, even if an older request is already on its way.
+    cancelRelease();
     if (partnerHolding && !hand) refresh();
     partnerHolding = Boolean(hand);
+    if (inTransit && !hand) {
+      // Hold the last pose across the read so the loose brick cannot flash back
+      // into the snow. A stalled request must not leave it there indefinitely.
+      inTransit = false;
+      release = setTimeout(finishRelease, 550);
+      return;
+    }
+    inTransit = Boolean(hand?.targetId && (hand.carry?.grip === 'aligned' || hand.carry?.grip === 'drag'));
     receive({ type: 'presence_update', onlineSlots: ['A', 'B'], cursors: hand ? { [other]: hand } : {} });
   }, refresh);
 
@@ -67,6 +88,7 @@ export function browserSync(
     const timeout = setTimeout(() => controller.abort(), 12000);
     const sending = revision;
     const sentGesture = gesture;
+    const releasing = release;
     const heartbeat = sending !== sent || Date.now() >= nextHeartbeat;
     reading = !heartbeat;
     try {
@@ -100,6 +122,8 @@ export function browserSync(
         } else if (message.type === 'presence_update') {
           // Room reads can arrive long after the direct channel has moved on.
           if (link?.connected) continue;
+          cancelRelease();
+          partnerHolding = inTransit = false;
           const key = JSON.stringify(message);
           if (key === lastPresence) continue;
           lastPresence = key;
@@ -112,6 +136,7 @@ export function browserSync(
         }
         receive(message);
       }
+      if (releasing !== undefined && release === releasing) finishRelease();
       version = data.version;
       failures = 0;
     } catch {
@@ -180,6 +205,7 @@ export function browserSync(
     },
     close() {
       stopped = true;
+      cancelRelease();
       link?.close();
       clearTimeout(timer);
       active?.abort();
