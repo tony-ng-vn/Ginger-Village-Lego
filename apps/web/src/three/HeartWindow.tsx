@@ -10,7 +10,9 @@ import { useReducedMotion } from '../lib/useReducedMotion';
 import { glowMap } from './Lanterns';
 import type { Hand } from './CarriedBrick';
 import { useHandMotion, type ShareCarry } from './useHandMotion';
-import { Mitt, wool } from './Mitten';
+import type { BuilderTrack } from './builderTrack';
+import { builderAt, liftPiece, turnTo } from './builderWalk';
+import { wool } from './Mitten';
 import { StudBrick } from './StudParts';
 
 const { smoothstep, lerp } = THREE.MathUtils;
@@ -18,8 +20,9 @@ const approachMs = 440;
 const lightAt = 385;
 type Clock = MutableRefObject<{ elapsed: number; lock: number; seated: number }>;
 
-function Half({ slot, grip, name, clock, hand, onCarry, remote, joining, lit, still }: {
+function Half({ slot, track, grip, name, clock, hand, onCarry, remote, joining, lit, still }: {
   slot: BuilderSlot;
+  track: BuilderTrack;
   grip: HeartFrame[BuilderSlot];
   name: string;
   clock: Clock;
@@ -33,7 +36,8 @@ function Half({ slot, grip, name, clock, hand, onCarry, remote, joining, lit, st
   const side = slot === 'A' ? -1 : 1;
   const kind = slot === 'A' ? 'heart_left' : 'heart_right';
   const body = useRef<THREE.Group>(null);
-  const mitt = useRef<THREE.Group>(null);
+  const label = useRef<THREE.Group>(null);
+  const start = useRef(track.feet);
   const point = useMemo(() => new THREE.Vector3(), []);
   const motion = useHandMotion(onCarry);
   const rest = useRef(0);
@@ -45,13 +49,12 @@ function Half({ slot, grip, name, clock, hand, onCarry, remote, joining, lit, st
 
   useFrame(({ camera, size }, dt) => {
     const piece = body.current;
-    const glove = mitt.current;
-    if (!piece || !glove) return;
+    if (!piece) return;
     const { elapsed, lock, seated } = clock.current;
     const pointer = hand?.current;
     const parked = grip === 'ready' || pointer?.aligned || remote?.grip === 'aligned';
     const blend = still ? 1 : 1 - Math.exp(-dt * 15);
-    lift.current = lerp(lift.current, 1, blend);
+    lift.current += Math.min(dt, .08);
     rest.current = lerp(rest.current, parked ? 1 : 0, blend);
     const drawn = smoothstep(elapsed, 90, approachMs - 40);
     const fall = smoothstep(elapsed, 215, approachMs);
@@ -60,9 +63,11 @@ function Half({ slot, grip, name, clock, hand, onCarry, remote, joining, lit, st
     const hover = (1 - fall) * (1.49 - rest.current * 0.68);
     const depth = (1 - drawn) * (1.81 - rest.current * 0.94);
     point.set(side * (1 + spread), 6.5 + hover + 0.18 * (fall - press), 3.5 + depth);
-    point.y -= (1 - lift.current) * 1.6;
+    const rise = still || joining ? 1 : smoothstep(lift.current, .22, .94);
+    const load = liftPiece(track.base, lift.current * 1000, start.current);
+    point.lerp(load.position, 1 - rise);
     // Local drags stay under the finger, in front of the house, until they catch the socket.
-    const dragging = !parked && pointer?.releasedAt === null;
+    const dragging = !parked && pointer?.releasedAt === null && pointer.dragged;
     if (dragging) {
       const depth = point.project(camera).z;
       point.set(
@@ -80,27 +85,34 @@ function Half({ slot, grip, name, clock, hand, onCarry, remote, joining, lit, st
     if (grip === 'held') motion.publish(piece.position, pointer ?? null, performance.now());
     piece.rotation.z = still ? 0 : side * spread * 0.065;
     piece.rotation.y = still ? 0 : -side * spread * 0.072;
-    const release = still && lock ? 1 : smoothstep(seated, 55, 475);
-    glove.visible = release < 1;
-    glove.position.set(side * (1.21 + release * 1.22), -0.18 - release * 0.72, 0.69 + release);
-    glove.scale.setScalar(1 - release);
-  });
+    // Both builders keep hold through the click, then the light follows them down.
+    if (!lock || (!still && seated < 100)) {
+      const facing = -side * (1.29 + drawn * .69);
+      const yaw = dragging || remote?.grip === 'drag' ? facing : turnTo(load.yaw, facing, rise);
+      track.carry(kind, { position: piece.position, yaw }, performance.now());
+      if (label.current) {
+        const feet = builderAt(track, track.base);
+        label.current.position.set(feet.x, feet.y + track.base.size * 2.58, feet.z);
+      }
+    }
+  }, -3);
 
   const color = wool[slot];
   return (
-    <group ref={body} position={[side * 2.6, 6.7, 5.3]}>
-      <StudBrick kind={kind} width={2} variant={BRICK_CATALOG_BY_KIND[kind].colorVariants[0]!}
-        night={lit} />
-      <group ref={mitt}>
-        <group scale={[side, 1, 1]}><Mitt slot={slot} /></group>
+    <>
+      <group ref={body} position={[side * 2.6, 1.1, 5.3]}>
+        <StudBrick kind={kind} width={2} variant={BRICK_CATALOG_BY_KIND[kind].colorVariants[0]!}
+          night={lit} />
       </group>
       {!joining && (
-        <Html center position={[side * 0.35, 1.09, 0]} zIndexRange={[4, 3]} style={{ pointerEvents: 'none' }}>
-          <span className="heart-name" data-testid={'heart-' + slot} data-grip={grip}
-            style={{ backgroundColor: color }}>{name}</span>
-        </Html>
+        <group ref={label}>
+          <Html center zIndexRange={[4, 3]} pointerEvents="none" style={{ pointerEvents: 'none' }}>
+            <span className="heart-name" data-testid={'heart-' + slot} data-grip={grip}
+              style={{ backgroundColor: color }}>{name}</span>
+          </Html>
+        </group>
       )}
-    </group>
+    </>
   );
 }
 
@@ -151,8 +163,9 @@ function Warmth({ clock, still }: { clock: Clock; still: boolean }) {
   );
 }
 
-export function HeartWindow({ frame, viewer, hand, names, onCarry, remote }: {
+export function HeartWindow({ frame, tracks, viewer, hand, names, onCarry, remote }: {
   frame: HeartFrame;
+  tracks: Record<BuilderSlot, BuilderTrack>;
   viewer: BuilderSlot;
   onCarry: ShareCarry;
   remote?: PartnerGrip;
@@ -199,12 +212,12 @@ export function HeartWindow({ frame, viewer, hand, names, onCarry, remote }: {
     }
     const finish = still ? 1200 : 1980;
     if (time.seated >= finish) frame.onFinish();
-  }, -2);
+  }, -4);
 
   return (
     <>
       {(['A', 'B'] as const).map(slot => frame[slot] !== 'empty' && (
-        <Half key={slot} slot={slot} grip={frame[slot]} name={names[slot]} clock={clock}
+        <Half key={slot} slot={slot} track={tracks[slot]} grip={frame[slot]} name={names[slot]} clock={clock}
           onCarry={viewer === slot ? onCarry : undefined} remote={viewer === slot ? undefined : remote}
           hand={viewer === slot ? hand : undefined} joining={frame.joining} lit={frame.lit} still={still} />
       ))}

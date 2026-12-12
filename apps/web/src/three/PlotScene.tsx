@@ -389,7 +389,7 @@ export function PlotScene({
       })}
 
       {heart.frame && (
-        <HeartWindow frame={heart.frame} hand={hand} viewer={viewerSlot}
+        <HeartWindow frame={heart.frame} tracks={grips} hand={hand} viewer={viewerSlot}
           onCarry={onCarry} remote={partnerPiece ? partnerCursor?.carry : undefined}
           names={viewerSlot === 'A' ? { A: viewerName, B: partnerName } : { A: partnerName, B: viewerName }} />
       )}
