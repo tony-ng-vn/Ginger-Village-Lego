@@ -1,4 +1,5 @@
-import type { TakeBrick } from '../components/BuildingBook';
+import { createTargetPicker } from './targetPicker';
+import type { FitAt, TakeBrick } from '../components/BuildingBook';
 import type { MovingBricks } from '../lib/brickFeedback';
 import type { PartnerHand } from '../lib/usePartnerHand';
 import type { DecorationDrag } from '../components/DecorationBook';
@@ -63,6 +64,7 @@ export interface PlotSceneProps {
   pending: React.RefObject<string>;
   step: ReturnType<typeof getBuildStep>;
   take: React.RefObject<TakeBrick>;
+  fit: React.MutableRefObject<FitAt | null>;
   pickup: React.MutableRefObject<((piece: BlueprintTarget) => void) | null>;
   heart: ReturnType<typeof useHeartPage>;
   viewerName: string;
@@ -268,6 +270,7 @@ export function PlotScene({
   hand,
   step,
   take,
+  fit,
   pickup,
   pending,
   heart,
@@ -360,7 +363,12 @@ export function PlotScene({
 
   return (
     <Canvas
-      onCreated={({ camera }) => {
+      onCreated={({ camera, get }) => {
+        const pick = createTargetPicker();
+        fit.current = (x, y, own, other, aligned) => {
+          const state = get();
+          return pick(x, y, state.camera, state.size, own, other, aligned);
+        };
         pickup.current = piece => soundPickup(grips[piece.kit], piece, camera, false);
       }}
       shadows

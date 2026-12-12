@@ -10,7 +10,11 @@ import { cozyAudio } from '../lib/audio';
 
 export type TakeBrick = (event: React.PointerEvent<HTMLDivElement>) => void;
 
+export type FitAt = (x: number, y: number, own: BlueprintTarget, other: BlueprintTarget | null,
+  aligned: boolean) => BlueprintTarget | null;
+
 interface BookProps {
+  fit?: React.RefObject<FitAt | null>;
   take?: React.Ref<TakeBrick>;
   hand: Hand;
   heart?: boolean;
@@ -64,6 +68,7 @@ function Piece({ target }: { target: BlueprintTarget }) {
 
 export function BuildingBook({
   take,
+  fit,
   hand,
   heart,
   firstFire,
@@ -139,13 +144,12 @@ export function BuildingBook({
   }, [mine, hand, release]);
 
   function fitAt(x: number, y: number) {
-    const hit = document.elementFromPoint(x, y)?.closest<HTMLButtonElement>('button[data-fit]');
-    if (hit) return hit;
-    const spot = document.querySelector<HTMLButtonElement>(`button[data-fit="${mine?.targetId}"]`);
-    if (!spot) return null;
-    const rect = spot.getBoundingClientRect();
-    const distance = Math.hypot(x - rect.x - rect.width / 2, y - rect.y - rect.height / 2);
-    return distance < (aligned.current ? 46 : 36) ? spot : null;
+    if (!mine) return null;
+    const target = fit?.current?.(x, y, mine, matching ? theirs ?? null : null, Boolean(aligned.current));
+    if (target) {
+      return document.querySelector<HTMLButtonElement>(`button[data-fit="${target.targetId}"]`);
+    }
+    return document.elementFromPoint(x, y)?.closest<HTMLButtonElement>('button[data-fit]') ?? null;
   }
 
   useLayoutEffect(() => {
