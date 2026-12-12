@@ -7,8 +7,9 @@ import {
   computeReplayBaselineBricks,
   createInitialPlotState,
   EMOTE_KINDS,
-  getRemainingKitBrickCounts,
-  getRemainingTargetsForKit,
+  getBuildStep,
+  getStageProgress,
+  type BlueprintTarget,
   getStageTargets,
   getUnseenReplayEvents,
   incrementReactionCount,
@@ -57,7 +58,7 @@ function finishAllStages(state: PlotState): PlotState {
   return current;
 }
 
-describe('Unified Command Dispatcher, Kit Tray Helpers & Protocol Validators', () => {
+describe('Room commands and progress', () => {
   it('validates reaction kinds, emote kinds, and photo upload guardrails', () => {
     expect(REACTION_KINDS).toEqual(['doorbell', 'snow_sparkles']);
     expect(isValidReactionKind('doorbell')).toBe(true);
@@ -75,67 +76,33 @@ describe('Unified Command Dispatcher, Kit Tray Helpers & Protocol Validators', (
     expect(isAllowedPhotoMimeType('application/pdf')).toBe(false);
   });
 
-  it('tracks remaining Kit targets and per-brick counts accurately as Bricks are placed and removed', () => {
+  it('shows the same next piece and kit counts after either player goes first or undoes a placement', () => {
     let state = makeClaimedPlot();
-    const initialKitA = getRemainingTargetsForKit(state.placedBricks, 1, 'A');
-    expect(initialKitA.length).toBe(19);
-    expect(getRemainingKitBrickCounts(state.placedBricks, 1, 'A').butter_brick).toBe(16);
-
-    const first = initialKitA[0]!;
-    const placed = applyPlotCommand(state, {
-      type: 'place_brick',
-      brickId: 'b_first',
-      actorSlot: 'A',
-      brickKind: first.brickKind,
-      targetId: first.targetId,
-      grid: first.grid,
-      rotation: first.requiredRotation,
-      now: NOW,
-    });
-    expect(placed.ok).toBe(true);
-    if (!placed.ok) return;
-    state = placed.value.state;
-
-    // Duplicate placement on same target is rejected
-    const dup = applyPlotCommand(state, {
-      type: 'place_brick',
-      brickId: 'b_dup',
-      actorSlot: 'A',
-      brickKind: first.brickKind,
-      targetId: first.targetId,
-      grid: first.grid,
-      rotation: first.requiredRotation,
-      now: NOW,
-    });
-    expect(dup.ok).toBe(false);
-    if (!dup.ok) expect(dup.error.code).toBe('TARGET_OCCUPIED');
-
-    expect(getRemainingTargetsForKit(state.placedBricks, 1, 'A').length).toBe(18);
-
-    // Removing own guided Brick frees the target for re-placement
-    const removed = applyPlotCommand(state, {
-      type: 'remove_brick',
-      brickId: 'b_first',
-      actorSlot: 'A',
-      now: NOW,
-    });
-    expect(removed.ok).toBe(true);
-    if (!removed.ok) return;
-    state = removed.value.state;
-    expect(getRemainingTargetsForKit(state.placedBricks, 1, 'A').length).toBe(19);
-
-    // Re-placing succeeds cleanly
-    const replaced = applyPlotCommand(state, {
-      type: 'place_brick',
-      brickId: 'b_first_again',
-      actorSlot: 'A',
-      brickKind: first.brickKind,
-      targetId: first.targetId,
-      grid: first.grid,
-      rotation: first.requiredRotation,
-      now: NOW,
-    });
-    expect(replaced.ok).toBe(true);
+    const [a, b, next] = getStageTargets(1);
+    const remaining = () => {
+      const step = getBuildStep(state.placedBricks, state.stage);
+      const { kitA, kitB } = getStageProgress(state.placedBricks, state.stage, state.mode);
+      return [step?.A?.targetId, step?.B?.targetId, kitA.remaining, kitB.remaining];
+    };
+    function place(part: BlueprintTarget, brickId = part.targetId) {
+      return applyPlotCommand(state, {
+        type: 'place_brick', actorSlot: part.kit, brickId, targetId: part.targetId,
+        brickKind: part.brickKind, grid: part.grid, rotation: part.requiredRotation, now: NOW,
+      });
+    }
+    function accept(result: ReturnType<typeof applyPlotCommand>) {
+      if (!result.ok) throw new Error(result.error.message);
+      state = result.value.state;
+    }
+    accept(place(b!));
+    expect(remaining()).toEqual([a!.targetId, undefined, 19, 18]);
+    accept(place(a!));
+    expect(place(a!, 'duplicate')).toMatchObject({ ok: false, error: { code: 'TARGET_OCCUPIED' } });
+    accept(place(next!));
+    accept(applyPlotCommand(state, { type: 'remove_brick', actorSlot: 'A', brickId: a!.targetId, now: NOW }));
+    expect(remaining()).toEqual([a!.targetId, undefined, 18, 18]);
+    accept(place(a!, 'second-attempt'));
+    expect(remaining()).toEqual([undefined, getStageTargets(1)[3]!.targetId, 17, 18]);
   });
 
   it('dispatches all command types including Free Remix recolor replay convergence & Stage 4 mailbox Surprise', () => {
