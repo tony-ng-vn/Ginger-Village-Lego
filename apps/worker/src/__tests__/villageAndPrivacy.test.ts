@@ -96,6 +96,14 @@ describe('Public Village, Default Privacy, Surprise Non-Leakage & Guardrails', (
     expect(detail.data.house.reactionCounts.doorbell).toBe(baseDoorbell + 1);
   });
 
+  it('rejects malformed page bounds instead of silently using their integer prefix', async () => {
+    for (const query of ['limit=1.5', 'limit=2more', 'cursor=3footer', 'cursor=1e3', 'cursor=9007199254740992']) {
+      const res = await httpJson<ApiErrorResponse>(srv.baseUrl, '/api/village/houses?' + query);
+      expect(res.status, query).toBe(400);
+      expect(res.data.error.code).toBe('BAD_REQUEST');
+    }
+  });
+
   it('enforces default privacy (ADR 0001): absent until published, visible on publish, gone on unpublish', async () => {
     const created = await httpJson<CreatePlotResponse>(srv.baseUrl, '/api/plots', {
       body: { nickname: 'Clara' },
