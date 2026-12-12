@@ -1,20 +1,40 @@
-import { expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { housePlans } from '../lib/housePlans';
-import { albumStatus, nextPlan, recordFinish } from '../lib/album';
+import { albumStatus, districts, recordFinish, townStatus } from '../lib/album';
 
-it('opens only the next house after a shared finish, including a guest who joined late', () => {
-  const [base, light, mill, cap, hive] = housePlans;
-  const status = () => albumStatus().filter(entry => entry.open).map(entry => entry.plan);
-  const storage = new Map<string, string>();
-  vi.stubGlobal('localStorage', { getItem: storage.get.bind(storage), setItem: storage.set.bind(storage) });
-  expect(status()).toEqual([base]);
-  recordFinish(base!);
-  recordFinish(base!);
-  expect(status()).toEqual([base, light]);
-  recordFinish(cap!);
-  expect(status()).toEqual([base, light, cap, hive]);
-  expect(albumStatus().find(entry => entry.plan === mill)?.finished).toBe(false);
-  expect(nextPlan(housePlans.at(-1)!)).toBeUndefined();
-  expect(storage.size).toBe(2);
-  vi.unstubAllGlobals();
+const store = new Map<string, string>();
+beforeEach(() => {
+  store.clear();
+  vi.stubGlobal('localStorage', { getItem: store.get.bind(store), setItem: store.set.bind(store) });
+});
+afterEach(() => vi.unstubAllGlobals());
+
+it('opens each neighborhood as a group and needs each distinct house to advance', () => {
+  expect(districts.map(d => d.plans.length)).toEqual([1, 1, 2, 2, 3, 3, 4, 5]);
+  expect(districts.flatMap(d => d.plans)).toEqual(housePlans);
+  for (const district of districts) {
+    const unfinished = albumStatus().filter(e => e.open && !e.finished);
+    expect(unfinished.map(e => e.plan)).toEqual(district.plans);
+    for (const plan of [...district.plans].reverse()) {
+      expect(townStatus().district).toBe(district);
+      recordFinish(plan);
+      recordFinish(plan);
+    }
+  }
+  expect(townStatus().finished).toBe(21);
+  expect(townStatus().next).toBeUndefined();
+  expect(store.size).toBe(21);
+});
+
+it('credits a guest without skipping the unfinished town and honors previous unlocks', () => {
+  store.set('ginger:finished:v1:cottage', '1');
+  expect(townStatus().next?.id).toBe('beacon');
+  recordFinish(housePlans[3]!);
+  expect(townStatus().next?.id).toBe('beacon');
+  expect(albumStatus()[3]?.open).toBe(true);
+  expect(albumStatus()[4]?.open).toBe(false);
+  recordFinish(housePlans[1]!);
+  expect(townStatus().next?.id).toBe('mill');
+  recordFinish(housePlans[2]!);
+  expect(townStatus().next?.id).toBe('hive');
 });
