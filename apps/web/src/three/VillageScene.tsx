@@ -11,6 +11,7 @@ import { BakingJuiceLayer, type JuiceBurst } from './BakingJuice';
 import { getVillageHousePlacement } from './coords';
 
 interface VillageSceneProps {
+  frame: { top: number; bottom: number };
   houses: readonly PublicHouse[];
   focusedIndex: number;
   onSelectHouse: (index: number) => void;
@@ -118,6 +119,7 @@ function VillageLaneDecor({
 }
 
 export function VillageScene({
+  frame,
   houses,
   focusedIndex,
   onSelectHouse,
@@ -132,8 +134,8 @@ export function VillageScene({
 
   const cameraTarget: [number, number, number] = [
     focusedPlacement.position[0],
-    2.6,
-    focusedPlacement.position[2],
+    3.7,
+    focusedPlacement.position[2] + 0.5,
   ];
 
   return (
@@ -162,7 +164,7 @@ export function VillageScene({
         centerX={focusedPlacement.position[0]}
         isNight={isNight}
       />
-      <DioramaCamera target={cameraTarget} minDistance={12} maxDistance={38} />
+      <DioramaCamera target={cameraTarget} villageFrame={frame} minDistance={12} maxDistance={85} />
       <VillageLaneDecor count={houses.length} isNight={isNight} />
 
       {houses.map((house, idx) => {
