@@ -1,3 +1,4 @@
+import { MathUtils } from 'three';
 import {
   PLOT_GRID_SIZE,
   getRotatedFootprint,
@@ -64,5 +65,20 @@ export function getVillageHousePlacement(
   return {
     position: [x, 0, z],
     yaw,
+  };
+}
+
+// Meet outside the gate before turning up the narrow path between the candy canes.
+export function homecomingPose(t: number, side: number) {
+  const across = MathUtils.smoothstep(t, 0.45, 3.15);
+  const towardDoor = MathUtils.smoothstep(t, 2.9, 4.95);
+  const turn = MathUtils.smoothstep(t, 2.65, 3.4);
+  const faceOut = MathUtils.smoothstep(t, 4.85, 5.9);
+  return {
+    x: side * MathUtils.lerp(4.7, 0.46, across),
+    z: MathUtils.lerp(6.95, 4.8, towardDoor),
+    yaw: -side * (MathUtils.lerp(0.55, Math.PI / 2, MathUtils.smoothstep(t, 0, 0.5)) +
+      Math.PI / 2 * turn - (Math.PI - 0.18) * faceOut),
+    stride: Math.sin(t * 12) * Math.sin((across + towardDoor) * Math.PI / 2),
   };
 }

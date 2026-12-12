@@ -59,7 +59,7 @@ export function Snowfall({
         speed: 0.9 + nextRand() * 1.4,
         driftPhase: nextRand() * Math.PI * 2,
         driftAmp: 0.35 + nextRand() * 0.6,
-        scale: 0.1 + nextRand() * 0.12,
+        scale: 0.05 + nextRand() * 0.092,
       });
     }
     return arr;
@@ -71,8 +71,8 @@ export function Snowfall({
     const mesh = meshRef.current;
     if (!mesh) return;
     const delta = Math.min(rawDelta, 0.05);
-    const t = clock.getElapsedTime();
-    const speedFactor = reducedMotion ? 0.12 : 1;
+    const t = reducedMotion ? 0 : clock.getElapsedTime();
+    const speedFactor = reducedMotion ? 0 : 1;
 
     for (let i = 0; i < activeCount; i += 1) {
       const f = flakes[i];

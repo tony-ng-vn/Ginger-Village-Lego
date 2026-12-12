@@ -64,7 +64,7 @@ describe('Async Replay Ordering, Baseline Computation & Deduplication', () => {
     state = acknowledgeReplay(state, 'B', state.latestSeq, NOW);
     expect(state.builders.B?.lastSeenSeq).toBe(2);
 
-    // While B is away, A places a2, removes a2, places a2_fixed, places a3, and hides a Surprise
+    // While B is away, A places a2, removes a2, places a2_fixed, and hides a Surprise
     res = placeBrick(state, {
       brickId: 'a2_draft',
       actorSlot: 'A',
@@ -93,18 +93,6 @@ describe('Async Replay Ordering, Baseline Computation & Deduplication', () => {
     if (!res.ok) throw new Error(res.error.message);
     state = res.value.state;
 
-    res = placeBrick(state, {
-      brickId: 'a3',
-      actorSlot: 'A',
-      brickKind: kitA[2]!.brickKind,
-      targetId: kitA[2]!.targetId,
-      grid: kitA[2]!.grid,
-      rotation: kitA[2]!.requiredRotation,
-      now: NOW,
-    });
-    if (!res.ok) throw new Error(res.error.message);
-    state = res.value.state;
-
     const surp = placeSurprise(state, {
       surpriseId: 'async-surp-1',
       actorSlot: 'A',
@@ -116,9 +104,9 @@ describe('Async Replay Ordering, Baseline Computation & Deduplication', () => {
     if (!surp.ok) throw new Error(surp.error.message);
     state = surp.value.state;
 
-    // B returns: gets strictly unseen events from A (seqs 3, 4, 5, 6, 7) in ascending order
+    // B returns: gets strictly unseen events from A (seqs 3, 4, 5, 6) in ascending order
     const unseenForB = getUnseenReplayEvents(state.events, 'B', state.builders.B!.lastSeenSeq);
-    expect(unseenForB.map((e) => e.seq)).toEqual([3, 4, 5, 6, 7]);
+    expect(unseenForB.map((e) => e.seq)).toEqual([3, 4, 5, 6]);
     expect(unseenForB.every((e) => e.actorSlot === 'A')).toBe(true);
     expect(hasUnseenPartnerReplay(state.events, 'B', state.builders.B!.lastSeenSeq)).toBe(true);
 

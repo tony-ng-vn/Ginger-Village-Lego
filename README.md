@@ -1,44 +1,70 @@
 # Gingerbread Village
 
-A cozy, pixelated 3D Christmas diorama web app where two people connect via a zero-login **Pair Link** to build a modular gingerbread **House** across 4 guided **Stages**, hide personal **Surprises** (note + client-compressed photo) inside, and optionally display their finished creation in a shared snowy **Village**.
+Two people build a gingerbread house together, one page at a time.
+Each person has 22 pieces.
+The book turns the page when both builders have finished their part.
+The last two pieces are the lights.
 
-## Workspace Layout
+## How to play
 
-- `packages/domain` (`@gingerbread/domain`) — Pure TypeScript domain engine: 4-Stage Balanced Split Kits, magnetic snap-grid blueprint, async Replay stream, Surprise seal/unwrap rules, seeded sample Houses, and Solo Demo state machine.
-- `apps/worker` (`@gingerbread/worker`) — Cloudflare Worker + Durable Objects (`PlotRoom`) + D1 (`VILLAGE_DB`) + private R2 (`SURPRISE_PHOTOS`) backend enforcing strict Public Village / Private Pair Link boundaries.
-- `apps/web` (`@gingerbread/web`) — React + TypeScript + Vite + React Three Fiber pixel-art 3D diorama client with locked turntable camera, Lift-off Roof cutaway, tactile baking juice, Web Audio SFX, and isolated Solo Demo.
-- `e2e/` — Playwright end-to-end integration tests running against real local Wrangler (`8787`) and Vite (`5173`) on desktop (`1440x900`) and mobile (`390x844`) viewports.
+Start a house in the clearing and send the invitation to one person.
+Keep a copy of the link to return to your house.
+Anyone with the link can resume as either builder once both spots are taken.
 
-## Local Development
+Tap a piece in the book and tap its glowing spot, or drag the piece to the ring.
+You can also use Tab and Enter.
+When two spots light up, match your piece to the shape.
+If you try your partner's spot, the book gives you a clue.
+You can go first or wait for your partner.
+There is no timer.
+
+Once the lights come on, you can decorate together.
+Open the menu to lift the roof or put the house on display in the village.
+Only the two builder slots can see private surprises.
+
+## Workspace
+
+- `packages/domain` defines the shared book, brick catalog, placement rules, gifts and replay.
+- `apps/worker` runs each private room in a Cloudflare Durable Object.
+  D1 holds the public village and R2 holds private photos.
+- `apps/web` renders the house with React Three Fiber.
+- `e2e` tests the game in desktop and touch browsers with a local worker and web server.
+
+The [shared book decision](docs/adr/0005-shared-book.md) replaces the original solo demo and stage pacing in the first specification.
+
+## Local development
 
 ### Prerequisites
 
 - Node.js 22+
 - `pnpm` (see `packageManager` in `package.json`)
 
-### Install Dependencies
+### Install dependencies
 
 ```bash
 pnpm install
 ```
 
-### Run Backend & Frontend Locally
+### Run the game locally
 
-Start the local Cloudflare Worker (Wrangler + Miniflare with Durable Objects, D1, and R2) on port `8787`:
+Start the local worker on port `8787`.
 
 ```bash
 pnpm dev:worker
 ```
 
-In a second terminal, start the Vite web client on port `5173` (proxies `/api` and WebSockets to `http://127.0.0.1:8787`):
+In a second terminal, start the web client on port `5173`.
 
 ```bash
 pnpm dev:web
 ```
 
-Open `http://localhost:5173` to explore the snowy **Village**, try the isolated **Solo Demo** (`/demo`), or create a private **Plot** (`/plot/<pairKey>`).
+Open `http://localhost:5173` for the clearing.
+To test both sides on one computer, open the invitation in a separate browser profile.
+Ordinary tabs in the same profile share the saved builder slot.
+The public gallery is at `/village`.
 
-## Testing & Verification
+## Tests
 
 ```bash
 # Type-check all packages and apps
@@ -54,14 +80,14 @@ pnpm build
 pnpm test:e2e
 ```
 
-## Cloudflare Deployment
+## Cloudflare deployment
 
 1. Create a Cloudflare D1 database (`ginger-village-db`) and private R2 bucket (`ginger-surprise-photos`), then update `database_id` in `apps/worker/wrangler.toml`.
-2. Apply D1 migrations remotely:
+2. Apply D1 migrations remotely.
    ```bash
    pnpm --filter @gingerbread/worker exec wrangler d1 migrations apply ginger-village-db --remote
    ```
-3. Deploy the Worker (with Durable Objects, D1, and R2 bindings):
+3. Deploy the worker.
    ```bash
    pnpm --filter @gingerbread/worker deploy
    ```

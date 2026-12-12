@@ -15,6 +15,7 @@ export function domainErrorToHttpStatus(code: DomainErrorCode): number {
     case 'ALL_SLOTS_CLAIMED':
     case 'SLOT_ALREADY_CLAIMED':
     case 'TARGET_OCCUPIED':
+    case 'TARGET_WRONG_STEP':
     case 'CELL_OCCUPIED':
     case 'SURPRISE_ANCHOR_OCCUPIED':
     case 'SURPRISE_ALREADY_UNWRAPPED':

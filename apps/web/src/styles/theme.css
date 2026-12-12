@@ -181,19 +181,6 @@ select {
   padding: 8px;
 }
 
-.btn-pulse {
-  animation: cozyPulse 1.6s infinite ease-in-out;
-}
-
-@keyframes cozyPulse {
-  0%, 100% {
-    box-shadow: 0 0 0 0 rgba(255, 190, 85, 0.72), var(--shadow-pixel);
-  }
-  50% {
-    box-shadow: 0 0 0 8px rgba(255, 190, 85, 0), var(--shadow-pixel);
-  }
-}
-
 /* Topbar */
 .topbar {
   display: flex;
@@ -297,177 +284,6 @@ select {
 
 .village-house-pin:hover {
   background: var(--amber);
-}
-
-/* Plot Workspace HUD */
-.plot-top-row {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-.stage-card {
-  padding: 10px 14px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  max-width: 430px;
-}
-
-.stage-header-line {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.stage-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 3px 10px;
-  border-radius: var(--radius-pill);
-  font-size: 0.76rem;
-  font-weight: 800;
-  background: var(--ginger);
-  color: #fff;
-}
-
-.stage-pill.remix {
-  background: var(--holly);
-}
-
-.kit-progress-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.kit-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 10px;
-  border-radius: var(--radius-pill);
-  font-size: 0.78rem;
-  font-weight: 700;
-  border: 1.5px solid rgba(122, 65, 30, 0.25);
-  background: rgba(255, 255, 255, 0.65);
-  color: var(--molasses-dark);
-}
-
-.night-theme .kit-badge {
-  background: rgba(255, 255, 255, 0.12);
-  border-color: rgba(255, 255, 255, 0.24);
-  color: var(--icing);
-}
-
-.kit-badge.mine {
-  border-color: var(--crimson);
-  background: rgba(217, 56, 58, 0.14);
-}
-
-.kit-badge.done {
-  border-color: var(--holly);
-  background: rgba(45, 106, 79, 0.16);
-}
-
-.online-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: #9ca3af;
-  display: inline-block;
-}
-
-.online-dot.online {
-  background: #22c55e;
-  box-shadow: 0 0 6px #22c55e;
-}
-
-/* Solo Demo Kit Switcher */
-.kit-switcher {
-  display: inline-flex;
-  padding: 4px;
-  gap: 4px;
-  border-radius: var(--radius-pill);
-  background: var(--parchment);
-  border: 2px solid var(--border-warm);
-}
-
-.kit-switcher.night-theme {
-  background: rgba(24, 34, 62, 0.92);
-  border-color: rgba(255, 206, 128, 0.36);
-}
-
-.kit-switcher button {
-  border: none;
-  border-radius: var(--radius-pill);
-  padding: 6px 12px;
-  min-height: 36px;
-  font-weight: 800;
-  font-size: 0.82rem;
-  cursor: pointer;
-  background: transparent;
-  color: inherit;
-}
-
-.kit-switcher button.active {
-  background: var(--crimson);
-  color: #fff;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
-}
-
-/* Center floating banners (Replay, Share Pair Link, Stage 4 Finale) */
-.center-banners {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  margin: 6px auto 0;
-  width: 100%;
-  max-width: 640px;
-}
-
-.cozy-banner {
-  padding: 10px 14px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  width: 100%;
-  flex-wrap: wrap;
-}
-
-.cozy-banner.finale {
-  background: linear-gradient(135deg, rgba(28, 39, 74, 0.95), rgba(88, 34, 52, 0.94));
-  border-color: var(--amber);
-  color: var(--icing);
-}
-
-.cozy-banner.replay {
-  background: linear-gradient(135deg, rgba(45, 106, 79, 0.95), rgba(32, 74, 56, 0.95));
-  border-color: #8ce5bc;
-  color: #fff;
-}
-
-/* Mid-workspace floating side tools */
-.workspace-mid {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  pointer-events: none;
-  padding: 8px 0;
-}
-
-.side-tools {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
 }
 
 /* Bottom Kit Tray */
@@ -582,14 +398,6 @@ select {
 .swatch-btn.active {
   outline: 3px solid var(--crimson);
   transform: scale(1.1);
-}
-
-/* Emote popover */
-.emote-popover {
-  display: flex;
-  gap: 6px;
-  padding: 6px 8px;
-  border-radius: var(--radius-pill);
 }
 
 /* 3D HTML Labels */
@@ -876,11 +684,6 @@ select {
     flex: 1;
   }
 
-  .stage-card {
-    max-width: 100%;
-    padding: 8px 10px;
-  }
-
   .kit-tray {
     padding: 8px 10px;
   }
@@ -888,11 +691,5 @@ select {
   .brick-tile {
     min-width: 96px;
     padding: 7px 8px;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .btn-pulse {
-    animation: none;
   }
 }

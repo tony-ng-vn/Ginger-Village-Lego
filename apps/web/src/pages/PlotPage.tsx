@@ -21,12 +21,10 @@ import {
 import {
   ackReplay,
   claimPlotSlot,
-  dismissSaveBanner,
   executePlotCommand,
   fetchSurprisePhotoObjectUrl,
   getPlot,
   getPlotWebSocketUrl,
-  isSaveBannerDismissed,
   loadBuilderSlot,
   publishPlot,
   saveBuilderSlot,
@@ -69,7 +67,6 @@ export function PlotPage({
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const [showShareModal, setShowShareModal] = useState(freshlyCreated);
-  const [saveBannerDismissed, setSaveBannerDismissed] = useState(false);
 
   // Realtime WebSocket state
   const wsRef = useRef<WebSocket | null>(null);
@@ -138,7 +135,7 @@ export function PlotPage({
 
   useEffect(() => {
     if (plot?.title) {
-      document.title = `${plot.title} — Private Plot | Gingerbread Village`;
+      document.title = `${plot.title} / Private Plot | Gingerbread Village`;
     } else {
       document.title = 'Private Plot | Gingerbread Village';
     }
@@ -153,7 +150,6 @@ export function PlotPage({
         saveBuilderSlot(resp.plotId, slot);
         setViewerSlot(slot);
         setPlot(resp.plot);
-        setSaveBannerDismissed(isSaveBannerDismissed(resp.plotId));
       }
     },
     [pairKey],
@@ -169,7 +165,6 @@ export function PlotPage({
       .then(async (meta) => {
         if (!active) return;
         setPlotMeta(meta);
-        setSaveBannerDismissed(isSaveBannerDismissed(meta.plotId));
         const saved = loadBuilderSlot(meta.plotId);
         if (saved && meta.builders[saved]) {
           const withView = await getPlot(pairKey, saved);
@@ -422,7 +417,7 @@ export function PlotPage({
     ) => {
       if (!viewerSlot) return;
       const now = performance.now();
-      if (now - lastCursorSentRef.current < 65) return; // ~15 Hz throttle
+      if (grid && !targetId && now - lastCursorSentRef.current < 65) return; // ~15 Hz throttle
       lastCursorSentRef.current = now;
       sendWs({
         type: 'cursor_move',
@@ -441,7 +436,7 @@ export function PlotPage({
       if (!viewerSlot) return { ok: false, errorMessage: 'Select a Builder slot first.' };
       try {
         const res = await executePlotCommand(pairKey, viewerSlot, command);
-        setPlot(res.plot);
+        setPlot((prev) => prev && prev.latestSeq > res.plot.latestSeq ? prev : res.plot);
         for (const ev of res.emittedEvents) {
           if (ev.kind === 'brick_placed') {
             markBrickJustPlaced(ev.brick.brickId);
@@ -478,7 +473,7 @@ export function PlotPage({
     async (nextPublished: boolean) => {
       if (!viewerSlot) return;
       const res = await publishPlot(pairKey, viewerSlot, nextPublished);
-      setPlot(res.plot);
+      setPlot((prev) => prev && prev.latestSeq > res.plot.latestSeq ? prev : res.plot);
     },
     [pairKey, viewerSlot],
   );
@@ -566,7 +561,6 @@ export function PlotPage({
         onToggleNight={onToggleNight}
         isMuted={isMuted}
         onToggleMute={onToggleMute}
-        isSoloDemo={false}
         partnerOnline={partnerOnline}
         partnerCursor={partnerCursor}
         activePings={activePings}
@@ -577,11 +571,6 @@ export function PlotPage({
         canRewatchReplay={canRewatchReplay}
         onSkipReplay={() => finishReplay(plot.latestSeq)}
         onRewatchReplay={() => startReplaySequence(plot.placedBricks, replayQueue, plot.latestSeq)}
-        showSaveLinkBanner={!partnerJoined && !saveBannerDismissed}
-        onDismissSaveLinkBanner={() => {
-          dismissSaveBanner(plot.plotId);
-          setSaveBannerDismissed(true);
-        }}
         onOpenShareModal={() => setShowShareModal(true)}
         onExecuteCommand={handleExecuteCommand}
         onUploadPhoto={handleUploadPhoto}
@@ -615,7 +604,6 @@ export function PlotPage({
           pairUrl={pairUrl}
           partnerJoined={partnerJoined}
           onClose={() => setShowShareModal(false)}
-          onCopied={() => {}}
         />
       )}
     </>

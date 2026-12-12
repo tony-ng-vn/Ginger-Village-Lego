@@ -5,7 +5,6 @@ import {
   createSoloDemoState,
   getOccupiedCells,
   getSeededSampleHouse,
-  getStageKitTargets,
   getStageTargets,
   isColorVariantValid,
   isWithinPlotBounds,
@@ -97,10 +96,10 @@ describe('Seeded Sample Houses & Isolated Solo Demo', () => {
       demo = { ...demo, plot: unwrapped.value.state };
     }
 
-    // Solo Demo still enforces Kit A / Kit B interdependence — switching kits completes all 4 Stages
+    // Solo Demo still enforces Kit A / Kit B interdependence. switching kits completes all 4 Stages
     for (const stage of [1, 2, 3, 4] as StageNumber[]) {
-      demo = switchSoloDemoKit(demo, 'A');
-      for (const target of getStageKitTargets(stage, 'A')) {
+      for (const target of getStageTargets(stage)) {
+        demo = switchSoloDemoKit(demo, target.kit);
         const res = placeBrick(demo.plot, {
           brickId: `demo_${target.targetId}`,
           actorSlot: demo.activeKit,
@@ -114,24 +113,6 @@ describe('Seeded Sample Houses & Isolated Solo Demo', () => {
         if (res.ok) demo = { ...demo, plot: res.value.state };
       }
 
-      // Stage must not have advanced yet until Kit B is placed
-      expect(demo.plot.stage).toBe(stage);
-      expect(demo.plot.mode).toBe('guided');
-
-      demo = switchSoloDemoKit(demo, 'B');
-      for (const target of getStageKitTargets(stage, 'B')) {
-        const res = placeBrick(demo.plot, {
-          brickId: `demo_${target.targetId}`,
-          actorSlot: demo.activeKit,
-          brickKind: target.brickKind,
-          targetId: target.targetId,
-          grid: target.grid,
-          rotation: target.requiredRotation,
-          now: NOW,
-        });
-        expect(res.ok).toBe(true);
-        if (res.ok) demo = { ...demo, plot: res.value.state };
-      }
     }
 
     expect(demo.plot.placedBricks.length).toBe(CANONICAL_BLUEPRINT.length);

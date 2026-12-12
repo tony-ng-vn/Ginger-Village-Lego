@@ -45,13 +45,13 @@ export function JoinPartnerModal({
       <form className="modal-card" onSubmit={handleSubmit}>
         <h2 className="modal-title">Join {slotAName}&apos;s Gingerbread House!</h2>
         <p className="helper-text">
-          Welcome to <strong>{houseTitle}</strong>. Pick your Builder nickname to claim{' '}
-          <strong>Kit B</strong> and start building together across all 4 Stages.
+          Each of you has half the pieces for <strong>{houseTitle}</strong>.
+          You turn each page together.
         </p>
 
         <div className="field-group">
           <label className="field-label" htmlFor="join-nickname">
-            <span>Your Builder Nickname (Kit B)</span>
+            <span>Your name</span>
             <span>
               {nickname.trim().length}/{MAX_NICKNAME_LENGTH}
             </span>
@@ -80,7 +80,7 @@ export function JoinPartnerModal({
             onClick={onSelectExistingA}
             disabled={submitting}
           >
-            I&apos;m {slotAName} (Kit A)
+            I&apos;m {slotAName}
           </button>
           <button
             type="submit"
@@ -88,7 +88,7 @@ export function JoinPartnerModal({
             data-testid="join-claim-btn"
             disabled={submitting}
           >
-            {submitting ? 'Joining...' : 'Claim Kit B & Enter'}
+            {submitting ? 'Joining...' : 'Join in'}
           </button>
         </div>
       </form>
@@ -126,7 +126,7 @@ export function ChooseBuilderModal({
             data-testid="pick-builder-a-btn"
             onClick={() => onChoose('A')}
           >
-            {builderA.nickname} (Kit A)
+            {builderA.nickname}
           </button>
           <button
             type="button"
@@ -146,14 +146,12 @@ interface SharePairLinkModalProps {
   pairUrl: string;
   partnerJoined: boolean;
   onClose: () => void;
-  onCopied: () => void;
 }
 
 export function SharePairLinkModal({
   pairUrl,
   partnerJoined,
   onClose,
-  onCopied,
 }: SharePairLinkModalProps) {
   const [copied, setCopied] = useState(false);
 
@@ -170,7 +168,6 @@ export function SharePairLinkModal({
       document.body.removeChild(input);
     }
     setCopied(true);
-    onCopied();
     setTimeout(() => setCopied(false), 2000);
   };
 
@@ -179,7 +176,7 @@ export function SharePairLinkModal({
       try {
         await navigator.share({
           title: 'Build a Gingerbread House with me!',
-          text: 'Open our private Pair Link to claim Kit B and decorate our Gingerbread House together.',
+          text: 'I have half the pieces. Will you build the other half?',
           url: pairUrl,
         });
       } catch {
@@ -192,7 +189,7 @@ export function SharePairLinkModal({
     <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Share Pair Link">
       <div className="modal-card">
         <div className="modal-header">
-          <h2 className="modal-title">Your Private Pair Link</h2>
+          <h2 className="modal-title">Invite your partner</h2>
           <button
             type="button"
             className="btn btn-ghost btn-icon"
@@ -204,8 +201,9 @@ export function SharePairLinkModal({
         </div>
         <p className="helper-text">
           {partnerJoined
-            ? 'Bookmark or save this Pair Link to revisit your House and private Surprises anytime on any device.'
-            : 'Send this private Pair Link to your partner so they can claim Kit B! Save it for yourself too — there are no passwords.'}
+            ? 'Save this link to come back together.'
+            : 'Send this link to one person and save it to come back.'}
+          {' '}Anyone with the link can join as either builder once both spots are taken.
         </p>
 
         <input
@@ -230,7 +228,7 @@ export function SharePairLinkModal({
             onClick={handleCopy}
           >
             {copied ? <Check size={16} /> : <Copy size={16} />}
-            {copied ? 'Copied!' : 'Copy Pair Link'}
+            {copied ? 'Copied!' : 'Copy invitation'}
           </button>
         </div>
       </div>
