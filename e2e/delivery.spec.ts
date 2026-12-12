@@ -56,7 +56,7 @@ test('a stalled placement leaves one piece to retry in the book', async ({ page,
   const sent = page.waitForRequest('**/commands');
   const spot = page.getByTestId('place-brick');
   await spot.click();
-  await sent;
+  expect('authorization' in (await sent).headers()).toBe(false);
   await page.clock.fastForward(1100);
   await expect.soft(page.getByText('Checking...')).toBeVisible({ timeout: 1200 });
   await spot.click();

@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.32.12
+
+2026-12-12
+
+**Performance**
+
+- Phones send the room key once on each move, and the server sends connection settings only when the browser asks for them.
+- The server forwards the room's reply without turning it back into text first.
+
+---
+
 ## v0.32.11
 
 2026-12-12

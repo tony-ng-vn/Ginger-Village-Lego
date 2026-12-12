@@ -21,6 +21,8 @@ import {
   type UploadSurprisePhotoResponse,
 } from '@gingerbread/domain';
 
+const jsonHeaders = { 'Content-Type': 'application/json', Accept: 'application/json' };
+
 export class ApiClientError extends Error {
   public readonly status: number;
   public readonly code: string;
@@ -46,13 +48,6 @@ async function parseResponse<T>(res: Response): Promise<T> {
     throw new ApiClientError(res.status, 'INTERNAL_ERROR', `Request failed (${res.status})`);
   }
   return (await res.json()) as T;
-}
-
-function pairHeaders(pairKey: string, extra?: Record<string, string>): HeadersInit {
-  return {
-    Authorization: `Bearer ${pairKey}`,
-    ...(extra ?? {}),
-  };
 }
 
 // ============================================================================
@@ -93,7 +88,7 @@ export async function postHouseReaction(
 ): Promise<PostHouseReactionResponse> {
   const res = await fetch(`/api/village/houses/${encodeURIComponent(publicId)}/reactions`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    headers: jsonHeaders,
     body: JSON.stringify({ kind }),
   });
   return parseResponse<PostHouseReactionResponse>(res);
@@ -109,7 +104,7 @@ export async function createPlot(
 ): Promise<CreatePlotResponse> {
   const res = await fetch('/api/plots', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    headers: jsonHeaders,
     body: JSON.stringify({ nickname, ...(title ? { title } : {}) }),
   });
   return parseResponse<CreatePlotResponse>(res);
@@ -133,7 +128,7 @@ export function getPlot(
 ): Promise<GetPlotResponse> {
   const query = slot ? `?slot=${encodeURIComponent(slot)}` : '';
   return roomRequest(`/api/plots/${encodeURIComponent(pairKey)}${query}`, {
-    headers: pairHeaders(pairKey, { Accept: 'application/json' }),
+    headers: { Accept: 'application/json' },
   }, timeoutMs);
 }
 
@@ -143,10 +138,7 @@ export function claimPlotSlot(
 ): Promise<ClaimPlotSlotResponse> {
   return roomRequest(`/api/plots/${encodeURIComponent(pairKey)}/claim`, {
     method: 'POST',
-    headers: pairHeaders(pairKey, {
-      'Content-Type': 'application/json',
-      Accept: 'application/json',
-    }),
+    headers: jsonHeaders,
     body: JSON.stringify(payload),
   });
 }
@@ -164,10 +156,7 @@ export async function executePlotCommand(
 ): Promise<ExecutePlotCommandResponse> {
   const reply = await roomRequest<ExecutePlotCommandResponse | CommandChanges>(`/api/plots/${encodeURIComponent(pairKey)}/commands`, {
     method: 'POST',
-    headers: pairHeaders(pairKey, {
-      'Content-Type': 'application/json',
-      Accept: 'application/json',
-    }),
+    headers: jsonHeaders,
     body: JSON.stringify({ slot, command, after: base?.latestSeq, seenSeq }),
   }, command.type === 'place_brick' ? 5000 : undefined);
   if ('plot' in reply) return reply;
@@ -185,10 +174,7 @@ export async function publishPlot(
 ): Promise<PublishPlotResponse> {
   const res = await fetch(`/api/plots/${encodeURIComponent(pairKey)}/publish`, {
     method: 'POST',
-    headers: pairHeaders(pairKey, {
-      'Content-Type': 'application/json',
-      Accept: 'application/json',
-    }),
+    headers: jsonHeaders,
     body: JSON.stringify({ slot, isPublished, ...(title ? { title } : {}) }),
   });
   return parseResponse<PublishPlotResponse>(res);
@@ -202,10 +188,7 @@ export async function ackReplay(
   const res = await fetch(`/api/plots/${encodeURIComponent(pairKey)}/ack-replay`, {
     method: 'POST',
     keepalive: true,
-    headers: pairHeaders(pairKey, {
-      'Content-Type': 'application/json',
-      Accept: 'application/json',
-    }),
+    headers: jsonHeaders,
     body: JSON.stringify({ slot, lastSeenSeq }),
   });
   return parseResponse<AckReplayResponse>(res);
@@ -221,7 +204,7 @@ export async function uploadSurprisePhoto(
 
   let res = await fetch(`/api/plots/${encodeURIComponent(pairKey)}/surprises/photo`, {
     method: 'POST',
-    headers: pairHeaders(pairKey, { Accept: 'application/json' }),
+    headers: { Accept: 'application/json' },
     body: formData,
   });
 
@@ -229,10 +212,10 @@ export async function uploadSurprisePhoto(
   if (res.status === 415) {
     res = await fetch(`/api/plots/${encodeURIComponent(pairKey)}/surprises/photo`, {
       method: 'POST',
-      headers: pairHeaders(pairKey, {
+      headers: {
         'Content-Type': blob.type || 'image/webp',
         Accept: 'application/json',
-      }),
+      },
       body: blob,
     });
   }
@@ -247,10 +230,6 @@ export async function fetchSurprisePhotoObjectUrl(
 ): Promise<string> {
   const res = await fetch(
     `/api/plots/${encodeURIComponent(pairKey)}/surprises/${encodeURIComponent(surpriseId)}/photo?slot=${encodeURIComponent(slot)}`,
-    {
-      method: 'GET',
-      headers: pairHeaders(pairKey),
-    },
   );
   if (!res.ok) {
     throw new ApiClientError(res.status, 'UNAUTHORIZED', 'Unable to load Surprise photo.');
