@@ -1,5 +1,6 @@
 import type { PartnerHand } from '../lib/usePartnerHand';
 import { useEffect, useMemo, useState } from 'react';
+import { useBuildView } from './useBuildView';
 import { BuilderTrack } from './builderTrack';
 import type { GripPose } from './handMotion';
 import type { ShareCarry } from './useHandMotion';
@@ -228,6 +229,9 @@ export function PlotScene({
   rear,
   paired,
 }: PlotSceneProps) {
+  const movingBricks = Object.keys(justPlacedMap).length > 0;
+  const view = useBuildView(mode === 'free_remix' ? 5 : stage, rear && mode === 'guided',
+    movingBricks && !isReplaying && !guidedTarget && !partnerPiece);
   const press = useMemo(() => ({ slot: viewerSlot, time: -Infinity }), [viewerSlot]);
   const grips = useMemo(() => ({ A: new BuilderTrack(-1), B: new BuilderTrack(1) }), []);
   const [hoveredBrickId, setHoveredBrickId] = useState<string | null>(null);
@@ -285,20 +289,20 @@ export function PlotScene({
       <LightingRig evening
         isNight={isNight || heart.lit || Boolean(heart.frame?.joining)}
         hearthPosition={hearthPos}
-        movingShadows={Boolean(heart.frame || guidedTarget || partnerCursor?.grid || activeEmotes.length || Object.keys(justPlacedMap).length)}
+        movingShadows={Boolean(heart.frame || guidedTarget || partnerCursor?.grid || activeEmotes.length || movingBricks)}
       />
       <Snowfall count={355} spreadX={33} spreadZ={30} height={22} isNight={isNight} />
-      <BookCamera heart={Boolean(heart.frame)} section={mode === 'free_remix' ? 5 : stage} rear={rear} />
+      <BookCamera heart={Boolean(heart.frame)} section={view.section} rear={view.rear} />
       <WinterClearing
         tracks={grips}
         press={press}
-        rear={rear && mode === 'guided'}
+        rear={view.rear}
         redHolding={Boolean(viewerSlot === 'A' ? guidedTarget : partnerPiece)}
         tealHolding={Boolean(viewerSlot === 'B' ? guidedTarget : partnerPiece)}
         paired={paired}
-        beforeGarden={stage <= 3 && mode === 'guided'}
+        beforeGarden={view.section <= 3}
         isNight={isNight || heart.lit}
-        finished={mode === 'free_remix'}
+        finished={view.section === 5}
       />
 
       <PlotBaseplate
