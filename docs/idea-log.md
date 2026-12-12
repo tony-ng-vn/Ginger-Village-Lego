@@ -46,3 +46,24 @@ At the first door, show the date and let the pair replay the moment they placed 
 Try returning after a week and see which house they walk to first.
 A private lane lets the pair keep unfinished stories and surprises to themselves.
 Publishing a house should still be a separate choice.
+
+### Show me the piece you picked
+
+Today I can read that my partner picked something up, but I still have to imagine what is in their hands.
+Try showing a small copy of their piece in their mitten while they hold it.
+Keep it clear of my placement target and leave the text for people who use a screen reader.
+With reduced motion on, keep the mitten still and change only the piece.
+
+Give two people different pieces and ask each to describe the other's piece without reading the book.
+If either person mistakes the extra piece for their own, try showing it beside the partner's name instead.
+
+### Keep the neighbors light
+
+The new village draws fewer times per frame, but each example house now uses all 230 pieces.
+Most of the work on a distant window disappears into a few pixels.
+Try drawing a simpler house in each neighboring lot and bring the details back before the camera reaches it.
+Keep the roofline, wall colors and glowing windows so each house stays recognizable.
+
+Compare four houses with a street of twenty on an older phone.
+Time the slowest frames during a turn and watch the roof edges for jumps as the models switch.
+Use the simpler houses only if the turns get smoother and the switch stays hard to spot.
