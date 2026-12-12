@@ -1,0 +1,72 @@
+import { expect, test, type APIRequestContext } from '@playwright/test';
+import { CANONICAL_BLUEPRINT } from '../packages/domain/src/blueprint';
+
+// The pair journey covers the full book. Start this touch test at the front door.
+async function finishedHouse(request: APIRequestContext) {
+  const created = await request.post('/api/plots', { data: { nickname: 'Ivy' } });
+  const { pairKey } = await created.json();
+  const plot = '/api/plots/' + pairKey;
+  await request.post(plot + '/claim', { data: { slot: 'B', nickname: 'Pip' } });
+  for (const piece of CANONICAL_BLUEPRINT) {
+    const response = await request.post(plot + '/commands', { data: {
+      slot: piece.kit,
+      command: {
+        type: 'place_brick', brickId: 'placed_' + piece.targetId, actorSlot: piece.kit,
+        targetId: piece.targetId, brickKind: piece.brickKind, grid: piece.grid, rotation: piece.requiredRotation,
+      },
+    } });
+    expect(response.ok(), piece.targetId).toBe(true);
+    await response.dispose();
+  }
+  const snapshot = await request.get(plot + '?slot=A');
+  const { latestSeq } = (await snapshot.json()).plot;
+  for (const slot of ['A', 'B']) {
+    await request.post(plot + '/ack-replay', { data: { slot, lastSeenSeq: latestSeq } });
+  }
+  return '/plot/' + pairKey;
+}
+
+test('a phone can carry a decoration to the yard while a partner watches', async ({ browser, page, request }) => {
+  const house = await finishedHouse(request);
+  const phone = await browser.newPage({ isMobile: true, hasTouch: true, viewport: { width: 390, height: 844 } });
+  try {
+    await page.goto(house);
+    await page.getByTestId('pick-builder-a-btn').click();
+    await phone.goto(house);
+    await phone.getByTestId('pick-builder-b-btn').tap();
+    await expect(page.getByText('Pip live')).toBeVisible();
+    await phone.getByRole('button', { name: 'Decorate together' }).tap();
+    const session = await phone.context().newCDPSession(phone);
+    const lift = async (kind: string) => {
+      const box = (await phone.getByTestId('kit-brick-' + kind).boundingBox())!;
+      const x = box.x + box.width / 2;
+      const y = box.y + box.height / 2;
+      await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+      for (let step = 1; step <= 12; step++) {
+        await session.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{
+          x: x + (191 - x) * step / 12, y: y + (499 - y) * step / 12,
+        }] });
+      }
+    };
+    const placements: string[] = [];
+    phone.on('request', req => {
+      if (req.url().endsWith('/commands')) placements.push(req.postDataJSON().command.brickKind);
+    });
+    const partner = page.locator('[data-grip="decorating"]');
+    await lift('pixel_snowman');
+    await expect(partner).toHaveText('Pip', { timeout: 2400 });
+    await session.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] });
+    await expect(partner).toHaveCount(0);
+    await lift('gift_pile');
+    await expect(partner).toHaveText('Pip');
+    expect(placements).toEqual([]);
+    const saved = phone.waitForResponse(response => response.url().endsWith('/commands'));
+    await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    expect((await saved).ok()).toBe(true);
+    await expect(partner).toHaveCount(0);
+    expect(placements).toEqual(['gift_pile']);
+    await session.detach();
+  } finally {
+    await phone.close();
+  }
+});
