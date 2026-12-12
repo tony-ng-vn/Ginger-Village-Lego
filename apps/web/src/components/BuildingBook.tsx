@@ -10,6 +10,7 @@ import { cozyAudio } from '../lib/audio';
 
 interface BookProps {
   hand: Hand;
+  heart?: boolean;
   step: NonNullable<ReturnType<typeof getBuildStep>>;
   slot: BuilderSlot;
   partner: string | undefined;
@@ -56,6 +57,7 @@ function Piece({ target }: { target: BlueprintTarget }) {
 
 export function BuildingBook({
   hand,
+  heart,
   step,
   slot,
   partner,
@@ -71,6 +73,16 @@ export function BuildingBook({
   const [drag, setDrag] = useState(false);
   const aligned = useRef<HTMLButtonElement | null>(null);
   const matching = fittingClue(step, slot);
+
+  function partnerAction() {
+    if (!mine) return heart ? 'Your half is ready.' : 'Your part is in.';
+    if (!partner) return 'One piece each.';
+    if (!theirs) return `${partner} is ready.`;
+    if (partnerHolding) {
+      return heart ? `${partner} is holding their half.` : `${partner} has a piece in hand.`;
+    }
+    return heart ? 'One half each.' : `Building with ${partner}.`;
+  }
 
   function release() {
     if (aligned.current) delete aligned.current.dataset.aligned;
@@ -106,18 +118,7 @@ export function BuildingBook({
           Step {step.number} of {step.total}
         </span>
         <h2>{step.title}</h2>
-        {mine && (
-          <span className="partner-action">
-            {!partner
-              ? 'One piece each.'
-              : !theirs
-                ? `${partner} is ready.`
-                : partnerHolding
-                  ? `${partner} has a piece in hand.`
-                  : `Building with ${partner}.`}
-          </span>
-        )}
-        {!mine && <span className="partner-action">Your part is in.</span>}
+        <span className="partner-action">{partnerAction()}</span>
       </div>
       <div
         className="leaf action"

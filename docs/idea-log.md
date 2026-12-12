@@ -5,17 +5,16 @@
 These are ideas for later playtests.
 The first house still follows the 115-page book.
 
-### Hold a piece together
+### The heart window is in the game
 
-Try this first on the heart window on page 91.
-Each builder holds one half over the door.
-When the edges meet, let the two pieces settle together with a single deeper click.
-It should be possible to tell when your partner takes the weight of the other half.
+On page 91, the two mittens match the scarves on the cover.
+Each half has a note.
+When both builders place their halves, a single recorded click joins the heart and two trails of light reach the windows.
+A saved half waits if someone leaves.
 
-Start with one window so a slow connection cannot turn every page into a wait.
-A tap should leave your half resting there for a partner who comes back later.
-Test with one builder on a keyboard and the other on a phone.
-Can both tell who is holding which half without a countdown or another button?
+For the next playtest, put a phone and laptop on the same table.
+Can the pair tell whose half is ready without reading the book?
+Listen for a double click on a slow connection and compare it with the same move on a shared network.
 
 ### Leave a room for each other
 

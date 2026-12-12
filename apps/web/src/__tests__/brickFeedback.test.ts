@@ -79,3 +79,12 @@ describe('Seating a brick', () => {
     expect(offsets.size).toBe(6);
   });
 });
+
+it('uses one deeper recorded click for the whole heart regardless of past moves', () => {
+  const take = recordedTake('join', 0, 4);
+  const normal = recordedTake('snap', 0, 4);
+  expect(take).toEqual(recordedTake('join', 5, 4));
+  expect(take.offset).toBe(normal.offset);
+  expect(take.rate).toBeLessThan(normal.rate);
+  expect(take.lockMs * take.rate).toBeCloseTo(normal.lockMs * normal.rate);
+});

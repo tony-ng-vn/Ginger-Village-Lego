@@ -35,7 +35,7 @@ function Block({
 }
 
 // One soft falloff shared by the lantern glass and the tiny bulbs on the string.
-const glowMap = (() => {
+export const glowMap = (() => {
   const pixels = new Uint8Array(64 * 64 * 4).fill(255);
   for (let i = 0; i < 64 * 64; i++) {
     const radius = Math.hypot(i % 64 - 31.5, Math.floor(i / 64) - 31.5) / 32;
@@ -276,7 +276,7 @@ export function WinterClearing({
 }
 
 // Keep the active studs between the header and the book, including after a phone turns.
-export function BookCamera({ section, rear = false }: { section: number; rear?: boolean }) {
+export function BookCamera({ section, rear = false, heart = false }: { section: number; rear?: boolean; heart?: boolean }) {
   const { camera, size } = useThree();
   const cover = section === 0;
   const height = cover ? 2.12 : section === 1 ? 0.65 : section === 2 ? 1.85 : section === 3 ? 4.35 : 2.62;
@@ -317,6 +317,7 @@ export function BookCamera({ section, rear = false }: { section: number; rear?: 
   return cover ? null : (
     <DioramaCamera
       key={section}
+      heart={heart}
       target={[0, height, 0]}
       minDistance={distance * 0.75}
       maxDistance={distance * 1.45}

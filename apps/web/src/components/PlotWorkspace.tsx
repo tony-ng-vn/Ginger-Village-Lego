@@ -24,6 +24,7 @@ import {
   type RotationDeg,
   type SurpriseAnchor,
 } from '@gingerbread/domain';
+import { useHeartPage } from '../lib/useHeartPage';
 import { cozyAudio } from '../lib/audio';
 import { CanvasErrorBoundary } from './CanvasErrorBoundary';
 import type { Hand } from '../three/CarriedBrick';
@@ -503,12 +504,17 @@ export function PlotWorkspace({
     partnerCursor?.targetId && partnerCursor.targetId === step?.[partnerSlot]?.targetId,
   );
 
+  const heart = useHeartPage(step, displayedBricks, plot, Boolean(held),
+    partnerHolding && partnerOnline, !isReplaying && toolMode === 'build');
+
   return (
     <div className="app-shell" data-testid="plot-workspace">
       {/* 3D Plot Canvas */}
       <div className="canvas-layer">
         <CanvasErrorBoundary fallbackTitle="Plot 3D Diorama Unavailable">
           <PlotScene
+            heart={heart}
+            viewerName={plot.builders[plot.viewerSlot]?.nickname ?? 'You'}
             hand={hand}
             stage={plot.stage}
             mode={plot.mode}
@@ -538,9 +544,6 @@ export function PlotWorkspace({
             onSeat={(brick, reducedMotion) => {
               const { footprint } = BRICK_CATALOG_BY_KIND[brick.brickKind];
               const partner = brick.placedBy !== plot.viewerSlot;
-              if (brick.brickKind === 'heart_left' || brick.brickKind === 'heart_right') {
-                cozyAudio.playWindowNote(brick.brickKind === 'heart_left');
-              }
               if (reducedMotion) return;
               if (!partner && !isMuted && !isReplaying) navigator.vibrate?.(9);
               const position = gridToWorldCenter(brick.grid, footprint, brick.rotation);
@@ -761,8 +764,21 @@ export function PlotWorkspace({
               Cancel
             </button>
           </div>
+        ) : heart.frame?.joining ? (
+          <section className="book heart-story" role="status">
+            <div className="leaf">
+              <span className="step">{plot.builders.A?.nickname} &amp; {plot.builders.B?.nickname}</span>
+              <h2>{heart.lit ? 'Our first light' : 'Two halves'}</h2>
+            </div>
+            <div className="leaf action">
+              {heart.lit ? (
+                <strong data-testid="heart-lit">You lit the windows together.</strong>
+              ) : <strong>Both hands in place.</strong>}
+            </div>
+          </section>
         ) : step && toolMode === 'build' ? (
           <BuildingBook
+            heart={Boolean(heart.frame)}
             hand={hand}
             step={step}
             slot={plot.viewerSlot}

@@ -134,7 +134,7 @@ function HalfWindow({ left, night }: { left: boolean; night: boolean }) {
 }
 
 // The panes share a single reflection so there are no extra transparent layers.
-function glazing() {
+function glazing(warm = false) {
   const size = 64;
   const pixels = new Uint8Array(size * size * 4);
   const bottom = new THREE.Color('#86d7e7');
@@ -146,7 +146,15 @@ function glazing() {
       const t = y / size;
       const diagonal = y - 1.3 * x;
       const glint = diagonal > 8 && diagonal < 19 ? 0.58 : diagonal > 1 && diagonal < 4 ? 0.42 : 0;
-      pane.copy(bottom).lerp(top, t).lerp(sky, glint);
+      if (warm) {
+        // Light falls off under the sash, with the diagonal sky reflection still visible.
+        const distance = Math.hypot((x - 31.5) / 43, (y - 28) / 50);
+        const edge = Math.min(x, y, size - 1 - x, size - 1 - y);
+        const light = (1 - 0.67 * distance ** 2) * (0.6 + 0.4 * Math.min(1, edge / 6));
+        pane.setRGB(light, light ** 1.45, light ** 2).lerp(sky, glint * 0.37);
+      } else {
+        pane.copy(bottom).lerp(top, t).lerp(sky, glint);
+      }
       pixels.set([pane.r * 255, pane.g * 255, pane.b * 255, 255], (y * size + x) * 4);
     }
   }
@@ -159,6 +167,7 @@ function glazing() {
 }
 
 const daylight = glazing();
+const candlelight = glazing(true);
 
 export function StudBrick({ kind, width, variant, night }: {
   kind: BrickKind;
@@ -179,9 +188,10 @@ export function StudBrick({ kind, width, variant, night }: {
       {glass && [-0.455, 0.455].map((x) => (
         <mesh key={x} position={[x, 0, 0.495]}>
           <boxGeometry args={[0.79, 0.85, 0.074]} />
-          <meshStandardMaterial key={night ? 'lit' : 'glass'} map={night ? null : daylight}
+          <meshStandardMaterial key={night ? 'lit' : 'glass'} map={night ? candlelight : daylight}
+            emissiveMap={night ? candlelight : null}
             color={night ? '#ffb22e' : '#ffffff'} roughness={0.17}
-            emissive={night ? variant.emissiveHex : '#80c3e2'} emissiveIntensity={night ? 1.8 : 0.05} />
+            emissive={night ? variant.emissiveHex : '#80c3e2'} emissiveIntensity={night ? 1.58 : 0.05} />
         </mesh>
       ))}
       {door && [-0.805, 0.805].map((x) => (

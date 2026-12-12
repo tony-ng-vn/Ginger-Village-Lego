@@ -139,7 +139,7 @@ class CozyAudioEngine {
     source.connect(gain);
     if (ctx.createStereoPanner) {
       const pan = ctx.createStereoPanner();
-      pan.pan.value = partner ? 0.32 : -0.08;
+      pan.pan.value = kind === 'join' ? 0 : partner ? 0.32 : -0.08;
       gain.connect(pan).connect(ctx.destination);
     } else {
       gain.connect(ctx.destination);
@@ -149,9 +149,21 @@ class CozyAudioEngine {
   }
 
   public playWindowNote(left: boolean): void {
+    if (document.hidden) return;
     const note = midiToHz(left ? 72 : 79);
     this.playTone(note, 1, 'sine', 0.049, 0.065);
     this.playTone(note * 2.01, 0.35, 'sine', 0.013, 0.065);
+  }
+
+  public playWindowChord(): void {
+    if (document.hidden) return;
+    // The two pickup pitches return over a lower C as the window lights.
+    for (const [midi, volume, delay] of [[60, 0.048, 0], [72, 0.042, 0], [79, 0.034, 0.02],
+      [76, 0.032, 0.14], [86, 0.017, 0.34]] as const) {
+      const pitch = midiToHz(midi);
+      this.playTone(pitch, 1.8, 'sine', volume, delay);
+      this.playTone(pitch * 2.01, 0.48, 'sine', volume * 0.17, delay);
+    }
   }
 
   /** Gentle un-snap pop when removing a Brick */

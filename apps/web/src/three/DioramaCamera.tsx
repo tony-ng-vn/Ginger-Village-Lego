@@ -7,6 +7,7 @@ import * as THREE from 'three';
 interface DioramaCameraProps {
   target: [number, number, number];
   villageFrame?: { top: number; bottom: number };
+  heart?: boolean;
   minDistance?: number;
   maxDistance?: number;
 }
@@ -20,6 +21,7 @@ interface DioramaCameraProps {
 export function DioramaCamera({
   target,
   villageFrame,
+  heart = false,
   minDistance = 10,
   maxDistance = 34,
 }: DioramaCameraProps) {
@@ -29,6 +31,13 @@ export function DioramaCamera({
   const reduced = useMemo(() => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches, []);
   const desiredTarget = useRef(new THREE.Vector3(target[0], target[1], target[2]));
   const initializedRef = useRef(false);
+  const previousView = useRef<THREE.Vector3 | null>(null);
+  const windowView = useMemo(() => {
+    const available = 1 - Math.min(0.58, (size.height <= 560 ? 139 : 231) / size.height);
+    const distance = Math.max(16.8, 16.8 * size.height / size.width, 12.8 / available);
+    const focus = new THREE.Vector3(0, 4.95, 4);
+    return { focus, eye: new THREE.Vector3(0, 0.22, 0.976).multiplyScalar(distance).add(focus) };
+  }, [size.width, size.height]);
 
   useLayoutEffect(() => {
     desiredTarget.current.set(target[0], target[1], target[2]);
@@ -51,6 +60,17 @@ export function DioramaCamera({
     const controls = controlsRef.current;
     if (!controls) return;
     const delta = Math.min(rawDelta, 0.08);
+    if (heart || previousView.current) {
+      // Return to the angle the player chose before looking up at the window.
+      previousView.current ??= camera.position.clone();
+      const eye = heart ? windowView.eye : previousView.current;
+      const t = reduced ? 1 : 1 - Math.exp(-delta * 7.8);
+      controls.target.lerp(heart ? windowView.focus : desiredTarget.current, t);
+      camera.position.lerp(eye, t);
+      camera.lookAt(controls.target);
+      if (!heart && camera.position.distanceToSquared(eye) < 0.001) previousView.current = null;
+      return;
+    }
     move.subVectors(desiredTarget.current, controls.target);
     if (move.lengthSq() > 0.0004) {
       move.multiplyScalar(reduced ? 1 : 1 - Math.exp(-delta * 6.5));
@@ -64,6 +84,7 @@ export function DioramaCamera({
     <OrbitControls
       ref={controlsRef}
       makeDefault
+      enabled={!heart}
       enablePan={false}
       enableDamping={!reduced}
       dampingFactor={0.08}

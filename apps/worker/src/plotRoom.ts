@@ -85,6 +85,7 @@ interface RoomContext {
 export class PlotRoom implements DurableObject {
   private cachedState: PlotState | null = null;
   private readonly cursors = new Map<BuilderSlot, BuilderCursorState>();
+  private readonly pendingCursors = new Set<BuilderSlot>();
   private readonly lastCursorBroadcastAt = new Map<BuilderSlot, number>();
 
   constructor(
@@ -905,12 +906,6 @@ export class PlotRoom implements DurableObject {
       case 'cursor_move': {
         if (msg.slot !== boundSlot) return;
         const nowMs = Date.now();
-        const prevMs = this.lastCursorBroadcastAt.get(boundSlot) ?? 0;
-        if (nowMs - prevMs < CURSOR_MIN_INTERVAL_MS) {
-          return;
-        }
-        this.lastCursorBroadcastAt.set(boundSlot, nowMs);
-
         const rotation = isValidRotation(msg.rotation) ? msg.rotation : 0;
         const grid = msg.grid === null ? null : isValidGridCoord(msg.grid) ? msg.grid : null;
         const cursor: BuilderCursorState = {
@@ -922,6 +917,16 @@ export class PlotRoom implements DurableObject {
           updatedAt: new Date(nowMs).toISOString(),
         };
         this.cursors.set(boundSlot, cursor);
+        // Coalesce rapid moves but always deliver the last pickup or release.
+        if (this.pendingCursors.has(boundSlot)) return;
+        const sinceLast = nowMs - (this.lastCursorBroadcastAt.get(boundSlot) ?? 0);
+        if (sinceLast < CURSOR_MIN_INTERVAL_MS) {
+          this.pendingCursors.add(boundSlot);
+          await new Promise(resolve => setTimeout(resolve, CURSOR_MIN_INTERVAL_MS - sinceLast));
+          this.pendingCursors.delete(boundSlot);
+          if (!this.cursors.has(boundSlot)) return;
+        }
+        this.lastCursorBroadcastAt.set(boundSlot, Date.now());
         this.broadcastPresence();
         return;
       }
