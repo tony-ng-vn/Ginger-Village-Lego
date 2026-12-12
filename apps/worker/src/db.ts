@@ -258,55 +258,53 @@ export async function syncPublicHouseFromPlotState(
   return getPublicHouseById(db, state.publicId);
 }
 
+function sampleWithReactions(sample: PublicHouse, delta?: SeededReactionRow | null): PublicHouse {
+  if (!delta) return sample;
+  return {
+    ...sample,
+    reactionCounts: {
+      doorbell: sample.reactionCounts.doorbell + delta.doorbell_delta,
+      snowSparkles: sample.reactionCounts.snowSparkles + delta.snow_sparkles_delta,
+    },
+  };
+}
+
 export async function listPublicHouses(
   db: D1Database,
-  options: { limit: number; offset: number },
+  { limit, offset }: { limit: number; offset: number },
 ): Promise<{ readonly houses: readonly PublicHouse[]; readonly nextCursor: string | null }> {
   await ensureSchema(db);
 
-  const [publishedRes, seededReactionRes] = await Promise.all([
-    db
-      .prepare(
-        `SELECT public_id, title, slot_a_nickname, slot_b_nickname,
-                is_published, stage, mode, lights_on_finale, bricks_json,
-                doorbell_count, snow_sparkles_count, published_at
-         FROM public_houses
-         WHERE is_published = 1
-         ORDER BY published_at DESC, public_id ASC`,
-      )
-      .all<PublicHouseRow>(),
-    db
-      .prepare(
-        `SELECT public_id, doorbell_delta, snow_sparkles_delta
-         FROM seeded_house_reactions`,
-      )
-      .all<SeededReactionRow>(),
+  const [published, reactions] = await Promise.all([
+    db.prepare(
+      `SELECT public_id, title, slot_a_nickname, slot_b_nickname,
+              is_published, stage, mode, lights_on_finale, bricks_json,
+              doorbell_count, snow_sparkles_count, published_at
+       FROM public_houses
+       WHERE is_published = 1
+       ORDER BY published_at DESC, public_id ASC
+       LIMIT ?1 OFFSET ?2`,
+    ).bind(limit, offset).all<PublicHouseRow>(),
+    db.prepare(
+      'SELECT public_id, doorbell_delta, snow_sparkles_delta FROM seeded_house_reactions',
+    ).all<SeededReactionRow>(),
   ]);
 
-  const seededDeltas = new Map<string, SeededReactionRow>();
-  for (const row of seededReactionRes.results) {
-    seededDeltas.set(row.public_id, row);
+  // Samples follow every published home. Only a page that starts inside the
+  // samples needs to count the rows we skipped.
+  const houses = published.results.map(rowToPublicHouse);
+  let start = 0;
+  if (offset && !houses.length) {
+    const total = await db.prepare('SELECT count(*) AS total FROM public_houses WHERE is_published = 1')
+      .first<number>('total');
+    start = Math.max(0, offset - (total ?? 0));
   }
-
-  const publishedHouses: PublicHouse[] = publishedRes.results.map(rowToPublicHouse);
-  const seededHouses: PublicHouse[] = SEEDED_SAMPLE_HOUSES.map((sample) => {
-    const delta = seededDeltas.get(sample.publicId);
-    if (!delta) return sample;
-    return {
-      ...sample,
-      reactionCounts: {
-        doorbell: sample.reactionCounts.doorbell + delta.doorbell_delta,
-        snowSparkles: sample.reactionCounts.snowSparkles + delta.snow_sparkles_delta,
-      },
-    };
-  });
-
-  const combined = [...publishedHouses, ...seededHouses];
-  const slice = combined.slice(options.offset, options.offset + options.limit);
-  const nextOffset = options.offset + slice.length;
-  const nextCursor = nextOffset < combined.length ? String(nextOffset) : null;
-
-  return { houses: slice, nextCursor };
+  const samples = SEEDED_SAMPLE_HOUSES.slice(start, start + limit - houses.length);
+  for (const sample of samples) {
+    houses.push(sampleWithReactions(sample, reactions.results.find(r => r.public_id === sample.publicId)));
+  }
+  const more = start + samples.length < SEEDED_SAMPLE_HOUSES.length;
+  return { houses, nextCursor: more ? String(offset + houses.length) : null };
 }
 
 export async function getPublicHouseById(
@@ -327,14 +325,7 @@ export async function getPublicHouseById(
       .bind(publicId)
       .first<SeededReactionRow>();
 
-    if (!delta) return sample;
-    return {
-      ...sample,
-      reactionCounts: {
-        doorbell: sample.reactionCounts.doorbell + delta.doorbell_delta,
-        snowSparkles: sample.reactionCounts.snowSparkles + delta.snow_sparkles_delta,
-      },
-    };
+    return sampleWithReactions(sample, delta);
   }
 
   const row = await db
