@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.33.1
+
+2026-12-12
+
+**Performance**
+
+- The book draws upcoming pieces from the same models you pick up, so you can keep turning pages if a picture download fails.
+
+---
+
 ## v0.33.0
 
 2026-12-12
