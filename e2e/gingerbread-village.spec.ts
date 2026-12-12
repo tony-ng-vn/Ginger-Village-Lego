@@ -414,7 +414,26 @@ test.describe('Gingerbread Village End-to-End Journeys', () => {
     await expect(noahPage.getByTestId('keepsake-modal')).toHaveCount(0);
 
     await placePiece(noahPage);
-    await buildTogether(miaPage, noahPage, 21, 114);
+    await buildTogether(miaPage, noahPage, 21, 90);
+    const pair = [miaPage, noahPage];
+    for (const page of pair) {
+      await expect(page.getByTestId('book-step')).toHaveText('Step 91 of 115');
+      await page.getByTestId('pick-brick').press('Enter');
+    }
+    for (const page of pair) {
+      await expect(page.getByTestId('heart-A')).toHaveText('Mia');
+      await expect(page.getByTestId('heart-B')).toHaveText('Noah');
+      await expect(page.getByTestId('heart-A')).toBeVisible();
+      await expect(page.getByTestId('heart-B')).toBeVisible();
+    }
+    await noahPage.getByTestId('place-brick').click();
+    await expect(noahPage.getByTestId('waiting')).toBeVisible();
+    await expect(miaPage.getByTestId('heart-B')).toHaveAttribute('data-grip', 'ready');
+    await expect(miaPage.getByTestId('heart-A')).toHaveAttribute('data-grip', 'held');
+    await expect(noahPage.getByTestId('pick-brick')).toHaveCount(0);
+    await miaPage.getByTestId('place-brick').press('Enter');
+    await Promise.all(pair.map(page => expect(page.getByTestId('heart-lit')).toBeVisible()));
+    await buildTogether(miaPage, noahPage, 92, 114);
     await placePiece(noahPage);
     await expect(noahPage.getByTestId('waiting')).toBeVisible();
     await expect(miaPage.getByTestId('lights-on-finale-banner')).toHaveCount(0);
