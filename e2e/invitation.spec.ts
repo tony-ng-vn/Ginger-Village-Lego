@@ -54,3 +54,26 @@ test('a phone retries the same invitation and recovers its seat after reconnecti
   await expect(page.getByText('Aya away')).toBeVisible();
   expect(new URL(page.url()).pathname).toBe('/plot/' + pairKey);
 });
+
+test('a broken invitation gives a way back without exposing the key', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto('/');
+  await expect(page.getByTestId('start-house-btn')).toBeVisible();
+  // A messaging app can cut a link in the middle of an escape sequence.
+  await page.evaluate(() => {
+    history.pushState({}, '', '/plot/incomplete%');
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  });
+  const back = page.getByRole('button', { name: 'Back to clearing' });
+  expect(errors).toEqual([]);
+  await expect(back).toBeVisible({ timeout: 2500 });
+  await back.click();
+  await expect(page.getByTestId('start-house-btn')).toBeVisible();
+
+  await page.goto('/plot/unknown-invitation-key');
+  await expect(back).toBeVisible();
+  await expect(page.getByRole('status')).toContainText('full invitation');
+  await expect(page.getByText('unknown-invitation-key')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0);
+});
