@@ -441,6 +441,7 @@ export function PlotScene({
           <BrickMesh
             key={brick.brickId}
             brickKind={brick.brickKind}
+            hearthLit={hearthLit}
             grid={brick.grid}
             rotation={brick.rotation}
             colorVariant={brick.colorVariant}
