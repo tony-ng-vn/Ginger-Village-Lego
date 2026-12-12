@@ -52,21 +52,17 @@ describe('pixelTextures, audio, and 3D coordinates', () => {
     expect(cozyAudio.setMuted(true)).toBe(true);
   });
 
-  it('ends the walk with the heart chord once and skips it if a builder mutes the song', () => {
+  it('ends the walk on its closing beat and stops the song when a builder mutes', () => {
     vi.useFakeTimers();
-    const chord = vi.spyOn(cozyAudio, 'playWindowChord');
     try {
       cozyAudio.playLightsOnFinale();
       vi.advanceTimersByTime(5200);
-      expect(chord).not.toHaveBeenCalled();
+      expect(vi.getTimerCount()).toBe(1);
       vi.advanceTimersByTime(1700);
-      expect(chord).toHaveBeenCalledTimes(1);
       expect(vi.getTimerCount()).toBe(0);
       cozyAudio.playLightsOnFinale();
       vi.advanceTimersByTime(1000);
       cozyAudio.setMuted(true);
-      vi.advanceTimersByTime(8000);
-      expect(chord).toHaveBeenCalledTimes(1);
       expect(vi.getTimerCount()).toBe(0);
     } finally {
       cozyAudio.setMuted(true);

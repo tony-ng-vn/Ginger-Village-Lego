@@ -160,6 +160,73 @@ it.each([
   expect(vi.getTimerCount()).toBe(0);
 });
 
+it('centers the two pitches over a soft low C after the recorded window snap', async () => {
+  await cozyAudio.preload();
+  vi.useFakeTimers();
+
+  const take = recordedTake('join', 0, 4);
+  expect(cozyAudio.playContact('join', 4)).toBe(take.lockMs);
+  const ctx = TestAudioContext.latest;
+  const gainsBeforeChord = ctx.createGain.mock.calls.length;
+  const pansBeforeChord = ctx.createStereoPanner.mock.calls.length;
+  cozyAudio.playWindowChord();
+
+  expect(ctx.createBufferSource).toHaveBeenCalledOnce();
+  expect(ctx.createBufferSource.mock.results[0]?.value.start)
+    .toHaveBeenCalledExactlyOnceWith(0, take.offset, take.duration);
+  expect(vi.getTimerCount()).toBe(0);
+
+  const notes = ctx.createOscillator.mock.results.map(({ value }) => value.frequency.setValueAtTime.mock.calls[0]!);
+  const [bass, ruby, mint, third, fifth] = [130.81, 523.25, 783.99, 329.63, 392].map(pitch =>
+    notes.find(([frequency]) => Math.abs(frequency - pitch) < 0.01)?.[1] ?? 0,
+  );
+  expect(bass).toBeGreaterThanOrEqual(ctx.currentTime + take.lockMs / 1000);
+  expect(ruby).toBeGreaterThan(bass!);
+  expect(mint).toBeGreaterThan(ruby!);
+  expect(mint).toBeLessThan(ctx.currentTime + 0.13);
+  expect(third).toBeGreaterThan(mint!);
+  expect(fifth).toBeGreaterThan(third!);
+  expect(ctx.createStereoPanner.mock.results.slice(pansBeforeChord).every(({ value }) => value.pan.value === 0))
+    .toBe(true);
+
+  // The sum of the voice peaks bounds the level even when the chord folds down to mono.
+  const peaks = ctx.createGain.mock.results.slice(gainsBeforeChord).flatMap(({ value }) => {
+    const node = value as ReturnType<TestAudioContext['createGain']>;
+    return node.gain.linearRampToValueAtTime.mock.calls.map(([level]) => level);
+  });
+  expect(peaks.reduce((sum, level) => sum + level, 0)).toBeLessThan(0.145);
+});
+
+it.each(['muted', 'interrupted'] as const)(
+  'skips window cues while %s and waits for a fresh cue when audio returns',
+  state => {
+    cozyAudio.playWindowNote(true);
+    const ctx = TestAudioContext.latest;
+    const firstVoice = ctx.createOscillator.mock.calls.length;
+    const mix = ctx.createGain.mock.results.find(({ value }) =>
+      value.connect.mock.calls.some(([destination]: [object]) => destination === ctx.destination),
+    )?.value;
+
+    if (state === 'muted') {
+      cozyAudio.setMuted(true);
+      expect(mix?.gain.setTargetAtTime).toHaveBeenCalledWith(0, ctx.currentTime, expect.any(Number));
+    } else {
+      ctx.changeState('interrupted' as AudioContextState);
+      expect(mix?.disconnect).toHaveBeenCalledOnce();
+    }
+    cozyAudio.playWindowNote(false);
+    cozyAudio.playWindowChord();
+    expect(ctx.createOscillator).toHaveBeenCalledTimes(firstVoice);
+    expect(ctx.resume).not.toHaveBeenCalled();
+
+    if (state === 'muted') cozyAudio.setMuted(false);
+    else ctx.changeState('running');
+    expect(ctx.createOscillator).toHaveBeenCalledTimes(firstVoice);
+    cozyAudio.playWindowChord();
+    expect(ctx.createOscillator.mock.calls.length).toBeGreaterThan(firstVoice);
+  },
+);
+
 it('gives each gesture a short, quiet musical reply in both builder voices', () => {
   cozyAudio.unlock();
   const ctx = TestAudioContext.latest;
