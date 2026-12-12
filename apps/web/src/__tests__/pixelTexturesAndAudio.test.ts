@@ -38,7 +38,9 @@ describe('pixelTextures, audio, and 3D coordinates', () => {
     expect(texA.colorSpace).toBe(THREE.SRGBColorSpace);
   });
 
-  it('keeps Web Audio synthesizer safe in headless environments and muted by default', () => {
+  it('keeps Web Audio synthesizer safe in headless environments and respects mute before any interaction', () => {
+    expect(cozyAudio.isMuted()).toBe(false);
+    cozyAudio.setMuted(true);
     expect(cozyAudio.isMuted()).toBe(true);
     expect(() => cozyAudio.playBrickSnap()).not.toThrow();
     expect(() => cozyAudio.playDoorbell()).not.toThrow();
