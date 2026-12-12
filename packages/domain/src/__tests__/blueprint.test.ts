@@ -87,6 +87,18 @@ describe('Canonical Brick Catalog & 4-Stage Balanced Split Kit Blueprint', () =>
     expect(step.B).toBeNull();
   });
 
+  it('lets either builder fit the first half of the attic window', () => {
+    const first = CANONICAL_BLUEPRINT.findIndex((part) => part.brickKind === 'heart_left');
+    expect(first).toBeGreaterThan(0);
+    const placed = CANONICAL_BLUEPRINT.slice(0, first);
+    const step = getBuildStep(placed, 3)!;
+    expect(step.A?.brickKind).toBe('heart_left');
+    expect(step.B?.brickKind).toBe('heart_right');
+    const { x, y, z } = step.A!.grid;
+    expect(step.B!.grid).toEqual({ x: x + 2, y, z });
+    expect(getBuildStep([...placed, step.B!], 3)?.A).toEqual(step.A);
+  });
+
   it('balances structure and decor within one piece per stage', () => {
     const stages: StageNumber[] = [1, 2, 3, 4];
 
