@@ -1,6 +1,9 @@
+import { pickupFeet, station } from './builderWalk';
 import { MathUtils, Vector3 } from 'three';
 
 const { lerp, smoothstep } = MathUtils;
+const left = station(-1, false, false, false);
+const right = station(1, false, false, false);
 
 // Keep the doorway on the same sightline as the heart between the builders.
 export function openingFrame(width: number, height: number) {
@@ -26,9 +29,9 @@ export function opening(seconds: number, still: boolean) {
     const sway = Math.sin(approach * Math.PI * 4);
     const y = 1.04 + .042 * sway - .061 * pulse + .082 * lift;
     const yaw = -side * (.59 + approach * .41 + .043 * sway - lift * .09);
+    const position = new Vector3(side * x, y, .92 + .11 * lift);
     return {
-      position: new Vector3(side * x, y, .92 + .11 * lift),
-      yaw,
+      position, yaw, feet: pickupFeet(side < 0 ? left : right, position, yaw),
       turn: -side * .23 * (1 - approach),
       roll: side * (.068 * sway + .058 * (1 - approach)),
     };

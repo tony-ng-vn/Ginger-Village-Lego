@@ -43,7 +43,7 @@ export function builderAt(load: Load, base: Station): Stance {
   return { x: base.x, y: 0, z: base.z, yaw: base.yaw, bend: 0 };
 }
 
-function pickupFeet(base: Station, position: Vector3, yaw: number): Stance {
+export function pickupFeet(base: Station, position: Vector3, yaw: number): Stance {
   const offset = base.size * .88;
   return {
     x: position.x - Math.sin(yaw) * offset, y: 0,
