@@ -209,7 +209,8 @@
   justify-content: center;
   min-width: 0;
   gap: 7px;
-  background: radial-gradient(ellipse at 20% 5%, #fffeef, transparent 80%),
+  --page-light: linear-gradient(#fffeef99, #fffeef00 80%);
+  background: var(--page-light),
     linear-gradient(90deg, #f6e2c2, var(--paper) 6% 78%, #f6e6ca 90%, #d9bb97);
   border-radius: 10px 14px 3px 8px;
   padding: 14px clamp(12px, 3vw, 23px);
@@ -219,7 +220,7 @@
 
 .action {
   touch-action: none;
-  background: radial-gradient(ellipse at 80% 5%, #fffeef, transparent 81%),
+  background: var(--page-light),
     linear-gradient(90deg, #ccac86, #f4e2c4 10%, var(--paper) 21% 96%, #f1d8b3);
   border-radius: 14px 10px 8px 3px;
   text-align: center;
