@@ -237,6 +237,8 @@ export interface ReactionCounts {
 }
 
 export interface PlotState {
+  // Older rooms predate revisions. A claim or a note edit need not create a replay event.
+  readonly revision?: number;
   readonly plotId: string;
   readonly publicId: string;
   readonly pairKeyHash: string | null;
@@ -276,6 +278,7 @@ export interface StageProgressSummary {
 }
 
 export interface BuilderPlotView {
+  readonly revision?: number;
   readonly plotId: string;
   readonly publicId: string;
   readonly viewerSlot: BuilderSlot;
@@ -328,6 +331,7 @@ export type DomainErrorCode =
   | 'TARGET_OCCUPIED'
   | 'TARGET_BRICK_MISMATCH'
   | 'TARGET_GRID_MISMATCH'
+  | 'BRICK_ID_IN_USE'
   | 'BRICK_NOT_FOUND'
   | 'BRICK_REMOVE_FORBIDDEN'
   | 'RECOLOR_ONLY_IN_FREE_REMIX'

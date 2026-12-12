@@ -1,5 +1,5 @@
 import {
-  isValidEmoteKind, projectPlotForBuilder, isValidGridCoord, readCursor,
+  isValidEmoteKind, projectPlotForBuilder, roomChanges, isValidGridCoord, readCursor,
   type BuilderCursorState, type BuilderSlot, type HandSignal, type PlotState, type WsServerMessage,
 } from '@gingerbread/domain';
 import type { Env } from './env.js';
@@ -91,7 +91,7 @@ function readHand(slot: BuilderSlot, value: unknown): Hand {
 }
 
 export async function syncBrowser(request: Request, env: Env, id: string) {
-  const body = await request.json<{ slot: BuilderSlot; after: number; session?: string; version?: string; heartbeat?: boolean; hand?: unknown }>()
+  const body = await request.json<{ slot: BuilderSlot; after: number; changes?: boolean; session?: string; version?: string; heartbeat?: boolean; hand?: unknown }>()
     .catch(() => null);
   const slot = body?.slot;
   const privacy = { isPrivate: true };
@@ -133,11 +133,16 @@ export async function syncBrowser(request: Request, env: Env, id: string) {
   }
   if ('body' in room) {
     const state = await room.json<PlotState>();
-    const plot = projectPlotForBuilder(state, slot);
-    const events = state.events.filter(event => event.seq > body.after);
-    messages.push(events.length
-      ? { type: 'event_applied', plot, events }
-      : { type: 'snapshot', plot, onlineSlots });
+    const changes = body.changes === true ? roomChanges(state, slot, body.after) : null;
+    if (changes) {
+      messages.push({ type: 'changes', changes });
+    } else {
+      const plot = projectPlotForBuilder(state, slot);
+      const events = state.events.filter(event => event.seq > body.after);
+      messages.push(events.length
+        ? { type: 'event_applied', plot, events }
+        : { type: 'snapshot', plot, onlineSlots });
+    }
   }
   const offer = partner?.signal;
   const signal = offer && offer.to !== body.session ? { id: offer.id } : offer;

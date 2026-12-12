@@ -1,3 +1,4 @@
+import { RoomUpdates } from './roomUpdates';
 import { handLink } from './handLink';
 import type { BuilderSlot, HandSignal, WsClientMessage, WsServerMessage } from '@gingerbread/domain';
 
@@ -12,6 +13,7 @@ export function browserSync(
   pairKey: string, slot: BuilderSlot, initialSeq: number, receive: (message: WsServerMessage) => void,
   onReconnecting?: (waiting: boolean) => void,
 ) {
+  const updates = new RoomUpdates();
   let after = initialSeq;
   let version: string | undefined;
   let lastPresence = '';
@@ -152,7 +154,7 @@ export function browserSync(
     reading = !heartbeat;
     try {
       const result = await checkRoom({
-        slot, after, version, heartbeat, session: link?.signal.id,
+        slot, after, version, changes: updates.ready || undefined, heartbeat, session: link?.signal.id,
         hand: heartbeat ? { cursor, gesture: sentGesture ?? lastPing, signal: link?.signal } : undefined,
       }, { signal: controller.signal });
       if (!result.ok) throw new Error('Room unavailable');
@@ -171,7 +173,13 @@ export function browserSync(
         fastChecksUntil = Date.now() + 2200;
       }
       if (!parked) link?.discover(data.signal);
-      for (let message of data.messages) {
+      for (const raw of data.messages) {
+        let message = updates.read(raw);
+        if (!message) {
+          version = undefined;
+          refreshPending = true;
+          return;
+        }
         if ((message.type === 'snapshot' || message.type === 'presence_update') &&
           (link?.connected ? peerAway : parked)) {
           message = { ...message, onlineSlots: [slot] };

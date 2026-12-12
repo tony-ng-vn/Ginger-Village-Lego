@@ -245,6 +245,13 @@ export function placeBrick(
   state: PlotState,
   command: PlaceBrickCommand,
 ): DomainResult<PlotTransition> {
+  // Replay, removals and recolors all identify a piece by this id.
+  if (state.placedBricks.some(brick => brick.brickId === command.brickId)) {
+    return {
+      ok: false,
+      error: { code: 'BRICK_ID_IN_USE', message: 'That piece is already in the house.' },
+    };
+  }
   const brickDef = getBrickDefinition(command.brickKind);
   if (!brickDef) {
     return {

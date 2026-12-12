@@ -558,6 +558,17 @@ export function projectPlotForBuilder(state: PlotState, viewerSlot: BuilderSlot)
   const lastSeenSeq = viewerProfile?.lastSeenSeq ?? 0;
 
   return {
+    ...projectRoomDetails(state, viewerSlot),
+    placedBricks: state.placedBricks.map((brick) => ({ ...brick, grid: { ...brick.grid } })),
+    stageProgress: getStageProgress(state.placedBricks, state.stage, state.mode),
+    unseenReplayEvents: getUnseenReplayEvents(state.events, viewerSlot, lastSeenSeq),
+  };
+}
+
+// Full and incremental replies must make exactly the same privacy decisions.
+export function projectRoomDetails(state: PlotState, viewerSlot: BuilderSlot) {
+  return {
+    revision: state.revision ?? 0,
     plotId: state.plotId,
     publicId: state.publicId,
     viewerSlot,
@@ -572,12 +583,9 @@ export function projectPlotForBuilder(state: PlotState, viewerSlot: BuilderSlot)
       A: state.builders.A ? { ...state.builders.A } : null,
       B: state.builders.B ? { ...state.builders.B } : null,
     },
-    placedBricks: state.placedBricks.map((brick) => ({ ...brick, grid: { ...brick.grid } })),
     surprises: state.surprises.map((surprise) =>
       projectSurpriseForBuilder(surprise, viewerSlot, state.lightsOnFinaleTriggered),
     ),
-    stageProgress: getStageProgress(state.placedBricks, state.stage, state.mode),
-    unseenReplayEvents: getUnseenReplayEvents(state.events, viewerSlot, lastSeenSeq),
     latestSeq: state.latestSeq,
     reactionCounts: { ...state.reactionCounts },
     createdAt: state.createdAt,

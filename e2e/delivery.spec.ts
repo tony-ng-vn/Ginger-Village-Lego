@@ -69,3 +69,30 @@ test('a stalled placement leaves one piece to retry in the book', async ({ page,
   await expect(page.getByText('Tap again')).toHaveCount(0);
   expect(attempts).toBe(2);
 });
+
+test('a late brick receipt keeps the title the other builder just saved', async ({ page, request }) => {
+  const create = await request.post('/api/plots', { data: { nickname: 'Ruby' } });
+  const { pairKey } = await create.json();
+  const room = '/api/plots/' + pairKey;
+  await request.post(room + '/claim', { data: { slot: 'B', nickname: 'Mint' } });
+  await page.goto('/plot/' + pairKey);
+  await page.getByTestId('pick-builder-a-btn').click();
+  const title = page.getByText('Mint Cottage', { exact: true });
+  await page.route('**/commands', async route => {
+    const saved = await route.fetch();
+    expect(saved.ok()).toBe(true);
+    const rename = await request.post(room + '/publish', { data: {
+      slot: 'B', title: 'Mint Cottage', isPublished: false,
+    } });
+    expect(rename.ok()).toBe(true);
+    await expect(title).toBeVisible({ timeout: 3000 });
+    await route.fulfill({ response: saved });
+  });
+  await page.getByTestId('pick-brick').click();
+  const receipt = page.waitForResponse('**/commands');
+  await page.getByTestId('place-brick').click();
+  await (await receipt).finished();
+  await page.getByTestId('waiting').waitFor();
+  await page.evaluate(() => new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
+  await expect(title).toBeVisible({ timeout: 500 });
+});

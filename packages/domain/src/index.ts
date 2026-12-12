@@ -7,3 +7,4 @@ export * from './state.js';
 export * from './samples.js';
 export * from './soloDemo.js';
 export * from './protocol.js';
+export * from './changes.js';
