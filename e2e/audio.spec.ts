@@ -1,5 +1,33 @@
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import { assertWebGLCanvasRendered } from './helpers';
+
+test('the first gesture loads a smaller recording with every original sample', async ({ page }) => {
+  const recordings: string[] = [];
+  page.on('request', req => {
+    if (req.resourceType() === 'fetch' && req.url().includes('brick-foley')) recordings.push(req.url());
+  });
+  await page.goto('/');
+  await page.getByTestId('start-house-btn').waitFor();
+  expect(recordings).toEqual([]);
+  const loaded = page.waitForResponse(res => recordings.includes(res.url()));
+  await page.getByTestId('start-house-btn').click();
+  const bytes = await (await loaded).body();
+  const master = readFileSync('apps/web/src/assets/brick-foley.wav');
+  const offset = master.indexOf('data') + 8;
+  expect(bytes.length).toBeLessThan(master.length / 2);
+
+  const actual = await page.evaluate(async data => {
+    const ctx = new OfflineAudioContext(1, 1, 44100);
+    const bank = await ctx.decodeAudioData(Uint8Array.from(atob(data), ch => ch.charCodeAt(0)).buffer);
+    const pcm = Int16Array.from(bank.getChannelData(0), value => Math.round(value * 32768));
+    return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', pcm.buffer)));
+  }, bytes.toString('base64'));
+  const original = master.subarray(offset, offset + master.readUInt32LE(offset - 4));
+  expect(actual).toEqual(Array.from(createHash('sha256').update(original).digest()));
+  expect(recordings).toHaveLength(1);
+});
 
 test('mute cuts off the doorbell before its second note, even after a quick unmute', async ({ page }) => {
   await page.addInitScript(() => {
