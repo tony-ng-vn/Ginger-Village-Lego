@@ -152,3 +152,37 @@ test('a creator can share the new house without storage or a second room read', 
   await expect(page.getByTestId('waiting')).toBeVisible();
   expect(extraReads).toBe(0);
 });
+
+test('a blocked clipboard selects the invitation and never falsely reports a copy', async ({ page }) => {
+  await page.addInitScript(() => {
+    let blocked = true;
+    Object.defineProperty(navigator, 'clipboard', { value: {
+      async writeText(text: string) {
+        if (blocked) {
+          blocked = false;
+          throw new DOMException('Clipboard unavailable', 'NotAllowedError');
+        }
+        Reflect.set(window, 'copiedLink', text);
+      },
+    } });
+    document.execCommand = () => false;
+  });
+  await page.goto('/');
+  await page.getByTestId('start-house-btn').click();
+  await page.getByTestId('create-nickname-input').fill('Sky');
+  await page.getByTestId('create-plot-submit').click();
+  const copy = page.getByTestId('pair-link-copy-btn');
+  const link = page.getByTestId('pair-link-input');
+  await copy.click();
+  await expect(page.getByRole('dialog')).toContainText('Copy the selected link', { timeout: 1800 });
+  await expect(copy).toHaveText('Copy invitation');
+  await expect(link).toBeFocused();
+  expect(await link.evaluate((el: HTMLInputElement) =>
+    el.selectionStart === 0 && el.selectionEnd === el.value.length)).toBe(true);
+  await copy.click();
+  await expect(copy).toHaveText('Copied');
+  expect(await page.evaluate(() => Reflect.get(window, 'copiedLink') === location.href)).toBe(true);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByTestId('pick-brick')).toBeFocused();
+});
