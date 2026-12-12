@@ -21,6 +21,16 @@ import type {
 // Shared Protocol Constants & Validation Helpers
 // ============================================================================
 
+// A copied invitation may end halfway through an encoded character.
+export function readPairKey(segment: string): string | null {
+  try {
+    const key = decodeURIComponent(segment);
+    return /^[A-Za-z0-9_-]{16,128}$/.test(key) ? key : null;
+  } catch {
+    return null;
+  }
+}
+
 export const MAX_SURPRISE_PHOTO_BYTES = 1_572_864; // 1.5 MiB hard ceiling
 export const ALLOWED_PHOTO_MIME_TYPES = [
   'image/jpeg',
