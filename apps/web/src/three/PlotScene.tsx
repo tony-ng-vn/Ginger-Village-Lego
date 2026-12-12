@@ -50,7 +50,7 @@ import { gridToWorldCenter, studToWorldCenter, worldToGridCell, type SceneFrame 
 export type WorkspaceToolMode = 'build' | 'remove' | 'recolor' | 'surprise' | 'ping';
 
 export interface PlotSceneProps {
-  porch?: SceneFrame;
+  space?: SceneFrame;
   hand: Hand;
   pending: React.RefObject<string>;
   step: ReturnType<typeof getBuildStep>;
@@ -195,7 +195,7 @@ function PlotBaseplate({
 }
 
 export function PlotScene({
-  porch,
+  space,
   hand,
   step,
   take,
@@ -304,7 +304,7 @@ export function PlotScene({
         movingShadows={Boolean(heart.frame || guidedTarget || partnerCursor?.grid || activeEmotes.length || movingBricks)}
       />
       <Snowfall count={355} spreadX={33} spreadZ={30} height={22} isNight={isNight} />
-      <BookCamera porch={porch} heart={Boolean(heart.frame)} section={view.section} rear={view.rear} />
+      <BookCamera space={space} joining={heart.frame?.joining} section={view.section} rear={view.rear} />
       <WinterClearing
         tracks={grips}
         press={press}

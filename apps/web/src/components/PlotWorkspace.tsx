@@ -520,7 +520,6 @@ export function PlotWorkspace({
   const nightClass = isNight ? 'night-theme' : '';
   const done = plot.mode === 'free_remix';
   const welcoming = done && !lastDelivery && !isReplaying && !customizing && toolMode === 'build';
-  const { view, frame } = useSceneFrame(welcoming);
   const other = step?.[partnerSlot];
   const partnerPiece = partnerOnline && !isReplaying && other && other.targetId === partnerCursor?.targetId
     ? other : null;
@@ -528,6 +527,8 @@ export function PlotWorkspace({
 
   const heart = useHeartPage(step, displayedBricks, plot, Boolean(held),
     partnerHolding && partnerOnline, !isReplaying && toolMode === 'build');
+  const framing = welcoming || Boolean(heart.frame);
+  const { view, frame } = useSceneFrame(framing);
 
   return (
     <div className="app-shell" data-testid="plot-workspace">
@@ -535,7 +536,7 @@ export function PlotWorkspace({
       <div className="canvas-layer">
         <CanvasErrorBoundary fallbackTitle="Plot 3D Diorama Unavailable">
           <PlotScene
-            porch={welcoming ? frame : undefined}
+            space={framing ? frame : undefined}
             heart={heart}
             viewerName={plot.builders[plot.viewerSlot]?.nickname ?? 'You'}
             hand={hand}
@@ -783,7 +784,7 @@ export function PlotWorkspace({
           </div>
         </header>
 
-        {welcoming && <div ref={view} className="scene-space" />}
+        {framing && <div ref={view} className="scene-space" />}
         {isReplaying ? (
           <div className="note hud-interactive" data-testid="replay-banner">
             {partnerName} built while you were away. {replayStepIndex}/{replayTotalSteps}

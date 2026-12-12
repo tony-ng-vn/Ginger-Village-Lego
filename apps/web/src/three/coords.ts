@@ -135,6 +135,20 @@ export interface SceneFrame {
   bottom: number;
 }
 
+// The held halves reach higher than the roof. Leave room for the names over
+// the hats, then come closer once both seats have committed their pieces.
+export function windowFrame(width: number, height: number, frame: SceneFrame, joining: boolean) {
+  const focal = height / (2 * Math.tan(MathUtils.degToRad(20)));
+  const space = Math.max(88, frame.bottom - frame.top - 40);
+  const focus = new Vector3(0, joining ? 5.65 : 4.8, 4);
+  const distance = Math.max(
+    16.8, (joining ? 14.3 : 16.8) * height / width,
+    3 + (joining ? 9.1 : 11.3) * focal / space,
+  );
+  const eye = new Vector3(0, .22, .976).multiplyScalar(distance).add(focus);
+  return { eye, focus, offset: (height - frame.top - frame.bottom) / 2 - 6 };
+}
+
 // At the gate the boots are closest to the camera. At the door the chimney
 // occupies more of the shot. Ease between the two fits instead of chasing each step.
 export function porchFrame(start: number, width: number, height: number, frame: SceneFrame, seconds: number) {
