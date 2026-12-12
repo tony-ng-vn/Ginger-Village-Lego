@@ -36,6 +36,16 @@ export function observe({ relay, drag }) {
   };
   const attributeFilter = ['data-holding', 'data-connection'];
   if (drag) {
+    let pickup;
+    document.addEventListener('pointerdown', event => {
+      pickup = event.target.closest('[data-testid="pick-brick"]') ? event : undefined;
+    }, true);
+    document.addEventListener('pointermove', event => {
+      if (!pickup || !event.buttons || event.pointerId !== pickup.pointerId) return;
+      if (Math.hypot(event.clientX - pickup.clientX, event.clientY - pickup.clientY) < 7) return;
+      pickup = undefined;
+      mark('move');
+    }, true);
     states.drag = '.hand-name[data-grip="drag"]';
     attributeFilter.push('data-grip');
   }

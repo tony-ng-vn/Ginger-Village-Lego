@@ -95,7 +95,7 @@ function summary({ settings, pages, rows }) {
       missingHandSignals: 2 * settings.steps - seen.length,
       normalTurns: stats(pageDelays.filter((_, i) => i !== 90 && i !== 114)),
       remoteDrag: settings.drag ? stats(pairs.flatMap(([p, q]) =>
-        matchingEvents(p, pick, 'drag', q).map(({ time, end }) => end - time))) : undefined,
+        matchingEvents(p, 'move', 'drag', q).map(({ time, end }) => end - time))) : undefined,
       pickupToLift: stats(pairs.flatMap(([p]) => durations(p, pick, 'end:pick'))),
       pickupToTarget: stats(pairs.flatMap(([p]) => durations(p, pick, 'place'))),
       pickupToPartner: stats(seen.map(signal => signal.delay)),
