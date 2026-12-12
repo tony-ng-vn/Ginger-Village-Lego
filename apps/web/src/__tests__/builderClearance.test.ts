@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 import { BRICK_CATALOG_BY_KIND, CANONICAL_BLUEPRINT, getRotatedFootprint } from '@gingerbread/domain';
 import { bookView, frameBook, gridToWorldCenter } from '../three/coords';
 import { Box3, PerspectiveCamera, Ray, Vector3 } from 'three';
+import { BuilderTrack } from '../three/builderTrack';
 import { builderAt, delivery, liftPiece, station, walkHome, wideTable } from '../three/builderWalk';
 
 it('keeps the builder outside the wall when putting in a pane, looking at it from either side', () => {
@@ -74,6 +75,26 @@ it('takes the back lights around the house, then returns by the same side', () =
       const feet = home.at(frame / 60 * home.duration);
       if (Math.abs(load.position.z) < 4.2) expect(load.position.x * side).toBeGreaterThan(5);
       if (Math.abs(feet.z) < 4.2) expect(feet.x * side).toBeGreaterThan(5);
+    }
+  }
+});
+
+it('leaves room for both hats when the builders walk beside the plate on a tablet', () => {
+  for (const [width, height] of [[768, 1024], [820, 1180], [900, 1120]] as const) {
+    const camera = new PerspectiveCamera(40, width / height, .4, 180);
+    for (const section of [1, 2, 3]) {
+      frameBook(camera, bookView(section, width, height), false, width, height);
+      camera.updateMatrixWorld();
+      for (const side of [-1, 1]) {
+        const track = new BuilderTrack(side);
+        track.moveTo(station(side, wideTable(width, height), false, false));
+        const now = performance.now();
+        for (let ms = 0; ms <= 10000; ms += 250) {
+          const { feet } = track.sample(now + ms, false);
+          const brim = new Vector3(feet.x + side * .8, 2.22, feet.z + .25).project(camera);
+          expect(Math.abs(brim.x), [width, section, side, ms].join('/')).toBeLessThan(.985);
+        }
+      }
     }
   }
 });
