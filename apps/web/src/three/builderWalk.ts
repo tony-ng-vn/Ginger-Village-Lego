@@ -1,4 +1,4 @@
-import { footPath, ground, turnTo, workFace, type Footing } from './workPath';
+import { clearLoad, footPath, ground, turnTo, workFace, type Footing } from './workPath';
 import { HOVER_HEIGHT } from '../lib/brickFeedback';
 import { MathUtils, Vector3 } from 'three';
 
@@ -65,15 +65,15 @@ export function liftPiece(base: Station, ms: number, start?: Stance, ground = .4
   const lift = smoothstep(age, 45, 255);
   const carry = smoothstep(age, 220, 1000);
   const step = Math.sin(carry * pi);
-  const x = base.x - direction * side * (beside ? .26 : garden ? .48 : .78);
-  const z = base.z - direction * (beside ? 1.38 : garden ? .84 : 1.51);
+  const x = base.x - direction * side * (beside ? .26 : garden ? -.78 : .78);
+  const z = base.z - direction * (beside ? 1.38 : garden ? .66 : 1.04);
   const yaw = base.yaw - side * .52 * step;
   const height = lerp(ground, size * .79, lift);
   const load: Load & { age: number } = {
     position: new Vector3(
-      lerp(base.x, x, carry) + Math.sin(yaw) * size * .88,
+      lerp(base.x, x, garden ? smoothstep(carry, 0, .52) : carry) + Math.sin(yaw) * size * .88,
       height + Math.sin(lift * pi) * .062 + step * .045,
-      lerp(base.z, z, carry) + Math.cos(yaw) * size * .88,
+      lerp(base.z, z, garden ? smoothstep(carry, .48, 1) : carry) + Math.cos(yaw) * size * .88,
     ),
     yaw,
     age,
@@ -147,6 +147,71 @@ function travelTime(base: Station, end: Vector3) {
   return Math.min(2180, 390 + route * 92);
 }
 
+function handPath(
+  base: Station, path: ReturnType<typeof footPath>, height: Uint8Array,
+  size: typeof piece, duration: number, here: Vector3, destination: Vector3,
+) {
+  const carried = carryScale(base.size, size.w, size.d, size.h);
+  const level = Math.max(base.size * .79, size.h * carried * .5 + .12);
+  const steps = Math.ceil(Math.max(12, duration / 33, path.length * 2.2));
+  const hands: Vector3[] = [];
+  const stances: Stance[] = [];
+  const footing = (t: number) => path.at(clamp((t - .09) / .78, 0, 1));
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const feet = footing(t);
+    const reach = smoothstep(t, .82, 1);
+    const { yaw } = feet;
+    const grip = base.size * .72;
+    const up = smoothstep(t, 0, .1);
+    const climbing = Math.abs(feet.climb ?? 0);
+    // A high step or a ladder shifts the load to the outside shoulder.
+    const forward = grip * (1 - .82 * climbing);
+    const side = base.size * base.side * .54 * climbing;
+    const rise = level + climbing * .64 + .04 * Math.sin(Math.PI * path.length * t);
+    const position = new Vector3(
+      feet.x + Math.sin(yaw) * forward + Math.cos(yaw) * side, feet.y + rise,
+      feet.z + Math.cos(yaw) * forward - Math.sin(yaw) * side,
+    ).lerp(here, 1 - up).lerp(destination, reach);
+    clearLoad(position, feet, height, .44, size.h * carried * .5);
+    hands.push(position);
+    stances.push(feet);
+  }
+  // Alternate directions so the grip starts moving before a corner and settles
+  // after it. Keep projecting out of solid walls after each smoothing pass.
+  const average = new Vector3();
+  for (let pass = 0; pass < 7; pass++) {
+    for (let i = 1; i < steps; i++) {
+      const k = pass % 2 ? steps - i : i;
+      const point = hands[k]!;
+      const feet = stances[k]!;
+      average.addVectors(hands[k - 1]!, hands[k + 1]!).multiplyScalar(.5);
+      point.lerp(average, .58);
+      const x = point.x - feet.x;
+      const z = point.z - feet.z;
+      const d = Math.hypot(x, z);
+      if (d < .8) {
+        const angle = Math.atan2(x + .16 * Math.sin(feet.yaw), z + .16 * Math.cos(feet.yaw));
+        point.x = lerp(point.x, feet.x + .8 * Math.sin(angle), .34);
+        point.z = lerp(point.z, feet.z + .8 * Math.cos(angle), .34);
+      }
+      point.y = Math.min(feet.y + 1.94, point.y);
+      clearLoad(point, feet, height, .36, .4);
+    }
+  }
+  hands[0] = here;
+  hands[steps] = destination;
+
+  return (t: number): Load => {
+    const feet = footing(t);
+    const frame = t * steps;
+    const i = Math.min(steps - 1, Math.floor(frame));
+    const position = new Vector3().lerpVectors(hands[i]!, hands[i + 1]!, frame - i);
+    if (t > 0 && t < 1) clearLoad(position, feet, height, .12, .1);
+    return { position, yaw: feet.yaw, feet: { ...feet, bend: feet.bend * (1 - smoothstep(t, 0, .1)) } };
+  };
+}
+
 export function delivery(base: Station, load: Load, target: Vector3, still = false,
   height: Uint8Array = snow, size = piece, partner?: Uint8Array) {
   const destination = target.clone();
@@ -159,36 +224,20 @@ export function delivery(base: Station, load: Load, target: Vector3, still = fal
   const aim = workFace({ x: target.x, y: target.y - HOVER_HEIGHT, z: target.z }, size);
   const path = footPath(from, aim, base.side, height, undefined, partner);
   const duration = still || here.distanceTo(destination) < .15 ? 0 : travelTime(base, destination);
-  const carried = carryScale(base.size, size.w, size.d, size.h);
-  const level = Math.max(base.size * .79, size.h * carried * .5 + .12);
+  const collect = back ? clamp(back.duration / (duration + back.duration), .14, .42) : 0;
+  const carry = handPath(base, path, height, size, duration, here, destination);
   return {
     duration,
     ladders: back ? [...back.ladders, ...path.ladders] : path.ladders,
     space: path.space, end: path.end,
     at(ms: number): Load {
       const age = duration ? clamp(ms / duration, 0, 1) : 1;
-      const collect = back ? clamp(back.duration / (duration + back.duration), .14, .42) : 0;
       if (back && age < collect) {
         const handsFree = back.at(age * back.duration / collect);
         return { position: here.clone(), yaw: startYaw, handsFree };
       }
       const t = (age - collect) / (1 - collect);
-      const feet = path.at(clamp((t - .09) / .78, 0, 1));
-      const reach = smoothstep(t, .82, 1);
-      const { yaw } = feet;
-      if (t === 1) return { position: destination.clone(), yaw, feet };
-      const grip = base.size * .72;
-      const up = smoothstep(t, 0, .1);
-      const climbing = Math.abs(feet.climb ?? 0);
-      // A high step or a ladder shifts the load to the outside shoulder.
-      const forward = grip * (1 - .82 * climbing);
-      const side = base.size * base.side * .54 * climbing;
-      const height = level + climbing * .64 + .04 * Math.sin(Math.PI * path.length * t);
-      const position = new Vector3(
-        feet.x + Math.sin(yaw) * forward + Math.cos(yaw) * side, feet.y + height,
-        feet.z + Math.cos(yaw) * forward - Math.sin(yaw) * side,
-      ).lerp(here, 1 - up).lerp(destination, reach);
-      return { position, yaw, feet: { ...feet, bend: feet.bend * (1 - up) } };
+      return carry(t);
     },
   };
 }

@@ -261,3 +261,25 @@ export function footPath(from: Footing, aim: WorkFace, hand: number, height: Uin
   }
   return { length, ladders, at, end, space };
 }
+
+// Move the grip around a high corner, or raise it above a low sill.
+export function clearLoad(point: Point, feet: Footing, height: Uint8Array, radius: number, drop: number) {
+  const x = Math.floor(point.x);
+  const z = Math.floor(point.z);
+  for (let a = x - 1; a <= x + 1; a++) {
+    for (let b = z - 1; b <= z + 1; b++) {
+      const top = height[index(a, b)]!;
+      if (!top || top + drop <= point.y) continue;
+      const x0 = a - radius;
+      const x1 = a + 1 + radius;
+      const z0 = b - radius;
+      const z1 = b + 1 + radius;
+      if (point.x <= x0 || point.x >= x1 || point.z <= z0 || point.z >= z1) continue;
+      const dx = feet.x <= a ? x0 - point.x : feet.x >= a + 1 ? x1 - point.x : Infinity;
+      const dz = feet.z <= b ? z0 - point.z : feet.z >= b + 1 ? z1 - point.z : Infinity;
+      if (top + drop - point.y < Math.min(Math.abs(dx), Math.abs(dz)) * 1.15) point.y = top + drop;
+      else if (Math.abs(dx) < Math.abs(dz)) point.x += dx;
+      else point.z += dz;
+    }
+  }
+}
