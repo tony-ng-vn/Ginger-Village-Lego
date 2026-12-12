@@ -1,3 +1,4 @@
+import type { EmoteKind } from '@gingerbread/domain';
 import bankUrl from '../assets/brick-foley.wav?url';
 import { recordedTake, type Contact } from './brickFeedback';
 import { shapeBrickFoley } from './brickFoley';
@@ -30,6 +31,17 @@ const MUSIC_BOX_NOTES = [
 const beatMs = 460;
 export const homeChordMs = beatMs * (MUSIC_BOX_NOTES.length + 1);
 
+type ReactionNote = readonly [midiA: number, midiB: number, delaySec: number, decaySec: number];
+
+// Both voices use the same chord so different gestures can sound together.
+const REACTION_NOTES = {
+  wave: [[72, 67, 0, 0.12], [76, 72, 0.085, 0.20]],
+  sparkle: [[79, 76, 0, 0.09], [84, 79, 0.045, 0.12], [88, 84, 0.095, 0.18]],
+  cheer: [[72, 64, 0, 0.10], [72, 64, 0.06, 0.10], [79, 76, 0.125, 0.21]],
+  heart: [[76, 67, 0, 0.20], [72, 64, 0.12, 0.23]],
+  cocoa: [[67, 64, 0, 0.16], [60, 55, 0.10, 0.24]],
+} satisfies Record<EmoteKind, readonly ReactionNote[]>;
+
 function midiToHz(midi: number): number {
   return 440 * Math.pow(2, (midi - 69) / 12);
 }
@@ -43,6 +55,7 @@ class CozyAudioEngine {
   private loading = false;
   private waitingPickup?: { at: number; studs: number; source: ContactSource };
   private musicTimer: ReturnType<typeof setInterval> | null = null;
+  private reactionUntil = { A: 0, B: 0 };
 
   private ensureContext(): AudioContext | null {
     if (this.muted || typeof window === 'undefined' || document.hidden) return null;
@@ -53,6 +66,7 @@ class CozyAudioEngine {
       try {
         const ctx = new Ctor({ latencyHint: 'interactive' });
         this.ctx = ctx;
+        this.reactionUntil = { A: 0, B: 0 };
         ctx.onstatechange = () => {
           if (ctx !== this.ctx) return;
           if (ctx.state !== 'running') return this.silence();
@@ -84,6 +98,7 @@ class CozyAudioEngine {
 
   public silence(): void {
     this.waitingPickup = undefined;
+    this.reactionUntil = { A: 0, B: 0 };
     this.stopMusicBox();
     if (!this.mix) return;
     // Fade notes already in flight. New sounds get a fresh mix so unmuting
@@ -210,6 +225,22 @@ class CozyAudioEngine {
     }
     source.start(0, take.offset, take.duration);
     return take.lockMs;
+  }
+
+  public playReaction(emote: EmoteKind, actorSlot: 'A' | 'B'): void {
+    const ctx = this.ensureContext();
+    if (ctx?.state !== 'running') return;
+    const start = ctx.currentTime;
+    if (start < this.reactionUntil[actorSlot]) return;
+
+    let duration = 0;
+    for (const [midiA, midiB, delay, decay] of REACTION_NOTES[emote]) {
+      const pitch = midiToHz(actorSlot === 'A' ? midiA : midiB);
+      this.playTone(pitch, decay, 'sine', 0.018, delay, 0.010);
+      this.playTone(pitch * 2.01, 0.07, 'sine', 0.003, delay, 0.006);
+      duration = Math.max(duration, delay + decay);
+    }
+    this.reactionUntil[actorSlot] = start + duration;
   }
 
   public playWindowNote(left: boolean): void {
