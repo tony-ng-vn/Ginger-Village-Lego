@@ -44,7 +44,8 @@ export default defineConfig({
       command: 'node apps/worker/scripts/playwright.mjs',
       cwd: repoRoot,
       url: 'http://127.0.0.1:8787/api/health',
-      reuseExistingServer: !process.env.CI,
+      // The ordinary dev worker has persistent data and cannot create a finished test room.
+      reuseExistingServer: false,
       timeout: 60_000,
       stdout: 'pipe',
       stderr: 'pipe',
