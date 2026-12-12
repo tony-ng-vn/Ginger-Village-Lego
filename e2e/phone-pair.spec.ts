@@ -32,6 +32,56 @@ if (process.env.GINGER_HOSTED === '1') {
     }
   }
 
+  async function gesture(page: Page, kind: string) {
+    await page.getByTestId('build-menu').tap();
+    await page.getByRole('button', { name: 'Send ' + kind + ' emote' }).tap();
+  }
+
+  test('builders exchange gestures without a cursor while room requests are stalled', async ({ browser, request }) => {
+    const left = await browser.newPage(phone);
+    const right = await browser.newPage(phone);
+    let unblock!: () => void;
+    const wait = new Promise<void>(resolve => { unblock = resolve; });
+    try {
+      await joinPair(request, left, right, true);
+      for (const page of [left, right]) {
+        await page.route('**/sync', async route => { await wait; await route.continue(); });
+      }
+      await gesture(left, 'wave');
+      await expect(right.getByText('Lena waves.', { exact: true })).toHaveCount(1, { timeout: 1500 });
+      await gesture(right, 'heart');
+      for (const page of [left, right]) {
+        await expect(page.getByText('Milo sends a heart.', { exact: true })).toHaveCount(1, { timeout: 1500 });
+        await expect(page.getByText('Lena waves.', { exact: true })).toHaveCount(1);
+      }
+      unblock();
+      await expect(right.getByText('Lena waves.', { exact: true })).toHaveCount(0);
+      await expect(left.getByText('Milo sends a heart.', { exact: true })).toHaveCount(0);
+    } finally {
+      unblock();
+      await Promise.all([left.context().close(), right.context().close()]);
+    }
+  });
+
+  test('a gesture reaches a partner while holding a piece without a direct link', async ({ browser, request }) => {
+    const left = await browser.newPage(phone);
+    const right = await browser.newPage({ ...phone, reducedMotion: 'reduce' });
+    try {
+      await joinPair(request, left, right, false);
+      await left.getByTestId('pick-brick').tap();
+      await expect(right.getByText('Lena', { exact: true })).toBeVisible();
+      await gesture(left, 'cocoa');
+      await expect(right.getByText('Lena offers cocoa.', { exact: true })).toHaveCount(1);
+      await expect(right.getByText('Lena', { exact: true })).toBeVisible();
+      await left.getByTestId('place-brick').tap();
+      await right.getByTestId('pick-brick').tap();
+      await right.getByTestId('place-brick').tap();
+      await expect(left.getByTestId('book-step')).toHaveText('Step 2 of 115');
+    } finally {
+      await Promise.all([left.context().close(), right.context().close()]);
+    }
+  });
+
   async function countClicks(page: Page) {
     await page.evaluate(() => {
       const start = AudioBufferSourceNode.prototype.start;
