@@ -134,7 +134,7 @@ export function CarriedBrick({ hand, pending, target, isNight, onCarry, remote, 
     const scale = aligned ? 1 : carryScale(base.size, w, d, h);
     let yaw = base.yaw;
     let tilt = 0;
-    let reaching: Stance | undefined;
+    let handsFree: Stance | undefined;
     desired.copy(origin);
     desired.y += HOVER_HEIGHT;
     const walking = pending?.current === target.targetId && !aligned && !still;
@@ -154,7 +154,7 @@ export function CarriedBrick({ hand, pending, target, isNight, onCarry, remote, 
       tilt = 1;
     } else {
       const lift = liftPiece(base, age, start.current, h * scale / 2);
-      reaching = lift.reaching;
+      handsFree = lift.handsFree;
       desired.copy(lift.position);
       yaw = lift.yaw;
       tilt = Math.sin(lift.age * Math.PI / 1000);
@@ -171,7 +171,7 @@ export function CarriedBrick({ hand, pending, target, isNight, onCarry, remote, 
     group.scale.setScalar(MathUtils.lerp(group.scale.x, scale, blend));
     pose.twist = group.rotation.y;
     pose.scale = group.scale.x;
-    pose.carry(target.targetId, { position: group.position, yaw: carrying, reaching }, now);
+    pose.carry(target.targetId, { position: group.position, yaw: carrying, handsFree }, now);
     motion.publish(group.position, pointer, now, walking);
   }, -3);
 

@@ -4,7 +4,7 @@ const { lerp, smoothstep, clamp } = MathUtils;
 const pi = Math.PI;
 
 export interface Load {
-  reaching?: Stance;
+  handsFree?: Stance;
   position: Vector3;
   yaw: number;
 }
@@ -44,7 +44,7 @@ export function turnTo(start: number, end: number, t: number) {
 
 // The brick owns the pose. A drag, a tap and a delayed placement all use the same reach.
 export function builderAt(load: Load, base: Station): Stance {
-  if (load.reaching) return load.reaching;
+  if (load.handsFree) return load.handsFree;
   const { position, yaw } = load;
   const height = base.size * .79;
   const offset = base.size * .88;
@@ -84,7 +84,7 @@ export function liftPiece(base: Station, ms: number, start?: Stance, ground = .4
     const t = ms / delay;
     const feet = home.at(t * home.duration);
     feet.bend = lerp(feet.bend, builderAt(load, base).bend, smoothstep(t, .61, 1));
-    load.reaching = feet;
+    load.handsFree = feet;
   }
   return load;
 }
@@ -114,6 +114,22 @@ export function liftHalf(base: Station, ms: number, hover: Vector3, start?: Stan
   }
   position.y = Math.max(scale * halfHeight, lerp(position.y, hover.y, rise));
   return { ...load, scale, rise, unfold };
+}
+
+// Keep both faces beside the first light, then ride down together in front of the wall.
+export function watchWindow(base: Station, joined: Load, seated: number): Stance {
+  const feet = builderAt(joined, base);
+  const back = smoothstep(seated, 100, 470);
+  const descend = smoothstep(seated, 1110, 1950);
+  const turn = smoothstep(seated, 100, 430);
+  const glance = smoothstep(seated, 560, 840) - smoothstep(seated, 930, 1280);
+  return {
+    x: lerp(lerp(feet.x, base.side * 2.84, back), base.x, descend),
+    y: (feet.y + .18 * Math.sin(Math.PI * back)) * (1 - descend),
+    z: lerp(lerp(feet.z, 5.24, back), base.beside ? 5.24 : base.z, descend),
+    yaw: turnTo(feet.yaw, base.yaw - base.side * .34 * glance, turn),
+    bend: .18 * (smoothstep(seated, 740, 895) - smoothstep(seated, 895, 1060)),
+  };
 }
 
 export function approachYaw(base: Station, point: Vector3) {

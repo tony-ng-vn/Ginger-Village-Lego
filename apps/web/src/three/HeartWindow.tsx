@@ -10,7 +10,7 @@ import { glowMap } from './Lanterns';
 import { soundPickup, type Hand } from './CarriedBrick';
 import { useHandMotion, type ShareCarry } from './useHandMotion';
 import type { BuilderTrack } from './builderTrack';
-import { liftHalf, turnTo } from './builderWalk';
+import { liftHalf, turnTo, watchWindow } from './builderWalk';
 import { BuilderName } from './BuilderName';
 import { StudBrick } from './StudParts';
 
@@ -95,13 +95,13 @@ function Half({ slot, track, grip, name, clock, hand, onCarry, remote, joining, 
     piece.scale.setScalar(moving ? 1 : load.scale);
     piece.rotation.z = still ? 0 : side * spread * 0.065 * unfold;
     piece.rotation.y = still ? 0 : turnTo(load.yaw, -side * spread * 0.072, unfold);
-    // Both builders keep hold through the click, then the light follows them down.
-    if (!lock || (!still && seated < 100)) {
-      const facing = -side * (1.29 + drawn * .69);
-      const yaw = moving ? facing : turnTo(load.yaw, facing, load.rise);
-      const reaching = moving ? undefined : load.reaching;
-      track.carry(kind, { position: piece.position, yaw, reaching }, performance.now());
-    }
+    if (still && lock) return;
+    const facing = -side * (1.29 + drawn * .69);
+    const yaw = moving ? facing : turnTo(load.yaw, facing, load.rise);
+    const position = piece.position;
+    const handsFree = seated >= 100 ? watchWindow(track.base, { position, yaw }, seated)
+      : moving ? undefined : load.handsFree;
+    track.carry(kind, { position, yaw, handsFree }, performance.now());
   }, -3);
 
   return (

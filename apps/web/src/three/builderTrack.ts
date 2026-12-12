@@ -29,7 +29,7 @@ export class BuilderTrack {
   yaw = 0;
   twist = 0;
   scale = 1;
-  reaching?: Stance;
+  handsFree?: Stance;
   private carrying = false;
   private trip?: { id: string; start: number; route: ReturnType<typeof delivery> };
   private home?: { at: number; path: ReturnType<typeof walkHome> };
@@ -51,7 +51,7 @@ export class BuilderTrack {
     this.home = undefined;
     this.idleAt = performance.now() + this.pause;
     this.carrying = false;
-    this.reaching = undefined;
+    this.handsFree = undefined;
   }
 
   carry(id: string, load: Load, now: number) {
@@ -59,7 +59,7 @@ export class BuilderTrack {
     this.time = now;
     this.position.copy(load.position);
     this.yaw = load.yaw;
-    this.reaching = load.reaching;
+    this.handsFree = load.handsFree;
     this.carrying = true;
   }
 
@@ -96,7 +96,7 @@ export class BuilderTrack {
   }
 
   sample(now: number, still: boolean, away = false) {
-    const holding = this.carrying && !this.reaching;
+    const holding = this.carrying && !this.handsFree;
     if (this.carrying) {
       this.carrying = false;
       this.feet = builderAt(this, this.base);
