@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react';
+import { catalogMold } from './catalogMold';
 import { CANDY_COLOR_VARIANTS } from '@gingerbread/domain';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
@@ -179,12 +179,10 @@ function gumdropGeometry(kind: Kind, color: string, night: boolean) {
   return { jelly: mergeParts(jellies), sugar: mergeParts(sugar) };
 }
 
+const useGumdrops = catalogMold(gumdropGeometry);
+
 export function Gumdrops({ kind, color, night, raycast }: GumdropsProps) {
-  const { jelly, sugar } = useMemo(() => gumdropGeometry(kind, color, night), [kind, color, night]);
-  useEffect(() => () => {
-    jelly.dispose();
-    sugar.dispose();
-  }, [jelly, sugar]);
+  const { jelly, sugar } = useGumdrops(kind, color, night);
 
   return (
     <>

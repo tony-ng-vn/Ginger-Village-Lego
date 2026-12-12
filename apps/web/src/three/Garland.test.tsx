@@ -1,18 +1,10 @@
 // @vitest-environment jsdom
-import { createRoot, extend } from '@react-three/fiber';
+import { testRoot } from '../__tests__/testRoot';
 import { act } from '@testing-library/react';
 import * as THREE from 'three';
 import { expect, it, vi } from 'vitest';
 import type { LastPress } from './builderGesture';
 import { Garland } from './Lanterns';
-
-// Use the same Three.js build as the test renderer.
-vi.mock('three', async () => {
-  const { createRequire } = await import('node:module');
-  return createRequire(import.meta.url)('three') as typeof THREE;
-});
-
-extend(THREE);
 
 const idle: LastPress = { slot: 'A', time: -Infinity };
 const both: LastPress = { slot: 'B', time: 1200, times: { A: 1000, B: 1200 } };
@@ -22,12 +14,7 @@ async function atGarland(still: boolean, run: (frame: (
 ) => number[][]) => void) {
   vi.stubGlobal('matchMedia', () => Object.assign(new EventTarget(), { matches: still }));
   const now = vi.spyOn(performance, 'now');
-  const renderer = { render: vi.fn(), setSize: vi.fn(), setPixelRatio: vi.fn() };
-  const root = createRoot(document.createElement('canvas')).configure({
-    gl: renderer as unknown as THREE.WebGLRenderer,
-    size: { width: 390, height: 780, top: 0, left: 0 },
-    frameloop: 'never',
-  });
+  const root = testRoot();
   const press: LastPress = { ...idle };
   let store!: ReturnType<typeof root.render>;
   try {

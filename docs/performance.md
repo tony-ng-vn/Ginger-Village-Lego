@@ -200,3 +200,31 @@ On an Apple M4 Pro with 400 homes, the default first page took 107.18 ms at `f88
 The first house alone took 99.99 ms and 2.12 ms respectively.
 All 16 response hashes matched.
 For a comparison with an older version, copy this benchmark to its `bench` directory and rebuild the server there.
+
+### Walking down a busy street
+
+After `pnpm build:site`, run `node bench/village.mjs bench-results/walk.json --walk`.
+Add `--mixed` to cycle through all 20 other plans instead of repeating the cottage.
+For fixed camera comparisons, use `NBR_PICTURES=bench-results/day-night node bench/village.mjs bench-results/frames.json --mixed --still`.
+Use a fresh output directory for each version.
+The still run uses the browser's reduced motion setting.
+Copy the same `bench` directory to an older checkout before making a comparison.
+
+Chrome opens a new context for each layout against a fresh local database.
+It records time since navigation at the first animation frame with WebGL draws, samples the JS heap every 60 drawn frames, then visits five neighbors and switches to night.
+The next-house timer includes the browser click and two animation frames.
+It does not wait for the camera to settle.
+The phone uses a 390 by 844 viewport and double pixel density on the same M4 Pro as the 1440 by 900 laptop.
+
+With 400 published homes, these are individual cold runs before and after sharing matching decorations in `44c1528`.
+The initial response still includes 20 homes.
+
+| Street | Layout | First draw before and after, ms | Peak sampled JS heap before and after, MiB | Median next before and after, ms |
+| --- | --- | --- | --- | --- |
+| Cottages | Laptop | 975 to 471 | 156 to 85 | 65 to 66 |
+| Cottages | Phone | 988 to 482 | 154 to 84 | 67 to 66 |
+| Mixed | Laptop | 1050 to 593 | 172 to 108 | 64 to 66 |
+| Mixed | Phone | 1043 to 582 | 175 to 113 | 66 to 65 |
+
+Eight fixed day and night PNGs matched byte for byte across the empty and mixed streets.
+Moving snow and the camera made unrestricted recordings differ between runs.

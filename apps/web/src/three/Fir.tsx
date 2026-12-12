@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { catalogMold } from './catalogMold';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { paint, randomSequence } from './miniatures';
@@ -67,10 +67,10 @@ export function createFirGeometry(foliage: string) {
   return mergeGeometries(parts);
 }
 
-const spruce = createFirGeometry('#11604e');
+const useFir = catalogMold(createFirGeometry);
 
 export function Fir({ height = 4, color }: { height?: number; color?: string }) {
-  const tree = useMemo(() => color ? createFirGeometry(color) : spruce, [color]);
+  const tree = useFir(color ?? '#11604e');
   return (
     <mesh geometry={tree} scale={height / 4} castShadow receiveShadow>
       <meshStandardMaterial vertexColors roughness={.75} />

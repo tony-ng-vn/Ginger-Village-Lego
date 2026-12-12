@@ -1,17 +1,10 @@
 // @vitest-environment jsdom
-import { createRoot, extend } from '@react-three/fiber';
+import { testRoot } from '../__tests__/testRoot';
 import { act } from '@testing-library/react';
 import { BRICK_CATALOG_BY_KIND } from '@gingerbread/domain';
 import * as THREE from 'three';
 import { expect, it, vi } from 'vitest';
 import { Hearth } from './Hearth';
-
-vi.mock('three', async () => {
-  const { createRequire } = await import('node:module');
-  return createRequire(import.meta.url)('three') as typeof THREE;
-});
-
-extend(THREE);
 
 async function atHearth(reducedMotion: boolean, run: (view: {
   render: (lit: boolean) => Promise<void>;
@@ -19,12 +12,7 @@ async function atHearth(reducedMotion: boolean, run: (view: {
   frame: (seconds: number) => void;
 }) => Promise<void>) {
   vi.stubGlobal('matchMedia', () => Object.assign(new EventTarget(), { matches: reducedMotion }));
-  const renderer = { render: vi.fn(), setSize: vi.fn(), setPixelRatio: vi.fn() };
-  const root = createRoot(document.createElement('canvas')).configure({
-    gl: renderer as unknown as THREE.WebGLRenderer,
-    size: { width: 390, height: 780, top: 0, left: 0 },
-    frameloop: 'never',
-  });
+  const root = testRoot();
   const variant = BRICK_CATALOG_BY_KIND.hearth_fireplace.colorVariants[0]!;
   let store!: ReturnType<typeof root.render>;
   try {
