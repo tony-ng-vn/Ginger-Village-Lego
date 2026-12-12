@@ -9,6 +9,8 @@ import {
   type GridCoord,
   type RotationDeg,
 } from '@gingerbread/domain';
+import { seatPose } from '../lib/brickFeedback';
+import { StudBrick, LightStrip } from './StudParts';
 import { getPixelTexture } from '../lib/pixelTextures';
 import { gridToWorldCenter, rotationToRadians } from './coords';
 
@@ -24,6 +26,7 @@ export interface BrickMeshProps {
   roofLifted?: boolean;
   ghostMode?: GhostVisualMode;
   justPlacedAt?: number;
+  onSeat?: (reducedMotion: boolean) => void;
   highlightRemovable?: boolean;
   highlightRecolor?: boolean;
   onClick?: (e: ThreeEvent<MouseEvent>) => void;
@@ -90,6 +93,7 @@ export function BrickMesh({
   roofLifted = false,
   ghostMode,
   justPlacedAt,
+  onSeat,
   highlightRemovable = false,
   highlightRecolor = false,
   onClick,
@@ -102,6 +106,7 @@ export function BrickMesh({
   const groupRef = useRef<THREE.Group>(null);
   const contentRef = useRef<THREE.Group>(null);
   const liftProgressRef = useRef(layer === 'roof' && roofLifted ? 1 : 0);
+  const soundedAt = useRef<number | undefined>(undefined);
   const twinkleRef = useRef<THREE.Group>(null);
 
   const isGhost = ghostMode !== undefined;
@@ -120,8 +125,10 @@ export function BrickMesh({
   const emissive = variant.emissiveHex ?? '#FFBE55';
 
   // Crisp procedural pixel-art textures (memoized & cached globally)
+  const studded = ['butter_brick', 'biscuit_square', 'icing_square', 'icing_brick', 'candy_square',
+    'roof_beam', 'heart_left', 'heart_right', 'sugar_pane', 'door_panel', 'door_latch'].includes(brickKind);
   const textures = useMemo(() => {
-    if (isGhost) return null;
+    if (isGhost || studded || brickKind === 'light_strip') return null;
     return {
       gingerbread: getPixelTexture('gingerbread', primary, accent, icing, Math.max(1, Math.round(def.footprint.w / 2)), Math.max(1, def.footprint.h)),
       icing: getPixelTexture('icing', icing, accent, '#FFFFFF', Math.max(1, Math.round(def.footprint.w / 2)), 1),
@@ -133,9 +140,8 @@ export function BrickMesh({
       pine: getPixelTexture('pine_foliage', primary, accent, icing, 1, 1),
       gift: getPixelTexture('gift_wrap', primary, accent, icing, 1, 1),
     };
-  }, [isGhost, primary, accent, icing, isNight, def.footprint.w, def.footprint.h, def.footprint.d]);
+  }, [brickKind, studded, isGhost, primary, accent, icing, isNight, def.footprint.w, def.footprint.h, def.footprint.d]);
 
-  // Smooth Lift-off Roof cutaway + bouncy ~180ms squash-and-stretch settle + Cozy Night fairy-light twinkle
   useFrame(({ clock }, rawDelta) => {
     const delta = Math.min(rawDelta, 0.08);
     const group = groupRef.current;
@@ -144,7 +150,8 @@ export function BrickMesh({
 
     // 1. Lift-off Roof animation (~300ms ease up +3.2 studs and fade out)
     const targetLift = isLiftedRoof ? 1 : 0;
-    const speed = 1 - Math.exp(-delta * 10);
+    const speed = still ? 1 : 1 - Math.exp(-delta * 10);
+    const previousLift = liftProgressRef.current;
     liftProgressRef.current += (targetLift - liftProgressRef.current) * speed;
     const lift = liftProgressRef.current;
 
@@ -152,7 +159,7 @@ export function BrickMesh({
     group.visible = lift < 0.96;
 
     // Apply fade to all child meshes when roof is lifting
-    if (layer === 'roof' && !isGhost && lift > 0.01) {
+    if (layer === 'roof' && !isGhost && lift > 0.01 && previousLift !== lift) {
       const targetOp = Math.max(0, 1 - lift * 1.15);
       content.traverse((obj) => {
         if (obj instanceof THREE.Mesh) {
@@ -163,7 +170,7 @@ export function BrickMesh({
           }
         }
       });
-    } else if (layer === 'roof' && !isGhost && lift <= 0.01) {
+    } else if (layer === 'roof' && !isGhost && lift <= 0.01 && previousLift > 0.01) {
       content.traverse((obj) => {
         if (obj instanceof THREE.Mesh) {
           const mat = obj.material;
@@ -177,24 +184,14 @@ export function BrickMesh({
       });
     }
 
-    // 2. Bouncy ~180ms squash-and-stretch settle on newly snapped bricks
-    if (justPlacedAt && !isGhost && !still) {
-      const elapsed = (performance.now() - justPlacedAt) / 1000;
-      if (elapsed < 0.24) {
-        const p = elapsed / 0.24;
-        group.position.y += 1.25 * (1 - p) ** 3;
-        // Squash wide then spring back to 1
-        const bounce = Math.sin(p * Math.PI * 1.5) * (1 - p);
-        const sx = 1 + bounce * 0.16;
-        const sy = Math.max(0.76, 1 - bounce * 0.2);
-        const sz = 1 + bounce * 0.16;
-        content.scale.set(sx, sy, sz);
-      } else {
-        content.scale.set(1, 1, 1);
+    // Play once on the first rendered frame where the studs enter the brick.
+    if (justPlacedAt !== undefined && !isGhost) {
+      const pose = seatPose(performance.now() - justPlacedAt, still);
+      group.position.y += pose.height;
+      if (pose.contact && soundedAt.current !== justPlacedAt) {
+        soundedAt.current = justPlacedAt;
+        onSeat?.(still);
       }
-    } else if (isGhost && !still) {
-      const pulse = 1 + Math.sin(clock.getElapsedTime() * 4.5) * 0.018;
-      content.scale.setScalar(pulse);
     }
 
     // 3. Subtle twinkle for fairy lights / candles in Cozy Night
@@ -251,7 +248,10 @@ export function BrickMesh({
   const hoverTint = highlightRemovable ? '#ff6b6b' : highlightRecolor ? '#66e0a3' : undefined;
 
   const renderDetailGeometry = () => {
+    if (studded) return <StudBrick kind={brickKind} width={w} variant={variant} night={isNight} />;
     switch (brickKind) {
+      case 'light_strip':
+        return <LightStrip variant={variant} night={isNight} />;
       case 'gingerbread_base_slab':
         return (
           <>
@@ -271,8 +271,8 @@ export function BrickMesh({
       case 'festive_rug':
         return (
           <>
-            <mesh position={[0, -h / 2 + 0.09, 0]} receiveShadow raycast={raycastProp}>
-              <boxGeometry args={[w - 0.1, 0.14, d - 0.1]} />
+            <mesh position={[0, -h / 2 + 0.13, 0]} receiveShadow raycast={raycastProp}>
+              <boxGeometry args={[w - 0.1, 0.24, d - 0.1]} />
               <meshStandardMaterial map={textures!.rug} roughness={0.92} />
             </mesh>
             {/* Cream pixel fringe edges */}
@@ -832,19 +832,22 @@ export function BrickMesh({
       case 'peppermint_candy_cane':
         return (
           <>
-            {/* Tall vertical peppermint shaft */}
-            <mesh position={[0, -0.25, 0]} castShadow raycast={raycastProp}>
-              <boxGeometry args={[0.38, 2.35, 0.38]} />
-              <meshStandardMaterial map={textures!.peppermint} roughness={0.35} />
-            </mesh>
-            {/* Top curved hook */}
-            <mesh position={[0.26, 1.05, 0]} castShadow raycast={raycastProp}>
-              <boxGeometry args={[0.82, 0.36, 0.38]} />
-              <meshStandardMaterial map={textures!.peppermint} roughness={0.35} />
-            </mesh>
-            <mesh position={[0.52, 0.72, 0]} castShadow raycast={raycastProp}>
-              <boxGeometry args={[0.34, 0.42, 0.38]} />
-              <meshStandardMaterial map={textures!.peppermint} roughness={0.35} />
+            {Array.from({ length: 9 }, (_, i) => (
+              <mesh key={i} position={[0, -1.335 + 0.27 * i, 0]} castShadow raycast={raycastProp}>
+                <cylinderGeometry args={[0.195, 0.195, 0.27, 16]} />
+                <meshStandardMaterial color={i % 2 ? icing : primary} roughness={0.3} />
+              </mesh>
+            ))}
+            {[0, 1, 2, 3].map((i) => (
+              <mesh key={i} position={[0.3, 0.96, 0]} rotation={[0, 0, i * Math.PI / 4]}
+                castShadow raycast={raycastProp}>
+                <torusGeometry args={[0.3, 0.194, 12, 6, Math.PI / 4]} />
+                <meshStandardMaterial color={i % 2 ? icing : primary} roughness={0.3} />
+              </mesh>
+            ))}
+            <mesh position={[0.6, 0.805, 0]} castShadow raycast={raycastProp}>
+              <cylinderGeometry args={[0.195, 0.195, 0.31, 16]} />
+              <meshStandardMaterial color={icing} roughness={0.34} />
             </mesh>
           </>
         );

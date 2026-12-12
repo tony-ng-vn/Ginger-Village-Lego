@@ -167,7 +167,7 @@ describe('Dual-Client Live WebSocket Co-Play & Async Replay Convergence', () => 
       await Promise.all([sendA(i), sendB(i)]);
     }
 
-    // Both clients must converge to Stage 2 with all 8 Stage 1 bricks placed
+    // Both clients must converge to Stage 2 with all Stage 1 bricks placed
     const [viewA, viewB] = await Promise.all([
       httpJson<GetPlotResponse>(srv.baseUrl, `/api/plots/${pairKey}?slot=A`),
       httpJson<GetPlotResponse>(srv.baseUrl, `/api/plots/${pairKey}?slot=B`),

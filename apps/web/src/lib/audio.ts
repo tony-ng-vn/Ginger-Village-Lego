@@ -1,5 +1,12 @@
-// Pure Web Audio API winter music-box & tactile baking/LEGO SFX synthesizer.
-// Zero external audio assets; safe no-op in environments without Web Audio.
+import { contactSound, type Contact } from './brickFeedback';
+
+function savedMute() {
+  try {
+    return window.localStorage.getItem('ginger-sound') === 'off';
+  } catch {
+    return false;
+  }
+}
 
 type WebAudioWindow = Window & {
   webkitAudioContext?: typeof AudioContext;
@@ -19,7 +26,9 @@ function midiToHz(midi: number): number {
 
 class CozyAudioEngine {
   private ctx: AudioContext | null = null;
-  private muted = true; // Respectful default: muted until toggled on
+  private muted = savedMute();
+  private variation = 0;
+  private readonly buffers = new Map<string, AudioBuffer>();
   private musicTimer: ReturnType<typeof setInterval> | null = null;
   private stepIndex = 0;
 
@@ -30,7 +39,7 @@ class CozyAudioEngine {
         window.AudioContext ?? (window as WebAudioWindow).webkitAudioContext;
       if (!Ctor) return null;
       try {
-        this.ctx = new Ctor();
+        this.ctx = new Ctor({ latencyHint: 'interactive' });
       } catch {
         return null;
       }
@@ -51,13 +60,18 @@ class CozyAudioEngine {
       this.stopMusicBox();
     } else {
       this.ensureContext();
-      this.startMusicBox();
     }
     return this.muted;
   }
 
   public toggleMute(): boolean {
-    return this.setMuted(!this.muted);
+    const muted = this.setMuted(!this.muted);
+    try {
+      window.localStorage.setItem('ginger-sound', muted ? 'off' : 'on');
+    } catch {
+      // Private browsing may limit this preference to the current tab.
+    }
+    return muted;
   }
 
   private playTone(
@@ -92,14 +106,37 @@ class CozyAudioEngine {
     osc.stop(start + durationSec + 0.02);
   }
 
-  /** Crisp LEGO stud click + soft icing squish pop */
-  public playBrickSnap(): void {
-    // Tactile plastic click
-    this.playTone(980, 0.045, 'triangle', 0.11, 0, 520);
-    // Soft whipped icing squish
-    this.playTone(260, 0.09, 'sine', 0.09, 0.02, 420);
-    // Warm cozy overtone
-    this.playTone(660, 0.08, 'sine', 0.045, 0.03);
+  public playContact(kind: Contact, studs = 2, partner = false): void {
+    const ctx = this.ensureContext();
+    if (!ctx || document.hidden) return;
+    const take = this.variation++ % 7;
+    const key = [kind, studs, take].join('/');
+    let buffer = this.buffers.get(key);
+    if (!buffer) {
+      const samples = contactSound(kind, ctx.sampleRate, studs, 431 + take * 977);
+      buffer = ctx.createBuffer(1, samples.length, ctx.sampleRate);
+      buffer.getChannelData(0).set(samples);
+      this.buffers.set(key, buffer);
+    }
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    const gain = ctx.createGain();
+    gain.gain.value = partner ? 0.55 : 1;
+    source.connect(gain);
+    if (ctx.createStereoPanner) {
+      const pan = ctx.createStereoPanner();
+      pan.pan.value = partner ? 0.32 : -0.08;
+      gain.connect(pan).connect(ctx.destination);
+    } else {
+      gain.connect(ctx.destination);
+    }
+    source.start();
+  }
+
+  public playWindowNote(left: boolean): void {
+    const note = midiToHz(left ? 72 : 79);
+    this.playTone(note, 1, 'sine', 0.049, 0.065);
+    this.playTone(note * 2.01, 0.35, 'sine', 0.013, 0.065);
   }
 
   /** Gentle un-snap pop when removing a Brick */
@@ -153,6 +190,7 @@ class CozyAudioEngine {
 
   /** Grand Cozy Night Lights On finale fanfare */
   public playLightsOnFinale(): void {
+    if (!this.muted) this.startMusicBox();
     const notes = [60, 64, 67, 72, 76, 79, 84, 88];
     notes.forEach((midi, i) => {
       this.playTone(midiToHz(midi), 0.55, 'sine', 0.075, i * 0.075);
@@ -182,6 +220,7 @@ class CozyAudioEngine {
 
   public dispose(): void {
     this.stopMusicBox();
+    this.buffers.clear();
     if (this.ctx) {
       void this.ctx.close().catch(() => {});
       this.ctx = null;

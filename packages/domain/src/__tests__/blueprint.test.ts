@@ -3,6 +3,7 @@ import {
   BRICK_CATALOG,
   BRICK_CATALOG_BY_KIND,
   CANONICAL_BLUEPRINT,
+  getBuildStep,
   getOccupiedCells,
   getStageKitTargets,
   getStageTargets,
@@ -27,9 +28,9 @@ describe('Canonical Brick Catalog & 4-Stage Balanced Split Kit Blueprint', () =>
     }
   });
 
-  it('has 32..44 total guided targets with unique IDs and valid catalog references', () => {
-    expect(CANONICAL_BLUEPRINT.length).toBeGreaterThanOrEqual(32);
-    expect(CANONICAL_BLUEPRINT.length).toBeLessThanOrEqual(44);
+  it('has at least 100 steps for each builder with unique IDs and valid catalog references', () => {
+    expect(CANONICAL_BLUEPRINT.length).toBeGreaterThanOrEqual(200);
+
 
     const ids = new Set<string>();
     for (const target of CANONICAL_BLUEPRINT) {
@@ -44,7 +45,61 @@ describe('Canonical Brick Catalog & 4-Stage Balanced Split Kit Blueprint', () =>
     }
   });
 
-  it('strictly enforces the ADR 0003 ±1 structure and decor balance invariant in EVERY Stage', () => {
+  it('gives both people a small part on every page and supports either order', () => {
+    const done: { targetId: string }[] = [];
+    const solid = new Set<string>();
+    for (const stage of [1, 2, 3, 4] as const) {
+      for (let step = getBuildStep(done, stage); step; step = getBuildStep(done, stage)) {
+        expect(step.number).toBe(done.length / 2 + 1);
+        expect(step.total).toBe(CANONICAL_BLUEPRINT.length / 2);
+        const cells: string[] = [];
+        for (const slot of ['A', 'B'] as const) {
+          const part = step[slot]!;
+          expect(part?.kit).toBe(slot);
+          const { footprint } = BRICK_CATALOG_BY_KIND[part.brickKind];
+          expect(footprint.w * footprint.d).toBeLessThanOrEqual(4);
+          if (part.category === 'structure') expect(footprint.h).toBe(1);
+          const occupied = getOccupiedCells(part.grid, footprint, part.requiredRotation);
+          const supported = occupied.some((cell) => {
+            const [x, y, z] = cell.split(',').map(Number) as [number, number, number];
+            return y === 0 || solid.has([x, y - 1, z].join(',')) ||
+              (part.layer !== 'roof' && (solid.has([x, y, z - 1].join(',')) ||
+                solid.has([x, y, z + 1].join(','))));
+          });
+          expect(supported, part.targetId).toBe(true);
+          cells.push(...occupied);
+          const waiting = getBuildStep([...done, part], stage)!;
+          expect(waiting.number).toBe(step.number);
+          expect(waiting[slot]).toBeNull();
+        }
+        cells.forEach((cell) => solid.add(cell));
+        done.push(step.A!, step.B!);
+      }
+    }
+    expect(done.length).toBe(CANONICAL_BLUEPRINT.length);
+  });
+
+  it('resumes partially built original houses without changing their instructions', () => {
+    const started = [{ targetId: 's1_base_front' }];
+    const step = getBuildStep(started, 1)!;
+    expect(step.total).toBe(21);
+    expect(step.A?.targetId).toBe('s1_base_back');
+    expect(step.B).toBeNull();
+  });
+
+  it('lets either builder fit the first half of the attic window', () => {
+    const first = CANONICAL_BLUEPRINT.findIndex((part) => part.brickKind === 'heart_left');
+    expect(first).toBeGreaterThan(0);
+    const placed = CANONICAL_BLUEPRINT.slice(0, first);
+    const step = getBuildStep(placed, 3)!;
+    expect(step.A?.brickKind).toBe('heart_left');
+    expect(step.B?.brickKind).toBe('heart_right');
+    const { x, y, z } = step.A!.grid;
+    expect(step.B!.grid).toEqual({ x: x + 2, y, z });
+    expect(getBuildStep([...placed, step.B!], 3)?.A).toEqual(step.A);
+  });
+
+  it('balances structure and decor within one piece per stage', () => {
     const stages: StageNumber[] = [1, 2, 3, 4];
 
     for (const stage of stages) {
@@ -66,13 +121,13 @@ describe('Canonical Brick Catalog & 4-Stage Balanced Split Kit Blueprint', () =>
       expect(aDecor).toBeGreaterThan(0);
       expect(bDecor).toBeGreaterThan(0);
 
-      // Strict ±1 balance invariant per category
+      // One piece balance invariant per category
       expect(Math.abs(aStructure - bStructure)).toBeLessThanOrEqual(1);
       expect(Math.abs(aDecor - bDecor)).toBeLessThanOrEqual(1);
     }
   });
 
-  it('has zero overlapping occupied grid cells across all 44 blueprint targets', () => {
+  it('has zero overlapping occupied grid cells across all blueprint targets', () => {
     const occupied = new Map<string, string>();
     for (const target of CANONICAL_BLUEPRINT) {
       const def = BRICK_CATALOG_BY_KIND[target.brickKind];

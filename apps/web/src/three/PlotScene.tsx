@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Canvas, type ThreeEvent } from '@react-three/fiber';
 import {
   BRICK_CATALOG_BY_KIND,
-  CANONICAL_BLUEPRINT,
+  BLUEPRINT_BY_TARGET_ID,
   PLOT_GRID_SIZE,
   cellKey,
   getAvailableSurpriseAnchors,
@@ -19,6 +19,8 @@ import {
   type SurpriseAnchor,
 } from '@gingerbread/domain';
 import { getPixelTexture } from '../lib/pixelTextures';
+import { CarriedBrick, type Hand } from './CarriedBrick';
+import { FloorStuds } from './StudParts';
 import { BrickMesh } from './BrickMesh';
 import { Html } from '@react-three/drei';
 import { BookCamera, WinterClearing } from './WinterClearing';
@@ -37,6 +39,7 @@ import { gridToWorldCenter, studToWorldCenter, worldToGridCell } from './coords'
 export type WorkspaceToolMode = 'build' | 'remove' | 'recolor' | 'surprise' | 'ping';
 
 export interface PlotSceneProps {
+  hand: Hand;
   stage: StageNumber;
   mode: PlotMode;
   viewerSlot: BuilderSlot;
@@ -67,6 +70,7 @@ export interface PlotSceneProps {
   guidedTarget: BlueprintTarget | null;
   partnerFit: BlueprintTarget | null;
   onWrongFit: () => void;
+  onSeat: (brick: PlacedBrick, reducedMotion: boolean) => void;
   rear: boolean;
   paired: boolean;
 }
@@ -132,6 +136,8 @@ function PlotBaseplate({
         <meshStandardMaterial color="#7a411e" roughness={0.82} />
       </mesh>
 
+      {showGrid && <FloorStuds />}
+
       {/* Subtle 16x16 stud grid guide lines */}
       {showGrid && (
         <gridHelper
@@ -163,6 +169,7 @@ function PlotBaseplate({
 }
 
 export function PlotScene({
+  hand,
   stage,
   mode,
   viewerSlot,
@@ -193,6 +200,7 @@ export function PlotScene({
   guidedTarget,
   partnerFit,
   onWrongFit,
+  onSeat,
   rear,
   paired,
 }: PlotSceneProps) {
@@ -224,7 +232,7 @@ export function PlotScene({
       return brick.targetId === null;
     }
     if (!brick.targetId) return false;
-    const target = CANONICAL_BLUEPRINT.find((t) => t.targetId === brick.targetId);
+    const target = BLUEPRINT_BY_TARGET_ID[brick.targetId];
     return Boolean(target && target.stage === stage && brick.placedBy === viewerSlot);
   };
 
@@ -285,6 +293,7 @@ export function PlotScene({
             isNight={isNight}
             roofLifted={roofLifted}
             justPlacedAt={justPlacedMap[brick.brickId]}
+            onSeat={(still) => onSeat(brick, still)}
             highlightRemovable={removable && hoveredBrickId === brick.brickId}
             highlightRecolor={recolorable && hoveredBrickId === brick.brickId}
             onPointerOver={(e) => {
@@ -312,6 +321,10 @@ export function PlotScene({
         );
       })}
 
+      {guidedTarget && (
+        <CarriedBrick key={guidedTarget.targetId + '-in-hand'} hand={hand} target={guidedTarget}
+          puzzle={Boolean(partnerFit)} isNight={isNight} onPlace={onPlaceGuidedTarget} />
+      )}
       {partnerFit && (
         <Placement
           key={partnerFit.targetId}

@@ -78,12 +78,9 @@ export async function placePiece(page: Page) {
 export async function buildTogether(a: Page, b: Page, start: number, end: number) {
   for (let step = start; step <= end; step++) {
     for (const page of [a, b]) {
-      await expect(page.getByTestId('book-step')).toHaveText(`Step ${step} of 21`);
+      await expect(page.getByTestId('book-step')).toHaveText(`Step ${step} of 115`);
     }
     await Promise.all([placePiece(a), placePiece(b)]);
-    // The wreath and the second pine balance the two odd-sized stages.
-    if (step === 10) await placePiece(a);
-    if (step === 19) await placePiece(b);
   }
 }
 

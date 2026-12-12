@@ -26,6 +26,7 @@ import {
 } from '@gingerbread/domain';
 import { cozyAudio } from '../lib/audio';
 import { CanvasErrorBoundary } from './CanvasErrorBoundary';
+import type { Hand } from '../three/CarriedBrick';
 import { PlotScene, type WorkspaceToolMode } from '../three/PlotScene';
 import { gridToWorldCenter, studToWorldCenter } from '../three/coords';
 import type { JuiceBurst } from '../three/BakingJuice';
@@ -117,6 +118,7 @@ export function PlotWorkspace({
   const [trayExpanded, setTrayExpanded] = useState(true);
   const [menuOpen, setMenuOpen] = useState(false);
   const [heldId, setHeldId] = useState<string | null>(null);
+  const hand = useRef<Hand['current']>(null);
   const pending = useRef(false);
   const [customizing, setCustomizing] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
@@ -273,15 +275,6 @@ export function PlotWorkspace({
         return;
       }
       setHeldId((id) => (id === target.targetId ? null : id));
-      cozyAudio.playBrickSnap();
-      onTriggerBurst({
-        kind: 'snap',
-        position: gridToWorldCenter(
-          target.grid,
-          BRICK_CATALOG_BY_KIND[target.brickKind].footprint,
-          target.requiredRotation,
-        ),
-      });
     } finally {
       pending.current = false;
     }
@@ -305,13 +298,7 @@ export function PlotWorkspace({
         layer: def.defaultLayer,
         now: new Date().toISOString(),
       });
-      if (res.ok) {
-        cozyAudio.playBrickSnap();
-        onTriggerBurst({
-          kind: 'snap',
-          position: gridToWorldCenter(grid, def.footprint, selectedRotation),
-        });
-      } else if (res.errorMessage) {
+      if (!res.ok && res.errorMessage) {
         showToast(res.errorMessage);
       }
     },
@@ -322,7 +309,6 @@ export function PlotWorkspace({
       selectedColorVariant,
       onExecuteCommand,
       plot.viewerSlot,
-      onTriggerBurst,
       showToast,
     ],
   );
@@ -523,6 +509,7 @@ export function PlotWorkspace({
       <div className="canvas-layer">
         <CanvasErrorBoundary fallbackTitle="Plot 3D Diorama Unavailable">
           <PlotScene
+            hand={hand}
             stage={plot.stage}
             mode={plot.mode}
             viewerSlot={plot.viewerSlot}
@@ -530,8 +517,11 @@ export function PlotWorkspace({
             surprises={plot.surprises}
             guidedTarget={held}
             partnerFit={held && clue && step ? step[partnerSlot] : null}
-            onWrongFit={() => showToast(`That space fits ${partnerName}'s piece. ${clue}`)}
-            rear={mine?.targetId === 's4_eaves_lights_back' || mine?.targetId === 's3_gable_back'}
+            onWrongFit={() => {
+              cozyAudio.playContact('miss');
+              showToast(`That space fits ${partnerName}'s piece. ${clue}`);
+            }}
+            rear={mine?.grid.z === 3 || mine?.targetId === 's3_gable_back'}
             paired={Boolean(partner)}
             selectedBrickKind={customizing ? selectedBrickKind : null}
             selectedRotation={selectedRotation}
@@ -541,6 +531,19 @@ export function PlotWorkspace({
             roofLifted={roofLifted}
             isReplaying={isReplaying}
             justPlacedMap={justPlacedMap}
+            onSeat={(brick, reducedMotion) => {
+              const { footprint } = BRICK_CATALOG_BY_KIND[brick.brickKind];
+              const partner = brick.placedBy !== plot.viewerSlot;
+              cozyAudio.playContact('snap', footprint.w * footprint.d, partner);
+              if (brick.brickKind === 'heart_left' || brick.brickKind === 'heart_right') {
+                cozyAudio.playWindowNote(brick.brickKind === 'heart_left');
+              }
+              if (reducedMotion) return;
+              if (!partner && !isMuted && !isReplaying) navigator.vibrate?.(9);
+              const position = gridToWorldCenter(brick.grid, footprint, brick.rotation);
+              position[1] -= footprint.h / 2 - 0.12;
+              onTriggerBurst({ kind: 'snap', position });
+            }}
             bursts={bursts}
             partnerCursor={partnerCursor}
             partnerName={partnerName}
@@ -757,6 +760,7 @@ export function PlotWorkspace({
           </div>
         ) : step && toolMode === 'build' ? (
           <BuildingBook
+            hand={hand}
             step={step}
             slot={plot.viewerSlot}
             partner={partner}
@@ -766,7 +770,8 @@ export function PlotWorkspace({
             onPick={(target) => {
               setRoofLifted(false);
               setHeldId(target.targetId);
-              cozyAudio.playRotateTick();
+              const { w, d } = BRICK_CATALOG_BY_KIND[target.brickKind].footprint;
+              cozyAudio.playContact('pickup', w * d);
             }}
           />
         ) : done && !customizing && toolMode === 'build' ? (
@@ -777,7 +782,7 @@ export function PlotWorkspace({
             <h2>
               Welcome home, {plot.builders.A?.nickname} and {plot.builders.B?.nickname}.
             </h2>
-            <p>You each placed 22 pieces.
+            <p>You each placed {plot.stageProgress.totalTargets / 2} pieces.
               The last two lit up the house.</p>
             <button
               className="invite"

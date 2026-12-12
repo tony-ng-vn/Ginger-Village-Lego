@@ -195,14 +195,14 @@ export function WinterClearing({
 export function BookCamera({ section, rear = false }: { section: number; rear?: boolean }) {
   const { camera, size } = useThree();
   const cover = section === 0;
-  const height = cover ? 1.6 : section === 1 ? 0.65 : section === 2 ? 1.85 : section === 3 ? 3.1 : 2.62;
+  const height = cover ? 1.6 : section === 1 ? 0.65 : section === 2 ? 1.85 : section === 3 ? 5.3 : 2.62;
   const aspect = size.width / size.height;
   const distance = cover
     ? Math.max(23, 19 / aspect)
     : Math.max(
-        section === 1 ? 21 : section < 4 ? 23 : 29,
-        (section <= 2 ? 19 : 23.5) / aspect,
-        (section > 3 ? 20 : 14) / (1 - Math.min(0.54, (size.height <= 560 ? 135 : 232) / size.height)),
+        section === 1 ? 17 : section < 4 ? 19 : 29,
+        (section <= 2 ? 15 : section === 3 ? 17 : 23.5) / aspect,
+        (section > 3 ? 20 : 11) / (1 - Math.min(0.54, (size.height <= 560 ? 135 : 232) / size.height)),
       );
   useLayoutEffect(() => {
     if (!(camera instanceof THREE.PerspectiveCamera)) return;

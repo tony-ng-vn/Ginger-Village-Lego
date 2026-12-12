@@ -137,9 +137,42 @@ test.describe('Gingerbread Village End-to-End Journeys', () => {
     await expect(page.getByTestId('waiting')).toBeVisible();
     await expect(page.getByTestId('pick-brick')).toHaveCount(0);
     await expect(page.getByTestId('kit-switcher')).toHaveCount(0);
-    await expect(page.getByTestId('book-step')).toHaveText('Step 1 of 21');
+    await expect(page.getByTestId('book-step')).toHaveText('Step 1 of 115');
     errors.assertClean();
     await context.close();
+  });
+
+  test('Each click plays once even when the live update beats the command response', async ({ page }) => {
+    await page.addInitScript(() => {
+      const start = AudioBufferSourceNode.prototype.start;
+      AudioBufferSourceNode.prototype.start = function (...args) {
+        document.body.dataset.played = String(Number(document.body.dataset.played ?? 0) + 1);
+        return start.apply(this, args);
+      };
+    });
+    await page.goto('/');
+    await page.getByTestId('start-house-btn').click();
+    await page.getByTestId('create-nickname-input').fill('Tim');
+    await page.getByTestId('create-plot-submit').click();
+    await page.getByRole('button', { name: 'Close' }).click();
+    await page.route('**/commands', async (route) => {
+      const response = await route.fetch();
+      // Hold the HTTP echo past the end of the seating animation.
+      await new Promise((resolve) => setTimeout(resolve, 900));
+      await route.fulfill({ response });
+    });
+    await page.getByTestId('pick-brick').click();
+    const response = page.waitForResponse((res) => res.url().endsWith('/commands'));
+    await page.getByTestId('place-brick').click();
+    await expect(page.locator('body')).toHaveAttribute('data-played', '2');
+    await response;
+    await page.waitForTimeout(400);
+    await expect(page.locator('body')).toHaveAttribute('data-played', '2', { timeout: 800 });
+    await openMenu(page);
+    await page.getByRole('button', { name: 'Mute sound' }).click();
+    await page.reload();
+    await openMenu(page);
+    await expect(page.getByRole('button', { name: 'Turn sound on' })).toBeVisible();
   });
 
   test('A piece can travel from the book to its spot in one drag', async ({ page }) => {
@@ -156,6 +189,7 @@ test.describe('Gingerbread Village End-to-End Journeys', () => {
     await expect(spot).toBeVisible({ timeout: 5000 });
     const rect = (await spot.boundingBox())!;
     await page.mouse.move(rect.x + rect.width / 2, rect.y + rect.height / 2, { steps: 5 });
+    await expect(spot).toHaveAttribute('data-aligned', 'true');
     await page.mouse.up();
     await expect(page.getByTestId('waiting')).toBeVisible();
   });
@@ -163,7 +197,7 @@ test.describe('Gingerbread Village End-to-End Journeys', () => {
   test('3. Two-Builder Pair Journey: Live Sync, Async Replay, Wrapped Photo Surprise, Anti-Spoiler & Village Non-Leakage', async ({
     browser,
   }) => {
-    test.setTimeout(360_000);
+    test.setTimeout(900_000);
     const HOUSE_TITLE = `Mia & Noah Hearth ${Date.now()}`;
     const NORMAL_NOTE = 'Meet me under the mistletoe with hot cocoa!';
     const SEALED_NOTE = 'Merry Christmas Finale Secret 2026!';
@@ -225,9 +259,10 @@ test.describe('Gingerbread Village End-to-End Journeys', () => {
     await placePiece(miaPage);
     await expect(miaPage.getByTestId('waiting')).toContainText('Noah');
     await expect(miaPage.getByTestId('pick-brick')).toHaveCount(0);
-    await expect(noahPage.getByTestId('book-step')).toHaveText('Step 1 of 21');
+    await expect(noahPage.getByTestId('book-step')).toHaveText('Step 1 of 115');
     await placePiece(noahPage);
-    await expect(miaPage.getByTestId('book-step')).toHaveText('Step 2 of 21');
+    await expect(miaPage.getByTestId('book-step')).toHaveText('Step 2 of 115');
+    await buildTogether(miaPage, noahPage, 2, 16);
     await miaPage.getByTestId('pick-brick').press('Enter');
     await miaPage.getByTestId('partner-fit').click({ timeout: 8000 });
     await expect(miaPage.getByText(/That space fits Noah/)).toBeVisible();
@@ -235,8 +270,8 @@ test.describe('Gingerbread Village End-to-End Journeys', () => {
     await miaPage.getByTestId('place-brick').press('Enter');
     await expect(miaPage.getByTestId('waiting')).toBeVisible();
     await placePiece(noahPage);
-    await buildTogether(miaPage, noahPage, 3, 4);
-    await expect(noahPage.getByTestId('book-step')).toHaveText('Step 5 of 21');
+    await buildTogether(miaPage, noahPage, 18, 19);
+    await expect(noahPage.getByTestId('book-step')).toHaveText('Step 20 of 115');
 
     await noahPage.close();
     await placePiece(miaPage);
@@ -325,7 +360,7 @@ test.describe('Gingerbread Village End-to-End Journeys', () => {
     await expect(noahPage.getByTestId('keepsake-modal')).toHaveCount(0);
 
     await placePiece(noahPage);
-    await buildTogether(miaPage, noahPage, 6, 20);
+    await buildTogether(miaPage, noahPage, 21, 114);
     await placePiece(noahPage);
     await expect(noahPage.getByTestId('waiting')).toBeVisible();
     await expect(miaPage.getByTestId('lights-on-finale-banner')).toHaveCount(0);

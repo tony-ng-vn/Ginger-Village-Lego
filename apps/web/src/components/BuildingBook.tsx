@@ -5,8 +5,11 @@ import {
   type BuilderSlot,
   type getBuildStep,
 } from '@gingerbread/domain';
+import type { Hand } from '../three/CarriedBrick';
+import { cozyAudio } from '../lib/audio';
 
 interface BookProps {
+  hand: Hand;
   step: NonNullable<ReturnType<typeof getBuildStep>>;
   slot: BuilderSlot;
   partner: string | undefined;
@@ -26,6 +29,13 @@ const clues: Partial<Record<BlueprintTarget['brickKind'], string>> = {
   brick_chimney: 'Look for the square on the roof.',
   pixel_snowman: 'Look for the wider space near the front.',
   snowy_pine_tree: 'Look for a narrow space beside the house.',
+  yard_lantern: 'Find the little post on the right.',
+  candy_mailbox: 'Look for the post near the path.',
+  snow_bench: 'Look behind the cottage.',
+  cozy_armchair: 'Find the chair by the front window.',
+  mini_christmas_tree: 'Look beside the fireplace.',
+  interior_candlestick: 'Find the single stud beside the fire.',
+  cocoa_table: 'Find two studs by the right wall.',
 };
 
 export function fittingClue(step: BookProps['step'], slot: BuilderSlot) {
@@ -45,6 +55,7 @@ function Piece({ target }: { target: BlueprintTarget }) {
 }
 
 export function BuildingBook({
+  hand,
   step,
   slot,
   partner,
@@ -57,15 +68,32 @@ export function BuildingBook({
   const theirs = step[slot === 'A' ? 'B' : 'A'];
   const pickup = useRef<HTMLButtonElement>(null);
   const press = useRef<{ x: number; y: number } | null>(null);
-  const [drag, setDrag] = useState<{ x: number; y: number } | null>(null);
+  const [drag, setDrag] = useState(false);
+  const aligned = useRef<HTMLButtonElement | null>(null);
   const matching = fittingClue(step, slot);
 
   function release() {
-    setDrag(null);
+    if (aligned.current) delete aligned.current.dataset.aligned;
+    aligned.current = null;
+    if (hand.current) hand.current.dragging = false;
+    setDrag(false);
     press.current = null;
   }
 
-  useEffect(release, [mine]);
+  useEffect(() => {
+    release();
+    hand.current = null;
+  }, [mine]);
+
+  function fitAt(x: number, y: number) {
+    const hit = document.elementFromPoint(x, y)?.closest<HTMLButtonElement>('button[data-fit]');
+    if (hit) return hit;
+    const spot = document.querySelector<HTMLButtonElement>(`button[data-fit="${mine?.targetId}"]`);
+    if (!spot) return null;
+    const rect = spot.getBoundingClientRect();
+    const distance = Math.hypot(x - rect.x - rect.width / 2, y - rect.y - rect.height / 2);
+    return distance < (aligned.current ? 46 : 36) ? spot : null;
+  }
 
   useEffect(() => {
     if (document.activeElement === document.body) pickup.current?.focus({ preventScroll: true });
@@ -97,6 +125,7 @@ export function BuildingBook({
         onPointerDown={(event) => {
           if (!mine || event.button !== 0 || !event.isPrimary) return;
           press.current = { x: event.clientX, y: event.clientY };
+          hand.current = { ...press.current, dragging: false, aligned: false };
           // The page owns the pointer while the pickup button turns into an illustration.
           event.currentTarget.setPointerCapture(event.pointerId);
         }}
@@ -104,27 +133,34 @@ export function BuildingBook({
           if (!mine || !press.current || !event.isPrimary) return;
           const x = event.clientX;
           const y = event.clientY;
-          if (!drag && Math.hypot(x - press.current.x, y - press.current.y) < 7) return;
+          if (!hand.current?.dragging && Math.hypot(x - press.current.x, y - press.current.y) < 7) return;
           if (!held) onPick(mine);
-          setDrag({ x, y });
+          const hit = fitAt(x, y);
+          const spot = hit?.dataset.fit === mine.targetId ? hit : null;
+          if (spot !== aligned.current) {
+            if (aligned.current) delete aligned.current.dataset.aligned;
+            aligned.current = spot;
+            if (spot) {
+              spot.dataset.aligned = 'true';
+              cozyAudio.playContact('align');
+            }
+          }
+          hand.current = { x, y, dragging: true, aligned: Boolean(spot) };
+          if (!drag) setDrag(true);
         }}
         onPointerUp={(event) => {
           if (!mine || !press.current || !event.isPrimary) return;
           if (!held) onPick(mine);
-          if (drag) {
-            const hit = document.elementFromPoint(event.clientX, event.clientY);
-            hit?.closest<HTMLButtonElement>('button[data-fit]')?.click();
+          if (hand.current?.dragging) {
+            const hit = fitAt(event.clientX, event.clientY);
+            if (hit) hit.click();
+            else cozyAudio.playContact('miss');
           }
           release();
         }}
         onLostPointerCapture={release}
         onPointerCancel={release}
       >
-        {mine && drag && (
-          <div aria-hidden className="carried" style={{ left: drag.x, top: drag.y }}>
-            <Piece target={mine} />
-          </div>
-        )}
         {mine ? (
           held ? (
             <div className="holding">

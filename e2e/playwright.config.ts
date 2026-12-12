@@ -8,6 +8,7 @@ const repoRoot = path.resolve(__dirname, '..');
 
 const systemChromePath = '/usr/bin/google-chrome';
 const useSystemChrome = existsSync(systemChromePath);
+const macChrome = process.platform === 'darwin' && existsSync('/Applications/Google Chrome.app');
 
 export default defineConfig({
   testDir: __dirname,
@@ -25,7 +26,8 @@ export default defineConfig({
     headless: true,
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
-    launchOptions: {
+    // Use native WebGL on a Mac for the two simultaneous 115-page runs.
+    launchOptions: macChrome ? { channel: 'chrome' } : {
       ...(useSystemChrome ? { executablePath: systemChromePath } : {}),
       args: [
         '--use-gl=angle',

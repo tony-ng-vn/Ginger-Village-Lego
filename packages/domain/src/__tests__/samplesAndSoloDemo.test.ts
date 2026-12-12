@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   BRICK_CATALOG_BY_KIND,
   CANONICAL_BLUEPRINT,
+  CLASSIC_BLUEPRINT,
   createSoloDemoState,
   getOccupiedCells,
   getSeededSampleHouse,
@@ -42,7 +43,7 @@ describe('Seeded Sample Houses & Isolated Solo Demo', () => {
       expect(house.reactionCounts.snowSparkles).toBeGreaterThan(0);
 
       // Includes all 44 guided targets plus handcrafted Free Remix flourishes
-      expect(house.placedBricks.length).toBeGreaterThan(CANONICAL_BLUEPRINT.length);
+      expect(house.placedBricks.length).toBeGreaterThan(CLASSIC_BLUEPRINT.length);
 
       const occupied = new Map<string, string>();
       for (const brick of house.placedBricks) {

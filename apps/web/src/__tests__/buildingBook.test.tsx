@@ -18,7 +18,7 @@ vi.mock('../three/PlotScene', () => ({
 describe('Building book', () => {
   it('asks for a shape match only while both the rug and the fireplace are missing', () => {
     const floor = [{ targetId: 's1_base_front' }, { targetId: 's1_base_back' }];
-    const props = { slot: 'A' as const, partner: 'June', held: true, partnerHolding: false, onPick: vi.fn() };
+    const props = { hand: { current: null }, slot: 'A' as const, partner: 'June', held: true, partnerHolding: false, onPick: vi.fn() };
     const view = render(<BuildingBook step={getBuildStep(floor, 1)!} {...props} />);
     expect(screen.getByText('Match the shape')).toBeInTheDocument();
     const next = getBuildStep([...floor, { targetId: 's1_fireplace' }], 1)!;
@@ -45,7 +45,7 @@ describe('Building book', () => {
     fireEvent.click(spot);
     expect(execute).toHaveBeenCalledTimes(1);
     expect(execute).toHaveBeenCalledWith(expect.objectContaining({
-      actorSlot: 'A', targetId: 's1_base_back', rotation: 0,
+      actorSlot: 'A', targetId: getBuildStep([], 1)!.A!.targetId, rotation: 0,
     }));
     await screen.findByText('Try again.');
     fireEvent.click(screen.getByText('Target'));

@@ -1,7 +1,8 @@
 # Gingerbread Village
 
 Two people build a gingerbread house together, one page at a time.
-Each person has 22 pieces.
+In a new house each person places one brick on each of 115 pages.
+The pair builds the floor with 32 small bricks before furnishing the room.
 The book turns the page when both builders have finished their part.
 The last two pieces are the lights.
 
@@ -12,7 +13,13 @@ Keep a copy of the link to return to your house.
 Anyone with the link can resume as either builder once both spots are taken.
 
 Tap a piece in the book and tap its glowing spot, or drag the piece to the ring.
+During a drag the ring turns green when you can let go.
 You can also use Tab and Enter.
+The brick clicks when the studs meet.
+Use the menu or press M to mute sounds.
+Your browser saves that setting if it allows local storage.
+Reduced motion skips the lift and press.
+
 When two spots light up, match your piece to the shape.
 If you try your partner's spot, the book gives you a clue.
 You can go first or wait for your partner.
@@ -30,7 +37,9 @@ Only the two builder slots can see private surprises.
 - `apps/web` renders the house with React Three Fiber.
 - `e2e` tests the game in desktop and touch browsers with a local worker and web server.
 
-The [shared book decision](docs/adr/0005-shared-book.md) replaces the original solo demo and stage pacing in the first specification.
+The [shared book decision](docs/adr/0005-shared-book.md) replaces the solo demo in the first specification.
+The [small brick decision](docs/adr/0006-small-bricks.md) explains how the 115 pages work.
+Houses with at least one original guided piece keep their 21-page book.
 
 ## Local development
 

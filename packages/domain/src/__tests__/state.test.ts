@@ -178,7 +178,7 @@ describe('Domain State Machine, Two-Builder Stage Gate & Invariants', () => {
 
     const yard = getStageTargets(4);
     expect(yard.slice(-2).map((t) => t.brickKind)).toEqual([
-      'eaves_fairy_lights', 'eaves_fairy_lights',
+      'light_strip', 'light_strip',
     ]);
     let lastEvents: readonly { kind: string; toStage?: unknown }[] = [];
     for (const target of yard) {
@@ -223,7 +223,7 @@ describe('Domain State Machine, Two-Builder Stage Gate & Invariants', () => {
     let state = makeClaimedPlot();
 
     // Symmetry 1: hearth_fireplace requires 0 degrees strictly
-    const fireplace = getStageTargets(1).find((t) => t.targetId === 's1_fireplace')!;
+    const fireplace = getStageTargets(1).find((t) => t.brickKind === 'hearth_fireplace')!;
     const badRot = placeBrick(state, {
       brickId: 'fp-bad',
       actorSlot: 'B',
@@ -236,8 +236,8 @@ describe('Domain State Machine, Two-Builder Stage Gate & Invariants', () => {
     expect(badRot.ok).toBe(false);
     if (!badRot.ok) expect(badRot.error.code).toBe('INVALID_ROTATION');
 
-    // Symmetry 2: gingerbread_base_slab accepts 180 degrees when required is 0 degrees, rejects 90 degrees
-    const baseBack = getStageTargets(1).find((t) => t.targetId === 's1_base_back')!;
+    // Symmetry 2: butter_brick accepts 180 degrees when required is 0 degrees, rejects 90 degrees
+    const baseBack = getStageTargets(1)[0]!;
     const badBase = placeBrick(state, {
       brickId: 'base-90',
       actorSlot: 'A',
@@ -262,8 +262,9 @@ describe('Domain State Machine, Two-Builder Stage Gate & Invariants', () => {
     if (okBase180.ok) state = okBase180.value.state;
 
     // Symmetry 4: mini_christmas_tree accepts 270 degrees when required is 0 degrees
-    const miniTree = getStageTargets(1).find((t) => t.targetId === 's1_mini_tree')!;
-    state = completeStage(state, 1, 1, 4);
+    const miniTree = getStageTargets(1).find((t) => t.brickKind === 'mini_christmas_tree')!;
+    const treeIndex = getStageTargets(1).indexOf(miniTree);
+    state = completeStage(state, 1, 1, treeIndex);
     const okTree270 = placeBrick(state, {
       brickId: 'tree-270',
       actorSlot: 'A',
@@ -278,10 +279,10 @@ describe('Domain State Machine, Two-Builder Stage Gate & Invariants', () => {
 
   it('supports zero-collapse removal before Stage finishes and Free Remix placement/recolor afterward', () => {
     let state = makeClaimedPlot();
-    const baseBack = getStageTargets(1).find((t) => t.targetId === 's1_base_back')!;
-    const miniTree = getStageTargets(1).find((t) => t.targetId === 's1_mini_tree')!;
+    const baseBack = getStageTargets(1)[0]!;
+    const miniTree = getStageTargets(1).find((t) => t.brickKind === 'mini_christmas_tree')!;
 
-    // Place base slab and mini tree sitting on top of it
+    // Place brick and mini tree sitting on top of it
     const p1 = placeBrick(state, {
       brickId: 'b_base',
       actorSlot: 'A',
@@ -294,7 +295,8 @@ describe('Domain State Machine, Two-Builder Stage Gate & Invariants', () => {
     expect(p1.ok).toBe(true);
     if (p1.ok) state = p1.value.state;
 
-    state = completeStage(state, 1, 1, 4);
+    const treeIndex = getStageTargets(1).indexOf(miniTree);
+    state = completeStage(state, 1, 1, treeIndex);
     const p2 = placeBrick(state, {
       brickId: 'b_tree',
       actorSlot: 'A',
@@ -315,7 +317,7 @@ describe('Domain State Machine, Two-Builder Stage Gate & Invariants', () => {
     });
     expect(forbidPartnerRemove.ok).toBe(false);
 
-    // Builder A removes base slab underneath miniTree -> zero collapse! miniTree stays intact
+    // Builder A removes brick underneath miniTree -> zero collapse! miniTree stays intact
     const removeBase = removeBrick(state, {
       brickId: 'b_base',
       actorSlot: 'A',
@@ -324,7 +326,7 @@ describe('Domain State Machine, Two-Builder Stage Gate & Invariants', () => {
     expect(removeBase.ok).toBe(true);
     if (!removeBase.ok) return;
     state = removeBase.value.state;
-    expect(state.placedBricks).toHaveLength(4);
+    expect(state.placedBricks).toHaveLength(treeIndex);
     expect(state.placedBricks.some((b) => b.brickId === 'b_tree')).toBe(true);
 
     // Recolor is forbidden during guided mode

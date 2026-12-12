@@ -1,5 +1,8 @@
 # Build one house from a shared instruction book
 
+[ADR 0006](0006-small-bricks.md) changes the page count and pieces for new houses.
+The original instructions below still apply to houses started with the first book.
+
 The clearing is the front door.
 A new builder starts with a name and gets a link to share with one partner.
 The public gallery stays at `/village`.

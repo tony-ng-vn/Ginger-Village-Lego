@@ -1,4 +1,4 @@
-import { CANONICAL_BLUEPRINT } from './blueprint.js';
+import { CLASSIC_BLUEPRINT } from './blueprint.js';
 import { BRICK_CATALOG_BY_KIND } from './bricks.js';
 import type {
   BrickKind,
@@ -23,7 +23,7 @@ function buildSampleBricks(
   colorOverrides: Partial<Record<BrickKind, string>>,
   extras: readonly SampleExtraSpec[],
 ): PlacedBrick[] {
-  const bricks: PlacedBrick[] = CANONICAL_BLUEPRINT.map((target, idx) => ({
+  const bricks: PlacedBrick[] = CLASSIC_BLUEPRINT.map((target, idx) => ({
     brickId: `${prefix}_${target.targetId}`,
     targetId: target.targetId,
     brickKind: target.brickKind,

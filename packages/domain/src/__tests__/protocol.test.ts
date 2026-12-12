@@ -78,8 +78,8 @@ describe('Unified Command Dispatcher, Kit Tray Helpers & Protocol Validators', (
   it('tracks remaining Kit targets and per-brick counts accurately as Bricks are placed and removed', () => {
     let state = makeClaimedPlot();
     const initialKitA = getRemainingTargetsForKit(state.placedBricks, 1, 'A');
-    expect(initialKitA.length).toBe(4);
-    expect(getRemainingKitBrickCounts(state.placedBricks, 1, 'A').gingerbread_base_slab).toBe(1);
+    expect(initialKitA.length).toBe(19);
+    expect(getRemainingKitBrickCounts(state.placedBricks, 1, 'A').butter_brick).toBe(16);
 
     const first = initialKitA[0]!;
     const placed = applyPlotCommand(state, {
@@ -110,7 +110,7 @@ describe('Unified Command Dispatcher, Kit Tray Helpers & Protocol Validators', (
     expect(dup.ok).toBe(false);
     if (!dup.ok) expect(dup.error.code).toBe('TARGET_OCCUPIED');
 
-    expect(getRemainingTargetsForKit(state.placedBricks, 1, 'A').length).toBe(3);
+    expect(getRemainingTargetsForKit(state.placedBricks, 1, 'A').length).toBe(18);
 
     // Removing own guided Brick frees the target for re-placement
     const removed = applyPlotCommand(state, {
@@ -122,7 +122,7 @@ describe('Unified Command Dispatcher, Kit Tray Helpers & Protocol Validators', (
     expect(removed.ok).toBe(true);
     if (!removed.ok) return;
     state = removed.value.state;
-    expect(getRemainingTargetsForKit(state.placedBricks, 1, 'A').length).toBe(4);
+    expect(getRemainingTargetsForKit(state.placedBricks, 1, 'A').length).toBe(19);
 
     // Re-placing succeeds cleanly
     const replaced = applyPlotCommand(state, {
@@ -159,7 +159,7 @@ describe('Unified Command Dispatcher, Kit Tray Helpers & Protocol Validators', (
     state = addRes.value.state;
 
     // Recolor an existing guided brick twice
-    const targetBrickId = 'b_s1_rug';
+    const targetBrickId = state.placedBricks.find((b) => b.brickKind === 'festive_rug')!.brickId;
     const originalColor = state.placedBricks.find((b) => b.brickId === targetBrickId)!.colorVariant;
 
     const r1 = applyPlotCommand(state, {

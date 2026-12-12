@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  BRICK_CATALOG_BY_KIND,
   applyReplayEventToBricks,
   computeReplayBaselineBricks,
   computeReplayStepDelayMs,
@@ -37,7 +36,6 @@ import {
   SharePairLinkModal,
 } from '../components/PairOnboardingOverlay';
 import { PlotWorkspace } from '../components/PlotWorkspace';
-import { gridToWorldCenter } from '../three/coords';
 import type { JuiceBurst } from '../three/BakingJuice';
 import type { ActiveFloatingEmote, ActiveSpotPing } from '../three/PartnerPresence';
 
@@ -99,11 +97,20 @@ export function PlotPage({
     }, 1400);
   }, []);
 
-  const markBrickJustPlaced = useCallback((brickId: string) => {
+  // The HTTP response can arrive long after the live animation has finished.
+  // A replay is a new viewing, so let it play the same sequence numbers again.
+  const seenPlacements = useRef(new Set<number>());
+  const markBrickJustPlaced = useCallback((brick: PlacedBrick, replay = false) => {
+    if (!replay) {
+      if (seenPlacements.current.has(brick.placedAtSeq)) return;
+      seenPlacements.current.add(brick.placedAtSeq);
+    }
+    const { brickId } = brick;
     const now = performance.now();
     setJustPlacedMap((prev) => ({ ...prev, [brickId]: now }));
     setTimeout(() => {
       setJustPlacedMap((prev) => {
+        if (prev[brickId] !== now) return prev;
         const next = { ...prev };
         delete next[brickId];
         return next;
@@ -258,13 +265,7 @@ export function PlotPage({
         setReplayStepIndex(idx);
 
         if (ev.kind === 'brick_placed') {
-          markBrickJustPlaced(ev.brick.brickId);
-          cozyAudio.playBrickSnap();
-          const def = BRICK_CATALOG_BY_KIND[ev.brick.brickKind];
-          addBurst({
-            kind: 'snap',
-            position: gridToWorldCenter(ev.brick.grid, def.footprint, ev.brick.rotation),
-          });
+          markBrickJustPlaced(ev.brick, true);
         } else if (ev.kind === 'surprise_placed') {
           cozyAudio.playUnwrapSparkle();
           addBurst({ kind: 'sparkle', position: [0, 3.2, 0] });
@@ -323,23 +324,16 @@ export function PlotPage({
         try {
           const msg = JSON.parse(String(event.data)) as WsServerMessage;
           if (msg.type === 'snapshot') {
-            setPlot(msg.plot);
+            setPlot((prev) => prev && prev.latestSeq > msg.plot.latestSeq ? prev : msg.plot);
             setOnlineSlots(msg.onlineSlots);
           } else if (msg.type === 'event_applied') {
-            setPlot(msg.plot);
+            setPlot((prev) => prev && prev.latestSeq > msg.plot.latestSeq ? prev : msg.plot);
             for (const ev of msg.events) {
-              if (ev.actorSlot !== viewerSlot) {
-                if (ev.kind === 'brick_placed') {
-                  markBrickJustPlaced(ev.brick.brickId);
-                  cozyAudio.playBrickSnap();
-                  const def = BRICK_CATALOG_BY_KIND[ev.brick.brickKind];
-                  addBurst({
-                    kind: 'snap',
-                    position: gridToWorldCenter(ev.brick.grid, def.footprint, ev.brick.rotation),
-                  });
-                } else if (ev.kind === 'surprise_placed' || ev.kind === 'surprise_unwrapped') {
-                  cozyAudio.playUnwrapSparkle();
-                }
+              if (ev.kind === 'brick_placed') {
+                markBrickJustPlaced(ev.brick);
+              } else if (ev.actorSlot !== viewerSlot &&
+                (ev.kind === 'surprise_placed' || ev.kind === 'surprise_unwrapped')) {
+                cozyAudio.playUnwrapSparkle();
               }
             }
             void ackReplay(pairKey, viewerSlot, msg.plot.latestSeq).catch(() => {});
@@ -399,7 +393,7 @@ export function PlotPage({
         wsRef.current = null;
       }
     };
-  }, [pairKey, viewerSlot, Boolean(plot), addBurst, markBrickJustPlaced]);
+  }, [pairKey, viewerSlot, Boolean(plot), markBrickJustPlaced]);
 
   const sendWs = useCallback((msg: WsClientMessage) => {
     const ws = wsRef.current;
@@ -439,7 +433,7 @@ export function PlotPage({
         setPlot((prev) => prev && prev.latestSeq > res.plot.latestSeq ? prev : res.plot);
         for (const ev of res.emittedEvents) {
           if (ev.kind === 'brick_placed') {
-            markBrickJustPlaced(ev.brick.brickId);
+            markBrickJustPlaced(ev.brick);
           }
         }
         return { ok: true };
