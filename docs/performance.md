@@ -184,3 +184,19 @@ Unchanged bricks refer to the replay entry that placed them.
 If you repaint one, the room keeps both colors so the replay can show the original one.
 Deploy a reader that knows both formats before allowing compact writes.
 The oldest server that can read both formats is `991de82`.
+
+## Browsing a larger village
+
+Run `pnpm build:site` and then `node bench/village.mjs bench-results/village.json`.
+The script uses the built server and a temporary local D1 database.
+It adds 0, 4, 40, then 400 finished houses with the same publication date and distinct brick IDs.
+At each size it reads four pages, including the boundary with the sample houses.
+It checks the order, length and next cursor on every response.
+It discards one warmup, reports the median of five requests and saves the individual times and response hashes.
+The clock includes the local request through the last byte of text, excluding the assertions and gzip size check.
+It excludes browser drawing and internet delays.
+
+On an Apple M4 Pro with 400 homes, the default first page took 107.18 ms at `f883319` and 11.15 ms at `3906899`.
+The first house alone took 99.99 ms and 2.12 ms respectively.
+All 16 response hashes matched.
+For a comparison with an older version, copy this benchmark to its `bench` directory and rebuild the server there.
