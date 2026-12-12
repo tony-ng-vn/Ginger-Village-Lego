@@ -14,13 +14,14 @@ import { gridToWorldCenter, rotationToRadians } from './coords';
 export function useRoofLift(ref: RefObject<THREE.Object3D>, lifted: boolean) {
   const progress = useRef(lifted ? 1 : 0);
   const still = useMemo(() => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches, []);
-  useFrame((_, delta) => {
+  useFrame(({ gl }, delta) => {
     const obj = ref.current;
     if (!obj) return;
     const goal = lifted ? 1 : 0;
     if (progress.current === goal && obj.visible === !lifted) return;
     const t = still ? goal : THREE.MathUtils.damp(progress.current, goal, 10, Math.min(delta, 0.08));
     const lift = Math.abs(t - goal) < 0.001 ? goal : t;
+    gl.shadowMap.needsUpdate = true;
     progress.current = lift;
     obj.position.y = lift * 3.2;
     obj.visible = lift < 0.96;

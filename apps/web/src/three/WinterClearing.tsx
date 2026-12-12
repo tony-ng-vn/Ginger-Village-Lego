@@ -135,8 +135,9 @@ function Builder({
   const start = cover ? 1.37 : indoors ? 2.65 : 4.7;
   const reduced = useMemo(() => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches, []);
 
-  useFrame((_, dt) => {
+  useFrame(({ gl }, dt) => {
     if (!body.current || !left.current || !right.current || !finished) return;
+    if (elapsed.current < 6) gl.shadowMap.needsUpdate = true;
     elapsed.current = reduced ? 6 : Math.min(6, elapsed.current + Math.min(dt, 0.1));
     const { x, z, yaw, stride } = homecomingPose(elapsed.current, side);
     left.current.rotation.x = stride * 0.72;
@@ -323,7 +324,7 @@ export function BookCamera({ section, rear = false }: { section: number; rear?: 
 export function ClearingScene() {
   return (
     <Canvas shadows dpr={[1, 1.6]} camera={{ fov: 40, near: 0.4, far: 180 }}>
-      <LightingRig isNight={false} staticScene="cover" />
+      <LightingRig isNight={false} />
       <BookCamera section={0} />
       <WinterClearing cover paired isNight={false} />
       <Snowfall count={220} spreadX={34} spreadZ={32} height={18} />

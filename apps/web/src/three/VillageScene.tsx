@@ -179,7 +179,6 @@ export function VillageScene({
         hearthPosition={[focusedPlacement.position[0], 2.2, focusedPlacement.position[2] + 1]}
         centerX={focusedPlacement.position[0]}
         centerZ={focusedPlacement.position[2]}
-        staticScene={houses}
       />
       <group position={[focusedPlacement.position[0], 0, focusedPlacement.position[2]]}>
         <Pines lane />

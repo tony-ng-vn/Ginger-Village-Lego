@@ -252,7 +252,11 @@ export function PlotScene({
       gl={{ antialias: true, powerPreference: 'high-performance' }}
       style={{ width: '100%', height: '100%' }}
     >
-      <LightingRig isNight={isNight} hearthPosition={hearthPos} centerX={0} />
+      <LightingRig
+        isNight={isNight}
+        hearthPosition={hearthPos}
+        movingShadows={Boolean(guidedTarget || partnerCursor?.grid || activeEmotes.length || Object.keys(justPlacedMap).length)}
+      />
       <Snowfall count={220} spreadX={34} spreadZ={34} height={22} isNight={isNight} />
       <BookCamera section={mode === 'free_remix' ? 5 : stage} rear={rear} />
       <WinterClearing

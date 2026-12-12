@@ -7,7 +7,7 @@ interface LightingRigProps {
   hearthPosition?: [number, number, number] | null;
   centerX?: number;
   centerZ?: number;
-  staticScene?: object | 'cover';
+  movingShadows?: boolean;
 }
 
 const DAY_SKY = new THREE.Color('#77bce1');
@@ -21,8 +21,8 @@ const NIGHT_HEMI_GROUND = new THREE.Color('#513951');
 const DAY_DIR_COLOR = new THREE.Color('#ffe9c3');
 const NIGHT_DIR_COLOR = new THREE.Color('#b3ceff');
 
-export function LightingRig({ isNight, hearthPosition = null, centerX = 0, centerZ = 0, staticScene }: LightingRigProps) {
-  const { scene, size } = useThree();
+export function LightingRig({ isNight, hearthPosition = null, centerX = 0, centerZ = 0, movingShadows = false }: LightingRigProps) {
+  const { scene, gl } = useThree();
   const nightMixRef = useRef(isNight ? 1 : 0);
   const hemiRef = useRef<THREE.HemisphereLight>(null);
   const dirRef = useRef<THREE.DirectionalLight>(null);
@@ -38,10 +38,11 @@ export function LightingRig({ isNight, hearthPosition = null, centerX = 0, cente
   }), []);
   const reduced = useMemo(() => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches, []);
 
-  // Orbiting the camera or changing the lamp color does not move a shadow caster.
+  // A scene commit may add or remove casters. Camera motion and snow alone never do.
   useLayoutEffect(() => {
-    if (dirRef.current) dirRef.current.shadow.needsUpdate = true;
-  }, [centerX, centerZ, staticScene, size.width, size.height]);
+    gl.shadowMap.autoUpdate = movingShadows;
+    gl.shadowMap.needsUpdate = true;
+  });
 
   // Crisp twinkling starfield dome for Cozy Night
   const starGeo = useMemo(() => {
@@ -143,7 +144,6 @@ export function LightingRig({ isNight, hearthPosition = null, centerX = 0, cente
         ref={dirRef}
         target={focus}
         position={[centerX - 15, 26, centerZ + 13]}
-        shadow-autoUpdate={!staticScene}
         intensity={1.45}
         castShadow
         shadow-mapSize-width={1024}
