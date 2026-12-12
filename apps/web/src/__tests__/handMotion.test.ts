@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
-import { Vector3 } from 'three';
-import { followHand, landingFrom } from '../three/handMotion';
+import { PerspectiveCamera, Vector3 } from 'three';
+import { followHand, holdAboveBook, landingFrom } from '../three/handMotion';
 
 it('rounds the corner of a drag and never plays overlapping samples backwards', () => {
   const follow = followHand();
@@ -40,4 +40,25 @@ it('finishes the last reach above the studs before pressing, even if a fast tap 
   expect(point.x).toBeGreaterThan(studs.x);
   fast.move(point, 250);
   expect(point.toArray()).toEqual(studs.toArray());
+});
+
+it('holds both pieces clear of the floor and the book when builders face opposite walls', () => {
+  for (const [width, height] of [[390, 844], [740, 360], [1280, 800]] as const) {
+    const camera = new PerspectiveCamera(40, width / height, 0.4, 180);
+    for (const back of [1, -1]) {
+      camera.position.set(4 * back, 15, 19 * back);
+      camera.lookAt(0, 2, 0);
+      camera.updateMatrixWorld();
+      for (const side of [-1, 1] as const) {
+        const point = new Vector3();
+        holdAboveBook(point, camera, side, width, height);
+        expect(point.y).toBeGreaterThan(1.2);
+        expect(point.z * back).toBeGreaterThan(3.5);
+        const projected = point.project(camera);
+        expect(projected.x * side).toBeGreaterThan(0.18);
+        expect(projected.x * side).toBeLessThan(0.6);
+        expect((1 - projected.y) * height / 2).toBeLessThan(height - (height <= 560 ? 113 : 195));
+      }
+    }
+  }
 });
