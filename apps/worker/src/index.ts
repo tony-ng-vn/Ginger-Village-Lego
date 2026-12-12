@@ -94,19 +94,15 @@ function getPlotRoomStub(env: Env, plotId: string) {
   return env.PLOT_ROOMS.get(id);
 }
 
-async function forwardDoJsonResponse(
+function privateRoomResponse(
   request: Request,
   env: Env,
   doResponse: Response,
-  isPrivate: boolean,
-): Promise<Response> {
+): Response {
   const headers = buildCorsHeaders(request, env);
   headers.set('Content-Type', 'application/json; charset=utf-8');
-  if (isPrivate) {
-    applyPrivacyHeaders(headers);
-  }
-  const bodyText = await doResponse.text();
-  return new Response(bodyText, {
+  applyPrivacyHeaders(headers);
+  return new Response(doResponse.body, {
     status: doResponse.status,
     headers,
   });
@@ -423,7 +419,7 @@ export default {
         });
 
         if (!initRes.ok) {
-          return forwardDoJsonResponse(request, env, initRes, true);
+          return privateRoomResponse(request, env, initRes);
         }
 
         await insertPairKeyLookup(env.VILLAGE_DB, {
@@ -480,7 +476,7 @@ export default {
           const targetUrl = new URL('https://plot-room.internal/internal/state');
           if (slot) targetUrl.searchParams.set('slot', slot);
           const doRes = await stub.fetch(targetUrl.toString(), { method: 'GET' });
-          return forwardDoJsonResponse(request, env, doRes, true);
+          return privateRoomResponse(request, env, doRes);
         }
 
         // POST /api/plots/:pairKey/claim
@@ -491,7 +487,7 @@ export default {
             headers: { 'Content-Type': 'application/json' },
             body: bodyText,
           });
-          return forwardDoJsonResponse(request, env, doRes, true);
+          return privateRoomResponse(request, env, doRes);
         }
 
         // POST /api/plots/:pairKey/commands
@@ -509,7 +505,7 @@ export default {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ slot, command: body.command, after: body.after, seenSeq: body.seenSeq }),
           });
-          return forwardDoJsonResponse(request, env, doRes, true);
+          return privateRoomResponse(request, env, doRes);
         }
 
         // POST /api/plots/:pairKey/publish
@@ -531,7 +527,7 @@ export default {
               ...(body.title !== undefined ? { title: body.title } : {}),
             }),
           });
-          return forwardDoJsonResponse(request, env, doRes, true);
+          return privateRoomResponse(request, env, doRes);
         }
 
         // POST /api/plots/:pairKey/ack-replay
@@ -552,7 +548,7 @@ export default {
               lastSeenSeq: body.lastSeenSeq ?? body.upToSeq,
             }),
           });
-          return forwardDoJsonResponse(request, env, doRes, true);
+          return privateRoomResponse(request, env, doRes);
         }
 
         // POST /api/plots/:pairKey/surprises/photo
@@ -604,7 +600,7 @@ export default {
           authUrl.searchParams.set('slot', slot);
           const authRes = await stub.fetch(authUrl.toString(), { method: 'GET' });
           if (!authRes.ok) {
-            return forwardDoJsonResponse(request, env, authRes, true);
+            return privateRoomResponse(request, env, authRes);
           }
 
           const authData = (await authRes.json()) as {
