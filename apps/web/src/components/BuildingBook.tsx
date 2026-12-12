@@ -19,6 +19,8 @@ interface BookProps {
   partner: string | undefined;
   partnerHolding: boolean;
   partnerAway?: boolean;
+  reconnecting?: boolean;
+  placement?: 'checking' | 'retry';
   held: boolean;
   onPick: (piece: BlueprintTarget) => void;
   onInvite?: () => void;
@@ -68,6 +70,8 @@ export function BuildingBook({
   partner,
   partnerHolding,
   partnerAway = false,
+  reconnecting = false,
+  placement,
   held,
   onPick,
   onInvite,
@@ -81,9 +85,18 @@ export function BuildingBook({
   const aligned = useRef<HTMLButtonElement | null>(null);
   const matching = fittingClue(step, slot);
 
+  function placementHint() {
+    if (reconnecting) return 'Hold on';
+    if (placement === 'checking') return 'Checking...';
+    if (matching) return 'Match the shape';
+    if (drag) return 'Drop on the glow';
+    return placement === 'retry' ? 'Tap again' : 'Tap the glow';
+  }
+
   function partnerAction() {
     if (!mine) return heart ? 'Your half is ready.' : 'Your part is in.';
-    if (!partner) return 'One piece each.';
+    if (held && (reconnecting || placement === 'retry')) return 'Still in hand.';
+    if (reconnecting || !partner) return 'One piece each.';
     if (!theirs) return `${partner} is ready.`;
     if (partnerAway) return heart ? 'One half each.' : 'You can place yours.';
     if (partnerHolding) {
@@ -205,7 +218,7 @@ export function BuildingBook({
           held ? (
             <div className="holding">
               <Piece target={mine} />
-              <strong>{matching ? 'Match the shape' : drag ? 'Drop on the glow' : 'Tap the glow'}</strong>
+              <strong>{placementHint()}</strong>
             </div>
           ) : (
             <button

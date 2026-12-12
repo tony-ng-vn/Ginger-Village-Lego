@@ -32,6 +32,17 @@ if (process.env.GINGER_HOSTED === '1') {
     }
   }
 
+  async function countClicks(page: Page) {
+    await page.evaluate(() => {
+      const start = AudioBufferSourceNode.prototype.start;
+      let clicks = 0;
+      AudioBufferSourceNode.prototype.start = function (...args) {
+        document.body.dataset.clicks = String(++clicks);
+        return start.apply(this, args);
+      };
+    });
+  }
+
   test('two phones see pickups during a stalled room check and keep playing after the direct link closes', async ({ browser, request }) => {
     const left = await browser.newPage(phone);
     const right = await browser.newPage(phone);
@@ -57,6 +68,83 @@ if (process.env.GINGER_HOSTED === '1') {
       await expect(right.getByText('Lena', { exact: true })).toBeVisible();
     } finally {
       unblock();
+      await Promise.all([left.context().close(), right.context().close()]);
+    }
+  });
+
+  test('a phone losing its connection keeps the piece without saying the other player left', async ({ browser, request }) => {
+    const left = await browser.newPage({ ...phone, viewport: { width: 320, height: 568 } });
+    const right = await browser.newPage({ hasTouch: true });
+    let placements = 0;
+    try {
+      await joinPair(request, left, right, false);
+      left.on('request', r => { if (r.url().endsWith('/commands')) placements++; });
+      await expect(left.getByText('Milo live')).toBeVisible();
+      await left.getByTestId('pick-brick').tap();
+      await expect(right.getByText('Lena', { exact: true })).toBeVisible();
+
+      await left.context().setOffline(true);
+      await expect(left.getByText('Reconnecting...')).toBeVisible({ timeout: 1500 });
+      await expect(left.getByText('Milo away')).toHaveCount(0);
+      await expect(left.getByText('Hold on')).toBeVisible();
+      await left.getByTestId('place-brick').tap();
+      await expect(left.locator('.toast-pill')).toHaveCount(0);
+      await right.getByTestId('pick-brick').click();
+      await right.getByTestId('place-brick').click();
+      await expect(right.getByTestId('waiting')).toBeVisible();
+
+      await left.context().setOffline(false);
+      await expect(left.getByText('Milo live')).toBeVisible({ timeout: 2200 });
+      await expect(left.getByText('Milo is ready.')).toBeVisible();
+      await expect(left.getByText('Tap the glow')).toBeVisible();
+      expect(placements).toBe(0);
+      await left.getByTestId('place-brick').tap();
+      for (const page of [left, right]) {
+        await expect(page.getByTestId('book-step')).toHaveText('Step 2 of 115');
+      }
+      expect(placements).toBe(1);
+    } finally {
+      await Promise.all([left.context().close(), right.context().close()]);
+    }
+  });
+
+  test('a lost reply to a saved brick gives one snap before the delayed room update', async ({ browser, request }) => {
+    const left = await browser.newPage({ ...phone, reducedMotion: 'reduce' });
+    const right = await browser.newPage({ hasTouch: true });
+    let placements = 0;
+    let release!: () => void;
+    const delayed = new Promise<void>(resolve => { release = resolve; });
+    try {
+      await joinPair(request, left, right, false);
+      await expect(left.getByText('Milo live')).toBeVisible();
+      await left.getByTestId('pick-brick').tap();
+      await expect(right.getByText('Lena', { exact: true })).toBeVisible();
+      await countClicks(left);
+      const firstRead = left.waitForRequest('**/sync');
+      await left.route('**/sync', async route => { await delayed; await route.continue(); });
+      await firstRead;
+      await left.route('**/commands', async route => {
+        placements++;
+        const saved = await route.fetch();
+        expect(saved.status()).toBe(200);
+        await route.abort('failed');
+      });
+      await left.getByTestId('place-brick').tap();
+      await expect(left.getByTestId('waiting')).toBeVisible({ timeout: 2400 });
+      await expect(left.locator('.toast-pill')).toHaveCount(0);
+      await expect(left.locator('body')).toHaveAttribute('data-clicks', '1', { timeout: 1200 });
+
+      const acknowledged = left.waitForResponse('**/ack-replay');
+      release();
+      await acknowledged;
+      await right.getByTestId('pick-brick').click();
+      await expect(left.getByText('Milo', { exact: true })).toBeVisible();
+      await right.getByTestId('place-brick').click();
+      await expect(left.getByTestId('book-step')).toHaveText('Step 2 of 115');
+      await expect(left.locator('body')).toHaveAttribute('data-clicks', '3', { timeout: 1800 });
+      expect(placements).toBe(1);
+    } finally {
+      release();
       await Promise.all([left.context().close(), right.context().close()]);
     }
   });
@@ -176,14 +264,7 @@ if (process.env.GINGER_HOSTED === '1') {
       await expect(right.getByTestId('book-step')).toHaveText('Step 5 of 115');
       await laptop.close();
 
-      await left.evaluate(() => {
-        const start = AudioBufferSourceNode.prototype.start;
-        let clicks = 0;
-        AudioBufferSourceNode.prototype.start = function (...args) {
-          document.body.dataset.clicks = String(++clicks);
-          return start.apply(this, args);
-        };
-      });
+      await countClicks(left);
       await switchApps(left, false);
       await expect(left.getByTestId('book-step')).toHaveText('Step 5 of 115');
       // Reduced motion seats every arriving piece in the same frame.

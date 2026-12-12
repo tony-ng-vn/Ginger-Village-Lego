@@ -31,7 +31,10 @@ The game uses [recordings of real bricks](docs/brick-sounds.md) for the pickup a
 One builder wears red mittens and the other wears teal.
 Your partner's name follows their builder while they carry a piece.
 A builder can start walking while the room checks a placement.
-If it fails, the brick stays in hand for another try.
+If your phone loses its connection, the nameplate says **Reconnecting...** and your brick stays in hand.
+Wait for **Tap the glow** before placing it.
+If a reply gets lost, the game checks the house for that exact brick.
+Tap the same spot if the book says **Tap again**.
 You hear your partner's pickup and snap a little more quietly than your own.
 Both of you hear the same recording for a given piece.
 With stereo sound, the pickup comes from the builder's side and the snap comes from the spot where the brick lands.

@@ -57,6 +57,7 @@ export interface PlotWorkspaceProps {
   isMuted: boolean;
   onToggleMute: () => void;
   partnerOnline?: boolean;
+  reconnecting?: boolean;
   partnerCursor?: PartnerHand | null;
   activePings?: readonly ActiveSpotPing[];
   activeEmotes?: readonly ActiveFloatingEmote[];
@@ -88,6 +89,7 @@ export function PlotWorkspace({
   isMuted,
   onToggleMute,
   partnerOnline = false,
+  reconnecting = false,
   partnerCursor = null,
   activePings = [],
   activeEmotes = [],
@@ -128,6 +130,7 @@ export function PlotWorkspace({
     });
   };
   const pending = useRef<string | null>(null);
+  const [placement, setPlacement] = useState<{ id: string; phase: 'checking' | 'retry' } | null>(null);
   const [customizing, setCustomizing] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [composerAnchor, setComposerAnchor] = useState<SurpriseAnchor | null>(null);
@@ -267,8 +270,13 @@ export function PlotWorkspace({
   );
   // Both the mesh and the focusable spot can receive a placement.
   const handlePlaceGuidedTarget = async (target: BlueprintTarget) => {
-    if (held?.targetId !== target.targetId || pending.current === target.targetId || menuOpen) return;
+    if (reconnecting || menuOpen || held?.targetId !== target.targetId || pending.current === target.targetId) return;
     pending.current = target.targetId;
+    setPlacement(null);
+    // A normal trip should finish without flashing a progress message.
+    const checking = setTimeout(() => {
+      if (pending.current === target.targetId) setPlacement({ id: target.targetId, phase: 'checking' });
+    }, 800);
     try {
       const res = await onExecuteCommand({
         type: 'place_brick',
@@ -282,12 +290,12 @@ export function PlotWorkspace({
         layer: target.layer,
         now: new Date().toISOString(),
       });
-      if (!res.ok) {
-        showToast(res.errorMessage ?? 'Try placing that piece again.');
-        return;
-      }
-      setHeldId((id) => (id === target.targetId ? null : id));
+      if (pending.current !== target.targetId) return;
+      setPlacement(res.ok ? null : { id: target.targetId, phase: 'retry' });
+      if (res.ok) setHeldId(id => id === target.targetId ? null : id);
+      else if (res.errorMessage) showToast(res.errorMessage);
     } finally {
+      clearTimeout(checking);
       if (pending.current === target.targetId) pending.current = null;
     }
   };
@@ -608,13 +616,15 @@ export function PlotWorkspace({
 
       <div className="hud-layer">
         <header className="build-head">
-          <div className="nameplate" data-online={partnerOnline} data-holding={partnerHolding}>
+          <div className="nameplate" data-holding={partnerHolding}
+            data-connection={reconnecting ? 'waiting' : partnerOnline ? 'live' : 'away'}>
             <div className="partner-portrait">
               <BuilderPortrait slot={partnerSlot} />
             </div>
             <strong>{plot.title}</strong>
-            <span>
-              {partner ? `${partner} ${partnerOnline ? 'live' : 'away'}` : 'Waiting for a partner'}
+            <span aria-live="polite">
+              {reconnecting ? 'Reconnecting...' :
+                partner ? `${partner} ${partnerOnline ? 'live' : 'away'}` : 'Waiting for a partner'}
             </span>
           </div>
           <div className="hud-interactive">
@@ -812,6 +822,8 @@ export function PlotWorkspace({
             partner={partner}
             partnerHolding={partnerHolding}
             partnerAway={!partnerOnline}
+            reconnecting={reconnecting}
+            placement={placement && held?.targetId === placement.id ? placement.phase : undefined}
             held={Boolean(held)}
             onInvite={onOpenShareModal}
             onPick={(target) => {

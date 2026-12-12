@@ -73,6 +73,7 @@ export function PlotPage({
   const plotRef = useRef<BuilderPlotView | null>(null);
   plotRef.current = plot;
   const lastCursor = useRef<Extract<WsClientMessage, { type: 'cursor_move' }> | null>(null);
+  const [reconnecting, setReconnecting] = useState(false);
   const [onlineSlots, setOnlineSlots] = useState<readonly BuilderSlot[]>([]);
   const { cursor: partnerCursor, update: setPartnerCursor } = usePartnerHand();
   const [activePings, setActivePings] = useState<ActiveSpotPing[]>([]);
@@ -109,17 +110,19 @@ export function PlotPage({
   // A returning phone can receive an entire floor in one update. Start with
   // those bricks seated and give each builder only their latest delivery.
   const delivered = useRef({ A: 0, B: 0 });
+  const deliverBrick = useCallback((brick: PlacedBrick, current: BuilderPlotView) => {
+    // The reply, a recovery read and the room can all report the same placement.
+    if (brick.placedAtSeq <= delivered.current[brick.placedBy]) return;
+    delivered.current[brick.placedBy] = brick.placedAtSeq;
+    if (current.placedBricks.some(b => b.placedAtSeq === brick.placedAtSeq)) animateBrick(brick);
+  }, [animateBrick]);
+
   const deliver = useCallback((events: readonly PlotEvent[], current: BuilderPlotView) => {
     for (let i = events.length - 1; i >= 0; i--) {
       const event = events[i]!;
-      if (event.kind !== 'brick_placed') continue;
-      const { brick } = event;
-      // Both the command reply and the room can report the same placement.
-      if (brick.placedAtSeq <= delivered.current[brick.placedBy]) continue;
-      delivered.current[brick.placedBy] = brick.placedAtSeq;
-      if (current.placedBricks.some(b => b.placedAtSeq === brick.placedAtSeq)) animateBrick(brick);
+      if (event.kind === 'brick_placed') deliverBrick(event.brick, current);
     }
-  }, [animateBrick]);
+  }, [deliverBrick]);
 
   // Privacy hygiene: <meta name="robots" content="noindex, nofollow"> + title
   useEffect(() => {
@@ -328,6 +331,7 @@ export function PlotPage({
     if (!plot || !viewerSlot) return;
     const receive = (msg: WsServerMessage) => {
       if (msg.type === 'snapshot') {
+        setReconnecting(false);
         setPlot((prev) => prev && prev.latestSeq > msg.plot.latestSeq ? prev : msg.plot);
         setOnlineSlots(msg.onlineSlots);
       } else if (msg.type === 'event_applied') {
@@ -372,7 +376,7 @@ export function PlotPage({
       }
     };
     if (import.meta.env.MODE === 'site') {
-      const sync = browserSync(pairKey, viewerSlot, plot.latestSeq, receive);
+      const sync = browserSync(pairKey, viewerSlot, plot.latestSeq, receive, setReconnecting);
       sendRef.current = sync.send;
       notifyPeer.current = sync.notify;
       return () => {
@@ -426,6 +430,7 @@ export function PlotPage({
       ws.onclose = () => {
         if (!disposed) {
           sendRef.current = null;
+          setReconnecting(true);
           setPartnerCursor(null);
           setOnlineSlots([]);
           reconnectAttempt += 1;
@@ -467,13 +472,31 @@ export function PlotPage({
         deliver(res.emittedEvents, res.plot);
         return { ok: true };
       } catch (err) {
+        const uncertain = !(err instanceof ApiClientError) || err.status >= 500 || err.status === 408;
+        if (command.type === 'place_brick' && uncertain) {
+          // Never resend a placement when its acknowledgement might be the only thing missing.
+          const matches = (brick: PlacedBrick) => brick.brickId === command.brickId && brick.placedBy === viewerSlot;
+          if (plotRef.current?.placedBricks.some(matches)) return { ok: true };
+          const room = await getPlot(pairKey, viewerSlot, 3000).catch(() => null);
+          const saved = room?.plot;
+          const brick = saved?.placedBricks.find(matches);
+          if (saved && brick) {
+            setPlot(prev => prev && prev.latestSeq > saved.latestSeq ? prev : saved);
+            deliverBrick(brick, saved);
+            if (!command.targetId) notifyPeer.current?.();
+            return { ok: true };
+          }
+          if (plotRef.current?.placedBricks.some(matches)) return { ok: true };
+          if (command.targetId) return { ok: false };
+          return { ok: false, errorMessage: 'Could not confirm that piece. Try again.' };
+        }
         return {
           ok: false,
           errorMessage: err instanceof Error ? err.message : 'Action could not be completed.',
         };
       }
     },
-    [pairKey, viewerSlot, deliver],
+    [pairKey, viewerSlot, deliver, deliverBrick],
   );
 
   const handleUploadPhoto = useCallback(
@@ -555,6 +578,7 @@ export function PlotPage({
         isMuted={isMuted}
         onToggleMute={onToggleMute}
         partnerOnline={partnerOnline}
+        reconnecting={reconnecting}
         partnerCursor={partnerCursor}
         activePings={activePings}
         activeEmotes={activeEmotes}

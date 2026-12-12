@@ -40,3 +40,32 @@ test('a slow save lets the partner see the walk and a rejected placement leaves 
     await Promise.all([left.context().close(), right.context().close()]);
   }
 });
+
+test('a stalled placement leaves one piece to retry in the book', async ({ page, request }) => {
+  const created = await request.post('/api/plots', { data: { nickname: 'Ivy' } });
+  const { pairKey } = await created.json();
+  await page.clock.install();
+  await page.goto('/plot/' + pairKey);
+  await page.getByTestId('join-nickname-input').fill('Bear');
+  await page.getByTestId('join-claim-btn').click();
+  await page.getByTestId('pick-brick').click();
+  let attempts = 0;
+  await page.route('**/commands', route => {
+    if (++attempts > 1) return route.continue();
+  });
+  const sent = page.waitForRequest('**/commands');
+  const spot = page.getByTestId('place-brick');
+  await spot.click();
+  await sent;
+  await page.clock.fastForward(1100);
+  await expect.soft(page.getByText('Checking...')).toBeVisible({ timeout: 1200 });
+  await spot.click();
+  await page.clock.fastForward(6500);
+  await expect(page.getByText('Tap again')).toBeVisible({ timeout: 2400 });
+  await expect(page.locator('.toast-pill')).toHaveCount(0);
+  expect(attempts).toBe(1);
+  await spot.click();
+  await expect(page.getByTestId('waiting')).toBeVisible();
+  await expect(page.getByText('Tap again')).toHaveCount(0);
+  expect(attempts).toBe(2);
+});

@@ -137,3 +137,39 @@ it('restores the current piece if the sleep notice reaches the room after the ph
     vi.unstubAllGlobals();
   }
 });
+
+it('waits for a real room reply before clearing a connection warning', async () => {
+  vi.useFakeTimers();
+  let requests = 0;
+  const reconnecting = vi.fn();
+  const receive = vi.fn();
+  vi.stubGlobal('fetch', async (_: string, init: RequestInit) => {
+    requests++;
+    if (requests === 1) {
+      await new Promise((_, reject) => init.signal!.addEventListener('abort', () => reject(init.signal!.reason)));
+    }
+    if (requests < 4) return new Response(null, { status: 503 });
+    return Response.json({ version: 'v', messages: [] });
+  });
+  const sync = browserSync('house', 'B', 0, receive, reconnecting);
+  try {
+    await vi.advanceTimersByTimeAsync(50);
+    window.dispatchEvent(new Event('offline'));
+    expect(reconnecting).toHaveBeenCalledWith(true);
+    window.dispatchEvent(new Event('online'));
+    await vi.advanceTimersByTimeAsync(1200);
+    expect(requests).toBe(3);
+    expect(reconnecting.mock.calls).toEqual([[true]]);
+    // Our own read failure says nothing about the other player's seat.
+    expect(receive).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(2100);
+    expect(reconnecting.mock.calls).toEqual([[true], [false]]);
+    sync.close();
+    window.dispatchEvent(new Event('offline'));
+    expect(reconnecting).toHaveBeenCalledTimes(2);
+  } finally {
+    sync.close();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  }
+});
