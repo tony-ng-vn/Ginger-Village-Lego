@@ -1,5 +1,5 @@
 import type { PartnerGrip } from '../lib/usePartnerHand';
-import { useMemo, useRef, type MutableRefObject } from 'react';
+import { useMemo, useRef, useState, type MutableRefObject } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { BRICK_CATALOG_BY_KIND, type BuilderSlot } from '@gingerbread/domain';
@@ -38,9 +38,15 @@ function Half({ slot, track, grip, name, clock, hand, onCarry, remote, joining, 
   const start = useRef(track.feet);
   const point = useMemo(() => new THREE.Vector3(), []);
   const motion = useHandMotion(onCarry);
-  const rest = useRef(0);
-  const lift = useRef(grip === 'ready' ? 1600 : 0);
-  const origin = useMemo(() => liftHalf(track.base, 0, new THREE.Vector3()).position, [track]);
+  // A partner can release their cursor one frame before the saved half arrives.
+  // Resume at their last hand position instead of replaying the lift from the snow.
+  const [origin] = useState(() => {
+    if (grip !== 'ready') return liftHalf(track.base, 0, point).position;
+    return track.targetId === kind ? track.position.clone() : null;
+  });
+  const rest = useRef(origin ? 0 : 1);
+  const lift = useRef(grip === 'ready' ? Infinity : 0);
+  const restored = useRef(!origin);
 
   const picked = useRef(false);
   useFrame(({ camera, size }, dt) => {
@@ -80,8 +86,9 @@ function Half({ slot, track, grip, name, clock, hand, onCarry, remote, joining, 
     if (!parked && !joining && remote?.grip === 'drag') {
       motion.follow(piece.position, remote.points.current, performance.now(), still);
     } else {
-      piece.position.lerp(point, still || elapsed >= 110 ? 1 : 1 - Math.exp(-dt * (dragging ? 42 : 23)));
+      piece.position.lerp(point, still || restored.current || elapsed >= 110 ? 1 : 1 - Math.exp(-dt * (dragging ? 42 : 23)));
     }
+    restored.current = false;
     if (grip === 'held') motion.publish(piece.position, pointer ?? null, performance.now());
     const moving = dragging || remote?.grip === 'drag';
     const unfold = moving ? 1 : load.unfold;
@@ -99,7 +106,7 @@ function Half({ slot, track, grip, name, clock, hand, onCarry, remote, joining, 
 
   return (
     <>
-      <group ref={body} position={origin}>
+      <group ref={body} position={origin ?? undefined}>
         <StudBrick kind={kind} width={2} variant={BRICK_CATALOG_BY_KIND[kind].colorVariants[0]!}
           night={lit} />
       </group>
