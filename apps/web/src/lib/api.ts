@@ -143,6 +143,24 @@ export function claimPlotSlot(
   });
 }
 
+function builderAccess<T>(pairKey: string, action: 'restore' | 'key' | 'leave', data: object) {
+  return roomRequest<T>('/api/plots/' + encodeURIComponent(pairKey) + '/' + action, {
+    method: 'POST', headers: jsonHeaders, body: JSON.stringify(data),
+  });
+}
+
+export function restoreBuilder(pairKey: string, token: string) {
+  return builderAccess(pairKey, 'restore', { token });
+}
+
+export function makeBuilderKey(pairKey: string, slot: BuilderSlot) {
+  return builderAccess<{ token: string }>(pairKey, 'key', { slot });
+}
+
+export function forgetDevice(pairKey: string, slot: BuilderSlot) {
+  return builderAccess(pairKey, 'leave', { slot });
+}
+
 // Both builders use the time assigned by the room when a brick is saved.
 type Placement = Extract<PlotCommand, { type: 'place_brick' }>;
 export type BrowserCommand = Exclude<PlotCommand, Placement> | Omit<Placement, 'now'>;

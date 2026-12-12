@@ -39,6 +39,7 @@ import { usePartnerHand } from '../lib/usePartnerHand';
 import { browserSync } from '../lib/browserSync';
 import { cozyAudio } from '../lib/audio';
 import {
+  BuilderKeyModal,
   ChooseBuilderModal,
   JoinPartnerModal,
   SharePairLinkModal,
@@ -83,6 +84,7 @@ export function PlotPage({
   const [attempt, setAttempt] = useState(0);
   const [loadError, setLoadError] = useState<'link' | 'connection' | null>(null);
 
+  const [showKey, setShowKey] = useState(false);
   const [showShareModal, setShowShareModal] = useState(Boolean(initialPlot));
 
   const notifyPeer = useRef<ReturnType<typeof browserSync>['notify'] | null>(null);
@@ -702,7 +704,7 @@ export function PlotPage({
           sendLive({ type: 'emote', slot: viewerSlot, emote });
         }}
         onCursorMove={handleCursorMove}
-        onBuilderOptions={personal ? undefined : {
+        onBuilderOptions={personal ? { label: 'My builder key', open: () => setShowKey(true) } : {
           label: 'Change builder',
           open() {
             forgetBuilderSlot(plot.plotId);
@@ -714,6 +716,11 @@ export function PlotPage({
         bursts={bursts}
         onTriggerBurst={addBurst}
       />
+
+      {showKey && (
+        <BuilderKeyModal pairKey={pairKey} pairUrl={pairUrl} slot={viewerSlot}
+          name={plot.builders[viewerSlot]!.nickname} onClose={() => setShowKey(false)} onLeave={onReopen} />
+      )}
 
       {showShareModal && (
         <SharePairLinkModal

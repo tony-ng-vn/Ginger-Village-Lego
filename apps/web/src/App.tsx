@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import { readPairKey, type BuilderPlotView } from '@gingerbread/domain';
 import { createPlot, saveBuilderSlot } from './lib/api';
+import { RestoreBuilder } from './components/PairOnboardingOverlay';
 import { InvitationHelp } from './components/Arrival';
 import { cozyAudio } from './lib/audio';
 import { TownPage } from './pages/TownPage';
@@ -16,6 +17,7 @@ type RouteState =
   | { kind: 'village' }
   | { kind: 'broken' }
   | { kind: 'clearing' }
+  | { kind: 'restore'; pairKey: string; token: string }
   | { kind: 'plot'; pairKey: string; initialPlot?: BuilderPlotView; personal?: boolean };
 
 function parsePathname(pathname: string): RouteState {
@@ -27,6 +29,8 @@ function parsePathname(pathname: string): RouteState {
   }
   if (clean === '/plot' || clean.startsWith('/plot/')) {
     const pairKey = readPairKey(clean.slice(6));
+    const token = /^#key=([a-zA-Z0-9_-]{32})$/.exec(window.location.hash)?.[1];
+    if (pairKey && token) return { kind: 'restore', pairKey, token };
     return pairKey ? { kind: 'plot', pairKey } : { kind: 'broken' };
   }
   return { kind: 'clearing' };
@@ -37,6 +41,13 @@ export function App() {
   const [visit, setVisit] = useState(0);
   const [isNight, setIsNight] = useState(false);
   const [isMuted, setIsMuted] = useState(() => cozyAudio.isMuted());
+
+  // A private link is for a deliberate transfer. Never put the token in an invitation or the back stack.
+  useLayoutEffect(() => {
+    if (window.location.hash.startsWith('#key=')) {
+      history.replaceState(history.state, '', location.pathname + location.search);
+    }
+  }, [route]);
 
   useEffect(() => {
     const onPopState = () => {
@@ -89,6 +100,11 @@ export function App() {
     // The invitation stays on the previous history entry. Only mark the way back.
     const canResume = window.history.state?.fromBook === true && window.history.length > 1;
     return <ClearingPage onCreate={createHouse} onResume={canResume ? () => window.history.back() : undefined} />;
+  }
+
+  if (route.kind === 'restore') {
+    return <RestoreBuilder pairKey={route.pairKey} token={route.token}
+      onOpen={() => setRoute({ kind: 'plot', pairKey: route.pairKey })} />;
   }
 
   if (route.kind === 'plot') {
