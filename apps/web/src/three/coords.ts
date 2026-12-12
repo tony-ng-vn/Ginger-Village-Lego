@@ -110,3 +110,10 @@ export function homecomingPose(t: number, side: number) {
     stride: Math.sin(t * 12) * Math.sin((across + towardDoor) * Math.PI / 2),
   };
 }
+
+export function frameVillage(camera: import('three').PerspectiveCamera, target: Vector3,
+  width: number, height: number, top: number, bottom: number) {
+  camera.position.set(13, 9.9, 18).add(target);
+  camera.lookAt(target);
+  camera.updateProjectionMatrix();
+}
