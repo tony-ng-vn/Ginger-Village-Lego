@@ -1,5 +1,21 @@
 # Changelog
 
+## v0.32.2
+
+2026-12-12
+
+**Building together**
+
+- Two pieces can no longer claim the same place in a replay.
+- A slow join, a failed save, or a late reply can no longer replace a newer change to your house.
+
+**Performance**
+
+- Returning room updates now carry the missing moves instead of every brick you have already placed.
+- If a connection misses an event, the browser requests the full house before it continues.
+
+---
+
 ## v0.32.1
 
 2026-12-12
