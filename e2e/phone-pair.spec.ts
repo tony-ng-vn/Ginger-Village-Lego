@@ -375,15 +375,7 @@ if (process.env.GINGER_HOSTED === '1') {
         }
         await joinPair(request, laptop, mobile, direct);
         for (const page of pages) {
-          await page.evaluate(() => {
-            const start = AudioBufferSourceNode.prototype.start;
-            const tones: number[] = [];
-            AudioBufferSourceNode.prototype.start = function (...args) {
-              tones.push(performance.timeOrigin + performance.now());
-              return start.apply(this, args);
-            };
-            Object.assign(window, { tones });
-          });
+          await page.evaluate(listenToTable);
           if (direct) {
             await page.route('**/commands', async route => {
               await new Promise(done => setTimeout(done, 300));
@@ -418,8 +410,8 @@ if (process.env.GINGER_HOSTED === '1') {
           });
           await player.getByTestId('place-brick').tap();
           const clicks = await Promise.all(pages.map(async page => {
-            await page.waitForFunction(n => Reflect.get(window, 'tones').length >= n, 2 * (i + 1), { timeout: 3500 });
-            return page.evaluate<number>(() => Reflect.get(window, 'tones').at(-1));
+            await page.waitForFunction(n => window.tableSounds.bricks.length >= n, 2 * (i + 1), { timeout: 3500 });
+            return page.evaluate<number>(() => window.tableSounds.bricks.at(-1)!.at);
           }));
           expect.soft(await partner.evaluate(() => Reflect.get(window, 'largestStep')())).toBeLessThan(.14);
           expect.soft(Math.abs(clicks[0]! - clicks[1]!), 'snap for ' + (i ? 'phone' : 'laptop')).toBeLessThan(145);
@@ -501,18 +493,7 @@ if (process.env.GINGER_HOSTED === '1') {
     const right = await browser.newPage({ viewport: { width: 1280, height: 800 }, hasTouch: true });
     const pages = [left, right];
     try {
-      for (const page of pages) {
-        await page.addInitScript(() => {
-          const nodes: StereoPannerNode[] = [];
-          const create = AudioContext.prototype.createStereoPanner;
-          AudioContext.prototype.createStereoPanner = function () {
-            const node = create.call(this);
-            nodes.push(node);
-            return node;
-          };
-          Object.assign(window, { pans: () => nodes.map(node => Math.sign(node.pan.value)) });
-        });
-      }
+      for (const page of pages) await page.addInitScript(listenToTable);
       await joinPair(request, left, right, true);
       const expected: number[] = [];
       for (const page of pages) {
@@ -527,7 +508,7 @@ if (process.env.GINGER_HOSTED === '1') {
           if (page === left) await piece.tap();
           else await piece.click();
           for (const viewer of pages) {
-            await expect.poll(() => viewer.evaluate(() => Reflect.get(window, 'pans')()),
+            await expect.poll(() => viewer.evaluate(() => window.tableSounds.bricks.map(cue => Math.sign(cue.pan))),
               { timeout: 3000 }).toEqual(expected);
           }
         }
