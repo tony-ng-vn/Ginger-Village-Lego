@@ -11,8 +11,8 @@ const recordings = {
   pickup: { first: 0, count: 4, gain: 0.52 },
   snap: { first: 4, count: SNAP_MS.length, gain: 1 },
   join: { first: 4, count: 1, gain: 1 },
-  align: { first: 10, count: 3, gain: 0.19 },
-  miss: { first: 10, count: 3, gain: 0.33 },
+  align: { first: 10, count: 3, gain: 0.29 },
+  miss: { first: 10, count: 3, gain: 0.16 },
   remove: { first: 13, count: 3, gain: 0.75 },
 };
 
@@ -21,7 +21,10 @@ export type Contact = keyof typeof recordings;
 export function recordedTake(kind: Contact, index: number, studs: number) {
   const { first, count, gain } = recordings[kind];
   const variation = index % count;
-  const rate = kind === 'join' ? 0.81 : studs === 1 ? 1.04 : studs > 2 ? 0.95 : 1;
+  let rate = kind === 'join' ? 0.81 : studs === 1 ? 1.04 : studs > 2 ? 0.95 : 1;
+  // The tap and graze use the same three brush cuts at different speeds.
+  if (kind === 'align') rate *= 1.6;
+  if (kind === 'miss') rate *= 0.5;
   return {
     offset: (first + variation) * CUT_SECONDS,
     duration: CUT_SECONDS,
