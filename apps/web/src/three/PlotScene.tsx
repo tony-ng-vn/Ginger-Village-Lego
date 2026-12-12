@@ -309,7 +309,8 @@ export function PlotScene({
         movingShadows={Boolean(heart.frame || guidedTarget || partnerCursor?.grid || activeEmotes.length || movingBricks)}
       />
       <Snowfall count={355} spreadX={33} spreadZ={30} height={22} isNight={isNight} />
-      <BookCamera space={space} joining={heart.frame?.joining} section={view.section} rear={view.rear} />
+      <BookCamera space={space} joining={heart.frame?.joining} section={view.section}
+        rear={view.rear} decorating={Boolean(selectedBrickKind)} />
       <WinterClearing
         tracks={grips}
         press={press}

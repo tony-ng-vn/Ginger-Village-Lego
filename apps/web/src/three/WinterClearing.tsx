@@ -124,16 +124,19 @@ export function WinterClearing({
 }
 
 // Keep the active studs between the header and the book, including after a phone turns.
-export function BookCamera({ section, rear = false, joining, space }: {
+export function BookCamera({ section, rear = false, joining, space, decorating }: {
   section: number;
   rear?: boolean;
   joining?: boolean;
   space?: SceneFrame;
+  decorating: boolean;
 }) {
   const { camera, size } = useThree();
-  const view = useMemo(() => bookView(section, size.width, size.height), [section, size.width, size.height]);
+  const yard = decorating ? space : undefined;
+  const view = useMemo(() => bookView(section, size.width, size.height, yard),
+    [section, size.width, size.height, yard]);
   const { height, distance } = view;
-  const welcome = section === 5 ? space : undefined;
+  const welcome = section === 5 && !decorating ? space : undefined;
   const far = welcome ? porchFrame(distance, size.width, size.height, welcome, 0).distance : distance;
   useLayoutEffect(() => {
     if (!(camera instanceof THREE.PerspectiveCamera)) return;

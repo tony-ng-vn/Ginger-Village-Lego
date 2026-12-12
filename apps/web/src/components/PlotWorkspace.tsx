@@ -544,7 +544,7 @@ export function PlotWorkspace({
 
   const heart = useHeartPage(step, displayedBricks, plot, Boolean(held),
     partnerHolding && partnerOnline, !isReplaying && toolMode === 'build', roomClock);
-  const framing = welcoming || Boolean(heart.frame);
+  const framing = welcoming || Boolean(heart.frame) || (customizing && !isReplaying);
   const { view, frame } = useSceneFrame(framing);
 
   return (
