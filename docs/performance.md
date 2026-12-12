@@ -101,7 +101,15 @@ It reconstructs the house and checks every field against the full reply before i
 It alternates the order, discards one warmup round and reports the median of ten timed batches.
 The times cover only the JavaScript work to project and encode a reply or to read and rebuild it.
 Encoded size uses the browser benchmark's gzip settings and excludes headers.
-Short full replies can compress better than small uncompressed changes at the start.
+The browser sends the revision of the view it read, separately from the last replay event.
+The room can send just placement rows when every new revision adds exactly one ordinary placement.
+A stage change, note edit, or missing revision keeps the full room details.
+The browser discards a batch if the house, seat, revision, or previous event number differs.
+
+In a Node 26 run on an Apple M4 Pro, the 230 complete reply bodies took 564,597 bytes after compression.
+The same replies with placement rows took 54,013 bytes.
+Writing a reply for one of the final ten placements took 72.75 microseconds for the full reply and 0.61 microseconds with rows.
+Writing and reading it together took 163.44 and 7.34 microseconds respectively.
 Use the browser results for total traffic and time to play.
 The browser report records system load averages at the start and end so a busy machine is easier to spot.
 
