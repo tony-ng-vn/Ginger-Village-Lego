@@ -1,7 +1,9 @@
-import { useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { Group, MathUtils, Mesh, MeshStandardMaterial } from 'three';
 import { useReducedMotion } from '../lib/useReducedMotion';
+import { BootMarks } from './BootMarks';
+import { SnowTrail } from './snowTrail';
 import { station, wideTable } from './builderWalk';
 import type { BuilderTrack } from './builderTrack';
 import { homecomingPose } from './coords';
@@ -101,6 +103,7 @@ export function CookieBuilder({
   const right = useRef<Mesh>(null!);
   const platform = useRef<Mesh>(null!);
   const elapsed = useRef(0);
+  const trail = useMemo(() => new SnowTrail(), []);
   const gait = useRef({ phase: 0, speed: 0, forward: 0, across: 0, grip: 0 });
   const reduced = useReducedMotion();
   const wide = useThree(state => wideTable(state.size.width, state.size.height));
@@ -109,10 +112,11 @@ export function CookieBuilder({
   const tilt = portrait ? -.11 : beforeGarden ? -.55 : -.24;
 
   useLayoutEffect(() => {
+    trail.reset();
     track.moveTo(station(side, wide, !beforeGarden, rear));
     body.current.position.set(track.base.x, .02, track.base.z);
     body.current.rotation.y = track.base.yaw;
-  }, [track, side, wide, beforeGarden, rear]);
+  }, [track, side, wide, beforeGarden, rear, trail]);
 
   useFrame(({ gl, clock }, delta) => {
     const dt = Math.min(.08, delta);
@@ -157,6 +161,9 @@ export function CookieBuilder({
       root.position.set(feet.x, feet.y + .02, feet.z);
       root.rotation.y = yaw;
     }
+    if (!portrait && !reduced) {
+      trail.step(root.position, root.rotation.y, root.scale.x, stride, t);
+    }
     platform.current.visible = !finished && riding > .01;
     platform.current.scale.setScalar(riding);
     const step = stride * (finished ? 1 : walk.forward);
@@ -189,23 +196,26 @@ export function CookieBuilder({
   }, -1);
 
   return (
-    <group ref={body} scale={beforeGarden ? 1.38 : finished ? .88 : 1.12}>
-      <mesh ref={platform} geometry={steps[side < 0 ? 0 : 1]} material={material} castShadow visible={false} />
-      <group ref={coat}>
-        <mesh geometry={suit.coat} material={material} castShadow />
-        <group ref={head} position={[0, 1.235, .03]} rotation={[tilt, 0, -side * .09]}>
-          <mesh geometry={suit.head} material={material} castShadow />
-          <Expression side={side} still={reduced} pose={pose} looking={partnerHolding} />
+    <>
+      {!portrait && !reduced && <BootMarks trail={trail} />}
+      <group ref={body} scale={beforeGarden ? 1.38 : finished ? .88 : 1.12}>
+        <mesh ref={platform} geometry={steps[side < 0 ? 0 : 1]} material={material} castShadow visible={false} />
+        <group ref={coat}>
+          <mesh geometry={suit.coat} material={material} castShadow />
+          <group ref={head} position={[0, 1.235, .03]} rotation={[tilt, 0, -side * .09]}>
+            <mesh geometry={suit.head} material={material} castShadow />
+            <Expression side={side} still={reduced} pose={pose} looking={partnerHolding} />
+          </group>
+          {[-1, 1].map(sign => (
+            <mesh key={sign} ref={sign < 0 ? leftArm : rightArm} geometry={suit.arm} material={material}
+              position={[sign * .252, .742, .02]} rotation={[-.64, 0, sign * .41]} castShadow />
+          ))}
         </group>
         {[-1, 1].map(sign => (
-          <mesh key={sign} ref={sign < 0 ? leftArm : rightArm} geometry={suit.arm} material={material}
-            position={[sign * .252, .742, .02]} rotation={[-.64, 0, sign * .41]} castShadow />
+          <mesh key={sign} ref={sign < 0 ? left : right} geometry={boot} material={material}
+            position={[sign * .17, .4, 0]} castShadow />
         ))}
       </group>
-      {[-1, 1].map(sign => (
-        <mesh key={sign} ref={sign < 0 ? left : right} geometry={boot} material={material}
-          position={[sign * .17, .4, 0]} castShadow />
-      ))}
-    </group>
+    </>
   );
 }
