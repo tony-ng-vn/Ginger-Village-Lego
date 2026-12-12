@@ -41,6 +41,9 @@ describe('Public Village, Default Privacy, Surprise Non-Leakage & Guardrails', (
       headers: { Origin: 'http://localhost:5173' },
     });
     expect(preflight.status).toBe(204);
+    expect(preflight.headers.get('Access-Control-Allow-Methods')).toContain('POST');
+    expect(preflight.headers.get('Access-Control-Allow-Headers')).toContain('Authorization');
+    expect(preflight.headers.get('Access-Control-Max-Age')).toBe('86400');
     expect(preflight.headers.get('Access-Control-Allow-Origin')).toBe('http://localhost:5173');
 
     // Page 1 (limit=2) and Page 2 cover all 4 seeded sample houses cleanly
@@ -50,6 +53,10 @@ describe('Public Village, Default Privacy, Surprise Non-Leakage & Guardrails', (
       { headers: { Origin: 'http://localhost:5173' } },
     );
     expect(page1.status).toBe(200);
+    expect(page1.headers.get('Vary')).toContain('Origin');
+    for (const field of ['Allow-Methods', 'Allow-Headers', 'Max-Age']) {
+      expect(page1.headers.has('Access-Control-' + field)).toBe(false);
+    }
     expect(page1.headers.get('Access-Control-Allow-Origin')).toBe('http://localhost:5173');
     expect(page1.data.houses.length).toBe(2);
     expect(page1.data.nextCursor).toBe('2');
