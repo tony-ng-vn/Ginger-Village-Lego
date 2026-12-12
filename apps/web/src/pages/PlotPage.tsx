@@ -34,6 +34,7 @@ import {
   JoinPartnerModal,
   SharePairLinkModal,
 } from '../components/PairOnboardingOverlay';
+import { Arrival } from '../components/Arrival';
 import { PlotWorkspace } from '../components/PlotWorkspace';
 import { useBursts } from '../lib/bursts';
 import type { ActiveFloatingEmote, ActiveSpotPing } from '../three/PartnerPresence';
@@ -187,6 +188,25 @@ export function PlotPage({
       active = false;
     };
   }, [pairKey]);
+
+  const choosing = !loading && !loadError && !viewerSlot && !!plotMeta;
+  useEffect(() => {
+    if (!choosing) return;
+    let active = true;
+    let timer: ReturnType<typeof setTimeout>;
+    async function refresh() {
+      if (!document.hidden) {
+        const meta = await getPlot(pairKey).catch(() => null);
+        if (active && meta) setPlotMeta(meta);
+      }
+      if (active) timer = setTimeout(refresh, 1800);
+    }
+    timer = setTimeout(refresh, 1400);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [choosing, pairKey]);
 
   // Stop-motion Replay runner
   const stopReplayTimer = useCallback(() => {
@@ -466,14 +486,7 @@ export function PlotPage({
   );
 
   if (loading) {
-    return (
-      <div className="modal-backdrop">
-        <div className="modal-card" style={{ textAlign: 'center' }}>
-          <h2 className="modal-title">Warming up the gingerbread oven...</h2>
-          <p className="helper-text">Opening your private Plot.</p>
-        </div>
-      </div>
-    );
+    return <Arrival title="Gingerbread Village" instruction="Opening your house..." />;
   }
 
   if (loadError || !plotMeta) {
@@ -492,7 +505,6 @@ export function PlotPage({
     );
   }
 
-  // Zero-Login Onboarding: Slot B unclaimed -> warm join prompt
   if (!plot || !viewerSlot) {
     if (plotMeta.builders.A && !plotMeta.builders.B) {
       return (
@@ -505,23 +517,19 @@ export function PlotPage({
             setViewerSlot(claimed.slot);
             setPlot(claimed.plot);
           }}
-          onSelectExistingA={() => {
-            void loadPlotForSlot('A');
-          }}
+          onSelectExistingA={() => loadPlotForSlot('A')}
         />
       );
     }
 
-    // Both slots claimed on a fresh browser -> "Which Builder are you?" two-button picker (zero 3rd slot)
     if (plotMeta.builders.A && plotMeta.builders.B) {
       return (
         <ChooseBuilderModal
           houseTitle={plotMeta.title}
           builderA={plotMeta.builders.A}
           builderB={plotMeta.builders.B}
-          onChoose={(slot) => {
-            void loadPlotForSlot(slot);
-          }}
+          online={plotMeta.onlineSlots ?? []}
+          onChoose={loadPlotForSlot}
         />
       );
     }

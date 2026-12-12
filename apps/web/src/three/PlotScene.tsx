@@ -24,7 +24,7 @@ import {
 import { getPixelTexture } from '../lib/pixelTextures';
 import { HeartWindow } from './HeartWindow';
 import type { useHeartPage } from '../lib/useHeartPage';
-import { CarriedBrick, DecorationHand, type Hand } from './CarriedBrick';
+import { CarriedBrick, DecorationHand, firstTouch, type Hand } from './CarriedBrick';
 import { FloorStuds, SettledStuds } from './StudParts';
 import { groupStuds } from './studGroups';
 import { BrickMesh } from './BrickMesh';
@@ -47,6 +47,7 @@ export type WorkspaceToolMode = 'build' | 'remove' | 'recolor' | 'surprise' | 'p
 
 export interface PlotSceneProps {
   hand: Hand;
+  pickup: React.MutableRefObject<((piece: BlueprintTarget) => ReturnType<typeof firstTouch>) | null>;
   heart: ReturnType<typeof useHeartPage>;
   viewerName: string;
   stage: StageNumber;
@@ -113,7 +114,7 @@ function PlotBaseplate({
   onClickCell: (grid: GridCoord) => void;
 }) {
   const snowTex = useMemo(
-    () => getPixelTexture('snow_ground', '#F4F9FF', '#DCEBFF', '#FFFFFF', 4, 4),
+    () => getPixelTexture('snow_ground', '#E2EEFC', '#D6E6F9', '#F5F9FF', 4, 4),
     [],
   );
   const [hoverCell, setHoverCell] = useState<GridCoord | null>(null);
@@ -196,6 +197,7 @@ function PlotBaseplate({
 
 export function PlotScene({
   hand,
+  pickup,
   heart,
   viewerName,
   stage,
@@ -281,13 +283,16 @@ export function PlotScene({
 
   return (
     <Canvas
+      onCreated={({ get }) => {
+        pickup.current = piece => firstTouch(get(), piece, hand.current);
+      }}
       shadows
       dpr={[1, 1.6]}
       camera={{ position: [12.5, 11.8, 15.8], fov: 40, near: 0.4, far: 180 }}
       gl={{ antialias: true, powerPreference: 'high-performance' }}
       style={{ width: '100%', height: '100%' }}
     >
-      <LightingRig
+      <LightingRig evening
         isNight={isNight || Boolean(heart.frame?.joining)}
         hearthPosition={hearthPos}
         movingShadows={Boolean(heart.frame || guidedTarget || partnerCursor?.grid || activeEmotes.length || Object.keys(justPlacedMap).length)}
@@ -295,6 +300,8 @@ export function PlotScene({
       <Snowfall count={220} spreadX={34} spreadZ={34} height={22} isNight={isNight} />
       <BookCamera heart={Boolean(heart.frame)} section={mode === 'free_remix' ? 5 : stage} rear={rear} />
       <WinterClearing
+        redHolding={Boolean(viewerSlot === 'A' ? guidedTarget : partnerPiece)}
+        tealHolding={Boolean(viewerSlot === 'B' ? guidedTarget : partnerPiece)}
         paired={paired}
         beforeGarden={stage <= 3 && mode === 'guided'}
         isNight={isNight}

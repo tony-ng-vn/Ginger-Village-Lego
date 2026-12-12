@@ -2,6 +2,7 @@ import type { PartnerHand } from '../lib/usePartnerHand';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, ChevronUp, Palette, RotateCw, Trash2 } from 'lucide-react';
 import { BuildingBook, fittingClue } from './BuildingBook';
+import { BuilderPortrait } from './BuilderPortrait';
 import {
   BRICK_CATALOG,
   BRICK_CATALOG_BY_KIND,
@@ -13,6 +14,7 @@ import {
   getBuildStep,
   normalizeRotation,
   type BlueprintTarget,
+  type BrickCarry,
   type BrickKind,
   type BuilderCursorState,
   type BuilderPlotView,
@@ -116,6 +118,13 @@ export function PlotWorkspace({
   const [menuOpen, setMenuOpen] = useState(false);
   const [heldId, setHeldId] = useState<string | null>(null);
   const hand = useRef<Hand['current']>(null);
+  const pickup = useRef<((piece: BlueprintTarget) => BrickCarry) | null>(null);
+  const sharePiece = (piece: BlueprintTarget, carry: BrickCarry) => {
+    onCursorMove?.({
+      brickKind: piece.brickKind, grid: piece.grid, rotation: piece.requiredRotation,
+      targetId: piece.targetId, carry,
+    });
+  };
   const pending = useRef(false);
   const [customizing, setCustomizing] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
@@ -514,6 +523,7 @@ export function PlotWorkspace({
             heart={heart}
             viewerName={plot.builders[plot.viewerSlot]?.nickname ?? 'You'}
             hand={hand}
+            pickup={pickup}
             stage={plot.stage}
             mode={plot.mode}
             viewerSlot={plot.viewerSlot}
@@ -521,12 +531,7 @@ export function PlotWorkspace({
             surprises={plot.surprises}
             guidedTarget={held}
             partnerPiece={partnerPiece}
-            onCarry={carry => {
-              if (held) onCursorMove?.({
-                brickKind: held.brickKind, grid: held.grid, rotation: held.requiredRotation,
-                targetId: held.targetId, carry,
-              });
-            }}
+            onCarry={carry => { if (held) sharePiece(held, carry); }}
             partnerFit={held && clue && step ? step[partnerSlot] : null}
             onWrongFit={() => {
               cozyAudio.playContact('miss');
@@ -589,10 +594,13 @@ export function PlotWorkspace({
 
       <div className="hud-layer">
         <header className="build-head">
-          <div className="nameplate">
+          <div className="nameplate" data-online={partnerOnline} data-holding={partnerHolding}>
+            <div className="partner-portrait">
+              <BuilderPortrait slot={partnerSlot} />
+            </div>
             <strong>{plot.title}</strong>
             <span>
-              {partner ? `${partner} ${partnerOnline ? 'live' : 'away'}` : 'Two builders needed'}
+              {partner ? `${partner} ${partnerOnline ? 'live' : 'away'}` : 'Waiting for a partner'}
             </span>
           </div>
           <div className="hud-interactive">
@@ -790,6 +798,7 @@ export function PlotWorkspace({
             held={Boolean(held)}
             onInvite={onOpenShareModal}
             onPick={(target) => {
+              sharePiece(target, pickup.current?.(target) ?? { grip: 'held', points: [] });
               setRoofLifted(false);
               setHeldId(target.targetId);
               const { w, d } = BRICK_CATALOG_BY_KIND[target.brickKind].footprint;

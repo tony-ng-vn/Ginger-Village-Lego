@@ -1,4 +1,5 @@
-import type { BuilderSlot, WsClientMessage, WsServerMessage } from '@gingerbread/domain';
+import { handLink } from './handLink';
+import type { BuilderSlot, HandSignal, WsClientMessage, WsServerMessage } from '@gingerbread/domain';
 
 type Gesture = Extract<WsServerMessage, { type: 'spot_ping' | 'emote' }>;
 
@@ -25,6 +26,18 @@ export function browserSync(
   let lastPoll = 0;
   let movingUntil = 0;
 
+  const other = slot === 'A' ? 'B' : 'A';
+  const link = handLink(pairKey, slot, () => {
+    lastPresence = '';
+    revision++;
+    schedule(0);
+  }, hand => {
+    if (stopped) return;
+    paired = true;
+    if (hand) movingUntil = Date.now() + 900;
+    receive({ type: 'presence_update', onlineSlots: ['A', 'B'], cursors: hand ? { [other]: hand } : {} });
+  });
+
   function schedule(delay: number) {
     // A stream of pointer moves can bring the next send forward, never postpone it.
     const next = Date.now() + delay;
@@ -49,26 +62,30 @@ export function browserSync(
         headers: { 'Content-Type': 'application/json' },
         signal: controller.signal,
         body: JSON.stringify({
-          slot, after, version, heartbeat, hand: heartbeat ? { cursor, gesture } : undefined,
+          slot, after, version, heartbeat, session: link?.signal.id,
+          hand: heartbeat ? { cursor, gesture, signal: link?.signal } : undefined,
         }),
       });
       if (!result.ok) throw new Error('Room unavailable');
-      const data: { version: string; messages: WsServerMessage[] } = await result.json();
+      const data: { version: string; signal?: HandSignal; messages: WsServerMessage[] } = await result.json();
       if (stopped) return;
       if (heartbeat) {
         sent = sending;
         nextHeartbeat = Date.now() + 6000;
         if (sent === revision) gesture = null;
       }
+      link?.discover(data.signal);
       for (const message of data.messages) {
         if (message.type === 'snapshot' || message.type === 'event_applied') {
           after = message.plot.latestSeq;
         } else if (message.type === 'presence_update') {
+          // Room reads can arrive long after the direct channel has moved on.
+          if (link?.connected) continue;
           const key = JSON.stringify(message);
           if (key === lastPresence) continue;
           lastPresence = key;
           paired = message.onlineSlots.length > 1;
-          if (message.cursors[slot === 'A' ? 'B' : 'A']?.grid) movingUntil = Date.now() + 900;
+          if (message.cursors[other]?.grid) movingUntil = Date.now() + 900;
         } else if (message.type === 'emote' || message.type === 'spot_ping') {
           const key = message.type === 'emote' ? message.emoteId : message.pingId;
           if (key === lastGesture) continue;
@@ -80,7 +97,7 @@ export function browserSync(
       failures = 0;
     } catch {
       if (controller.signal.reason === 'pickup') return;
-      if (!stopped && ++failures === 2) {
+      if (!stopped && ++failures === 2 && !link?.connected) {
         lastPresence = '';
         receive({ type: 'presence_update', cursors: {}, onlineSlots: [slot] });
       }
@@ -108,6 +125,11 @@ export function browserSync(
     send(message: WsClientMessage) {
       if (message.type === 'cursor_move') {
         if (JSON.stringify(cursor) === JSON.stringify(message)) return;
+        link?.send(message);
+        if (link?.connected) {
+          cursor = message;
+          return;
+        }
         // A read has no side effects. Interrupt it once at pickup, never during a write or a drag.
         if (reading && message.grid && (!cursor?.grid || message.targetId !== cursor.targetId)) {
           active?.abort('pickup');
@@ -136,6 +158,7 @@ export function browserSync(
     },
     close() {
       stopped = true;
+      link?.close();
       clearTimeout(timer);
       active?.abort();
       window.removeEventListener('online', resume);

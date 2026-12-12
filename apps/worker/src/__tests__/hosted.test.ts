@@ -16,7 +16,7 @@ it('keeps both simultaneous placements and lets a browser catch up after reconne
     });
     expect(created.status).toBe(201);
     const path = '/api/plots/' + created.data.pairKey;
-    const sync = (body: unknown) => httpJson<{ version: string; messages: WsServerMessage[] }>(
+    const sync = (body: unknown) => httpJson<{ version: string; messages: WsServerMessage[]; signal?: unknown }>(
       baseUrl, path + '/sync', { body },
     );
     expect((await sync({ slot: 'B', after: 0 })).status).toBe(403);
@@ -31,6 +31,19 @@ it('keeps both simultaneous placements and lets a browser catch up after reconne
     expect(idle.data.messages).toEqual([
       expect.objectContaining({ type: 'presence_update', onlineSlots: ['A', 'B'] }),
     ]);
+    // Both phones can discover each other. Only the addressed session gets the handshake.
+    const a = crypto.randomUUID();
+    const b = crypto.randomUUID();
+    const signal = { id: a, to: b, data: 'abcd'.repeat(30) };
+    await sync({ slot: 'A', after: 0, heartbeat: true, hand: { signal } });
+    const request = { slot: 'B', after: 0, version: idle.data.version, session: b };
+    const addressed = await sync(request);
+    expect(addressed.data.signal).toEqual(signal);
+    expect(JSON.stringify(addressed.data.messages)).not.toContain(signal.data);
+    expect((await sync({ ...request, session: crypto.randomUUID() })).data.signal).toEqual({ id: a });
+    expect((await sync({ ...request, slot: 'A' })).data.signal).toBeUndefined();
+    await sync({ slot: 'A', after: 0, heartbeat: true, hand: { signal: { ...signal, data: 'a'.repeat(20000) } } });
+    expect((await sync(request)).data.signal).toEqual({ id: a });
     const cursor = {
       brickKind: 'butter_brick', targetId: 'piece_4_0_4', rotation: 0, grid: { x: 4, y: 0, z: 4 },
       carry: { grip: 'drag', points: [[-2.5, 1.25, 3], [0, 2, 4]] },

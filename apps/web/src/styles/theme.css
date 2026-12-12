@@ -1,4 +1,5 @@
 :root {
+  --story: 'Fraunces Variable', Georgia, serif;
   --ginger: #b56b35;
   --molasses: #5c2e14;
   --molasses-dark: #381a0b;
@@ -33,7 +34,7 @@ body,
   width: 100%;
   height: 100%;
   overflow: hidden;
-  font-family: 'Trebuchet MS', 'Nunito', ui-rounded, system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family: 'Nunito Variable', ui-rounded, system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
   color: var(--molasses-dark);
   background: var(--twilight);
   -webkit-font-smoothing: antialiased;

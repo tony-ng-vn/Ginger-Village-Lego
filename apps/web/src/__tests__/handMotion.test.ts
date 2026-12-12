@@ -63,3 +63,12 @@ it('holds both pieces clear of the floor and the book when builders face opposit
     }
   }
 });
+
+it('follows a fresh sample on every frame without falling behind a continuous drag', () => {
+  const follow = followHand();
+  const position = new Vector3();
+  for (let i = 0; i < 40; i++) {
+    follow(position, [[i / 5, 2, 1]], i * 16.7, false);
+    expect(position.x).toBeCloseTo(i / 5);
+  }
+});

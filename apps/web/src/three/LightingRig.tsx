@@ -3,6 +3,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 
 interface LightingRigProps {
+  evening?: boolean;
   isNight: boolean;
   hearthPosition?: [number, number, number] | null;
   centerX?: number;
@@ -21,9 +22,9 @@ const NIGHT_HEMI_GROUND = new THREE.Color('#513951');
 const DAY_DIR_COLOR = new THREE.Color('#ffe9c3');
 const NIGHT_DIR_COLOR = new THREE.Color('#b3ceff');
 
-export function LightingRig({ isNight, hearthPosition = null, centerX = 0, centerZ = 0, movingShadows = false }: LightingRigProps) {
+export function LightingRig({ evening, isNight, hearthPosition = null, centerX = 0, centerZ = 0, movingShadows = false }: LightingRigProps) {
   const { scene, gl } = useThree();
-  const nightMixRef = useRef(isNight ? 1 : 0);
+  const nightMixRef = useRef(isNight ? 1 : evening ? .38 : 0);
   const hemiRef = useRef<THREE.HemisphereLight>(null);
   const dirRef = useRef<THREE.DirectionalLight>(null);
   const fillRef = useRef<THREE.DirectionalLight>(null);
@@ -68,7 +69,7 @@ export function LightingRig({ isNight, hearthPosition = null, centerX = 0, cente
 
   useFrame(({ clock, camera }, rawDelta) => {
     const delta = Math.min(rawDelta, 0.08);
-    const target = isNight ? 1 : 0;
+    const target = isNight ? 1 : evening ? .38 : 0;
     // Smooth ~600ms Day <-> Cozy Night transition
     const step = reduced ? 1 : 1 - Math.exp(-delta * 5.2);
     nightMixRef.current += (target - nightMixRef.current) * step;

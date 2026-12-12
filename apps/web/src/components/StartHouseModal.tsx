@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { BuilderPortrait } from './BuilderPortrait';
 import { MAX_NICKNAME_LENGTH } from '@gingerbread/domain';
 
 interface StartHouseModalProps {
@@ -24,22 +25,16 @@ export function StartHouseModal({ onClose, onCreate }: StartHouseModalProps) {
     try {
       await onCreate(trimmed, title.trim() || undefined);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not create your Plot.');
+      setError(err instanceof Error ? err.message : 'Could not start the house.');
       setSubmitting(false);
     }
   };
 
   return (
-    <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Start a House">
-      <form className="modal-card" onSubmit={handleSubmit}>
-        <div className="modal-header">
-          <h2 className="modal-title">Who is building?</h2>
-        </div>
-
-        <p className="helper-text">
-          You will get a private invitation to send to the other builder.
-        </p>
-
+    <div className="modal-backdrop invitation-backdrop" role="dialog" aria-modal="true" aria-label="Start a House">
+      <form className="invitation-note" onSubmit={handleSubmit}>
+        <BuilderPortrait slot="A" />
+        <h2>Start a house</h2>
         <div className="field-group">
           <label className="field-label" htmlFor="creator-nickname">
             <span>Your name</span>
@@ -48,6 +43,7 @@ export function StartHouseModal({ onClose, onCreate }: StartHouseModalProps) {
             </span>
           </label>
           <input
+            autoComplete="nickname"
             id="creator-nickname"
             data-testid="create-nickname-input"
             className="cozy-input"
@@ -63,7 +59,7 @@ export function StartHouseModal({ onClose, onCreate }: StartHouseModalProps) {
 
         <div className="field-group">
           <label className="field-label" htmlFor="house-title-opt">
-            <span>House name, if you have one</span>
+            <span>House name, optional</span>
           </label>
           <input
             id="house-title-opt"
@@ -79,19 +75,10 @@ export function StartHouseModal({ onClose, onCreate }: StartHouseModalProps) {
 
         {error && <p className="error-text">{error}</p>}
 
-        <div className="modal-actions">
-          <button type="button" className="btn btn-cream" onClick={onClose} disabled={submitting}>
-            Cancel
-          </button>
-          <button
-            type="submit"
-            className="btn btn-primary"
-            data-testid="create-plot-submit"
-            disabled={submitting}
-          >
-            {submitting ? 'Getting ready...' : 'Make invitation'}
-          </button>
-        </div>
+        <button type="submit" className="brick-button" data-testid="create-plot-submit" disabled={submitting}>
+          {submitting ? 'Getting ready...' : 'Make invitation'}
+        </button>
+        <button type="button" className="text-link" onClick={onClose} disabled={submitting}>Cancel</button>
       </form>
     </div>
   );

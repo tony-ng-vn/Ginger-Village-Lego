@@ -31,14 +31,20 @@ describe('Building book', () => {
       plotId: 'plot', publicId: 'public', pairKeyHash: 'hash',
       creatorNickname: 'Olive', now: new Date().toISOString(),
     }), 'A');
+    const share = vi.fn();
     const execute = vi.fn().mockResolvedValue({ ok: false, errorMessage: 'Try again.' });
     render(
       <PlotWorkspace plot={plot} displayedBricks={[]} isNight={false} isMuted
         onToggleNight={vi.fn()} onToggleMute={vi.fn()} onNavigateVillage={vi.fn()}
-        onExecuteCommand={execute} justPlacedMap={{}} bursts={[]} onTriggerBurst={vi.fn()} />,
+        onCursorMove={share} onExecuteCommand={execute} justPlacedMap={{}} bursts={[]} onTriggerBurst={vi.fn()} />,
     );
     expect(screen.queryByText('Target')).toBeNull();
     fireEvent.click(screen.getByTestId('pick-brick'));
+    // The scene is mocked. No animation frame can have sent this pickup.
+    expect(share).toHaveBeenLastCalledWith(expect.objectContaining({
+      targetId: getBuildStep([], 1)!.A!.targetId,
+      carry: { grip: 'held', points: [] },
+    }));
     expect(execute).not.toHaveBeenCalled();
     const spot = screen.getByText('Target');
     fireEvent.click(spot);

@@ -9,6 +9,7 @@ const contentTypes = {
   '.css': 'text/css; charset=utf-8',
   '.webp': 'image/webp',
   '.wav': 'audio/wav',
+  '.woff2': 'font/woff2',
 };
 const assets = {};
 const directory = 'apps/web/build';

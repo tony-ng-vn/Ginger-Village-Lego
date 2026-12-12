@@ -1,3 +1,4 @@
+import { BRICK_CATALOG_BY_KIND, isValidRotation } from './bricks.js';
 import type { PlotCommand } from './state.js';
 import type {
   BrickKind,
@@ -107,6 +108,7 @@ export interface CreatePlotResponse {
  * while `builders` lets the client render the warm join / "Which Builder are you?" prompt.
  */
 export interface GetPlotResponse {
+  readonly onlineSlots?: readonly BuilderSlot[];
   readonly plotId: string;
   readonly publicId: string;
   readonly title: string;
@@ -199,6 +201,10 @@ export interface BrickCarry {
   readonly points: readonly (readonly [number, number, number])[];
 }
 
+// Session ids change on reload. The opaque offer or answer is for one peer only.
+export type HandSignal = { id: string; to?: undefined; data?: undefined } |
+  { id: string; to: string; data: string };
+
 export interface BuilderCursorState {
   readonly carry?: BrickCarry;
   readonly colorVariant?: string;
@@ -208,6 +214,40 @@ export interface BuilderCursorState {
   readonly rotation: RotationDeg;
   readonly targetId: string | null;
   readonly updatedAt: string;
+}
+
+export function isValidGridCoord(value: unknown): value is { x: number; y: number; z: number } {
+  if (!value || typeof value !== 'object' || !('x' in value && 'y' in value && 'z' in value)) return false;
+  return (
+    typeof value.x === 'number' &&
+    Number.isFinite(value.x) &&
+    typeof value.y === 'number' &&
+    Number.isFinite(value.y) &&
+    typeof value.z === 'number' &&
+    Number.isFinite(value.z)
+  );
+}
+
+// Nothing in a hand update can commit a brick. Ignore unknown fields and invalid coordinates.
+export function readCursor(
+  slot: BuilderSlot, { carry, colorVariant, brickKind, rotation, grid, targetId }: Omit<BuilderCursorState, 'slot' | 'updatedAt'>,
+): BuilderCursorState {
+  const details: { carry?: BrickCarry; colorVariant?: string } = {};
+  if (typeof colorVariant === 'string') details.colorVariant = colorVariant.slice(0, 64);
+  if (carry && (carry.grip === 'drag' || carry.grip === 'aligned' || carry.grip === 'held') &&
+      Array.isArray(carry.points) && carry.points.length <= 8 &&
+      (carry.grip !== 'drag' || carry.points.length > 0) &&
+      carry.points.every(point => Array.isArray(point) && point.length === 3 &&
+        point.every(n => Number.isFinite(n) && Math.abs(n) <= 64))) {
+    details.carry = { grip: carry.grip, points: carry.points };
+  }
+  return {
+    ...details, slot, updatedAt: new Date().toISOString(),
+    grid: isValidGridCoord(grid) ? { x: grid.x, y: grid.y, z: grid.z } : null,
+    brickKind: typeof brickKind === 'string' && Object.hasOwn(BRICK_CATALOG_BY_KIND, brickKind) ? brickKind : null,
+    rotation: isValidRotation(rotation) ? rotation : 0,
+    targetId: typeof targetId === 'string' ? targetId.slice(0, 128) : null,
+  };
 }
 
 export type WsClientMessage =
