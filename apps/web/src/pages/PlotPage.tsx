@@ -42,7 +42,7 @@ import type { ActiveFloatingEmote, ActiveSpotPing } from '../three/PartnerPresen
 
 interface PlotPageProps {
   pairKey: string;
-  freshlyCreated?: boolean;
+  initialPlot?: BuilderPlotView;
   isNight: boolean;
   onToggleNight: () => void;
   isMuted: boolean;
@@ -52,7 +52,7 @@ interface PlotPageProps {
 
 export function PlotPage({
   pairKey,
-  freshlyCreated = false,
+  initialPlot,
   isNight,
   onToggleNight,
   isMuted,
@@ -60,13 +60,13 @@ export function PlotPage({
   onNavigateVillage,
 }: PlotPageProps) {
   const [plotMeta, setPlotMeta] = useState<GetPlotResponse | null>(null);
-  const [plot, setPlot] = useState<BuilderPlotView | null>(null);
+  const [plot, setPlot] = useState<BuilderPlotView | null>(initialPlot ?? null);
   const viewerSlot = plot?.viewerSlot ?? null;
   const [joining, setJoining] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [loadError, setLoadError] = useState<'link' | 'connection' | null>(null);
 
-  const [showShareModal, setShowShareModal] = useState(freshlyCreated);
+  const [showShareModal, setShowShareModal] = useState(Boolean(initialPlot));
 
   const notifyPeer = useRef<(() => void) | null>(null);
   const sendRef = useRef<((msg: WsClientMessage) => void) | null>(null);
@@ -191,6 +191,7 @@ export function PlotPage({
   }, [loadError, retry]);
 
   useEffect(() => {
+    if (initialPlot) return;
     let active = true;
     async function open() {
       try {
@@ -210,7 +211,7 @@ export function PlotPage({
     }
     void open();
     return () => { active = false; };
-  }, [pairKey, attempt]);
+  }, [pairKey, attempt, initialPlot]);
 
   const choosing = !viewerSlot && !joining && !!plotMeta;
   useEffect(() => {
@@ -509,11 +510,10 @@ export function PlotPage({
   if (loadError) {
     return <InvitationHelp onBack={onNavigateVillage} onRetry={loadError === 'connection' ? retry : undefined} />;
   }
-  if (!plotMeta) {
-    return <Arrival title="Gingerbread Village" instruction="Opening your house..." />;
-  }
-
   if (!plot || !viewerSlot) {
+    if (!plotMeta) {
+      return <Arrival title="Gingerbread Village" instruction="Opening your house..." />;
+    }
     if (plotMeta.builders.A && !plotMeta.builders.B) {
       return (
         <JoinPartnerModal

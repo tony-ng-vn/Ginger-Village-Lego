@@ -17,10 +17,8 @@ import {
   type ReactionKind,
 } from '@gingerbread/domain';
 import {
-  createPlot,
   listVillageHouses,
   postHouseReaction,
-  saveBuilderSlot,
 } from '../lib/api';
 import { cozyAudio } from '../lib/audio';
 import { CanvasErrorBoundary } from '../components/CanvasErrorBoundary';
@@ -34,7 +32,7 @@ interface VillagePageProps {
   onToggleNight: () => void;
   isMuted: boolean;
   onToggleMute: () => void;
-  onNavigatePlot: (pairKey: string, freshlyCreated?: boolean) => void;
+  onCreate: (nickname: string, title?: string) => Promise<void>;
 }
 
 export function VillagePage({
@@ -42,7 +40,7 @@ export function VillagePage({
   onToggleNight,
   isMuted,
   onToggleMute,
-  onNavigatePlot,
+  onCreate,
 }: VillagePageProps) {
   const { view, frame } = useSceneFrame();
   const [houses, setHouses] = useState<readonly PublicHouse[]>(SEEDED_SAMPLE_HOUSES);
@@ -138,13 +136,6 @@ export function VillagePage({
     } finally {
       setTimeout(() => setReacting(false), 350);
     }
-  };
-
-  const handleCreatePlot = async (nickname: string, title?: string) => {
-    const created = await createPlot(nickname, title);
-    saveBuilderSlot(created.plot.plotId, 'A');
-    setShowStartModal(false);
-    onNavigatePlot(created.pairKey, true);
   };
 
   const nightClass = isNight ? 'night-theme' : '';
@@ -290,7 +281,7 @@ export function VillagePage({
       {showStartModal && (
         <StartHouseModal
           onClose={() => setShowStartModal(false)}
-          onCreate={handleCreatePlot}
+          onCreate={onCreate}
         />
       )}
     </div>
