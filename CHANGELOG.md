@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.32.15
+
+2026-12-12
+
+**Building together**
+
+- The play link now sends both builders straight to the room server after its address changed.
+
+---
+
 ## v0.32.14
 
 2026-12-12
