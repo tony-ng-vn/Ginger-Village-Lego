@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.32.14
+
+2026-12-12
+
+**Village**
+
+- Visiting a busy village now loads only the houses on the requested page.
+- The server rejects malformed page numbers instead of sending visitors to the wrong houses.
+
+---
+
 ## v0.32.13
 
 2026-12-12

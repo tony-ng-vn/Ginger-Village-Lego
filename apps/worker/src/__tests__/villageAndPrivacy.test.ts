@@ -96,6 +96,14 @@ describe('Public Village, Default Privacy, Surprise Non-Leakage & Guardrails', (
     expect(detail.data.house.reactionCounts.doorbell).toBe(baseDoorbell + 1);
   });
 
+  it('rejects malformed page bounds instead of silently using their integer prefix', async () => {
+    for (const query of ['limit=1.5', 'limit=2more', 'cursor=3footer', 'cursor=1e3', 'cursor=9007199254740992']) {
+      const res = await httpJson<ApiErrorResponse>(srv.baseUrl, '/api/village/houses?' + query);
+      expect(res.status, query).toBe(400);
+      expect(res.data.error.code).toBe('BAD_REQUEST');
+    }
+  });
+
   it('enforces default privacy (ADR 0001): absent until published, visible on publish, gone on unpublish', async () => {
     const created = await httpJson<CreatePlotResponse>(srv.baseUrl, '/api/plots', {
       body: { nickname: 'Clara' },
@@ -134,6 +142,17 @@ describe('Public Village, Default Privacy, Surprise Non-Leakage & Guardrails', (
     expect(pub.data.plot.isPublished).toBe(true);
     expect(pub.data.publicHouse?.publicId).toBe(publicId);
     expect(pub.data.publicHouse?.title).toBe('Clara Cozy Cottage');
+
+    // A page can end on a published house or straddle the first sample.
+    const list = async (cursor: number, limit: number) =>
+      (await httpJson<ListVillageHousesResponse>(srv.baseUrl, `/api/village/houses?limit=${limit}&cursor=${cursor}`)).data;
+    const first = await list(0, 1);
+    expect(first.houses.map(h => h.publicId)).toEqual([publicId]);
+    expect(first.nextCursor).toBe('1');
+    const rest = await list(1, 4);
+    expect(rest.nextCursor).toBeNull();
+    expect(rest.houses.map(h => h.publicId)).toEqual(SEEDED_SAMPLE_HOUSES.map(h => h.publicId));
+    expect(await list(5, 1)).toEqual({ houses: [], nextCursor: null });
 
     // Immediately visible in Village list and detail
     const afterList = await httpJson<ListVillageHousesResponse>(srv.baseUrl, '/api/village/houses');
@@ -309,7 +328,10 @@ describe('Public Village, Default Privacy, Surprise Non-Leakage & Guardrails', (
       srv.baseUrl,
       `/api/village/houses/${plot.publicId}`,
     );
+    expect(listRes.status).toBe(200);
     expect(detailRes.status).toBe(200);
+    expect(detailRes.data.house.publicId).toBe(plot.publicId);
+    expect(listRes.data.houses).toContainEqual(detailRes.data.house);
 
     const sensitiveStrings = [
       'surp-secret-wrapped',
