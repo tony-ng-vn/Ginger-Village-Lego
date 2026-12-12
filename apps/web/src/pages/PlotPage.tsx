@@ -37,7 +37,7 @@ import {
   SharePairLinkModal,
 } from '../components/PairOnboardingOverlay';
 import { PlotWorkspace } from '../components/PlotWorkspace';
-import type { JuiceBurst } from '../three/BakingJuice';
+import { useBursts } from '../lib/bursts';
 import type { ActiveFloatingEmote, ActiveSpotPing } from '../three/PartnerPresence';
 
 interface PlotPageProps {
@@ -78,7 +78,7 @@ export function PlotPage({
 
   // Baking juice & animation timestamps
   const [justPlacedMap, setJustPlacedMap] = useState<Record<string, number>>({});
-  const [bursts, setBursts] = useState<JuiceBurst[]>([]);
+  const { bursts, addBurst } = useBursts();
 
   // Async Stop-Motion Replay state
   const [replayQueue, setReplayQueue] = useState<readonly PlotEvent[]>([]);
@@ -88,14 +88,6 @@ export function PlotPage({
   const [canRewatchReplay, setCanRewatchReplay] = useState(false);
   const replayTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const replayInitializedRef = useRef(false);
-
-  const addBurst = useCallback((burst: Omit<JuiceBurst, 'id' | 'createdAt'>) => {
-    const id = `pb_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-    setBursts((prev) => [...prev, { ...burst, id, createdAt: performance.now() }]);
-    setTimeout(() => {
-      setBursts((prev) => prev.filter((b) => b.id !== id));
-    }, 1400);
-  }, []);
 
   // The HTTP response can arrive long after the live animation has finished.
   // A replay is a new viewing, so let it play the same sequence numbers again.

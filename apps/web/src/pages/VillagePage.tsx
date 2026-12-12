@@ -26,7 +26,7 @@ import { CanvasErrorBoundary } from '../components/CanvasErrorBoundary';
 import { StartHouseModal } from '../components/StartHouseModal';
 import { VillageScene } from '../three/VillageScene';
 import { getVillageHousePlacement } from '../three/coords';
-import type { JuiceBurst } from '../three/BakingJuice';
+import { useBursts } from '../lib/bursts';
 
 interface VillagePageProps {
   isNight: boolean;
@@ -61,7 +61,7 @@ export function VillagePage({
   const [houses, setHouses] = useState<readonly PublicHouse[]>(SEEDED_SAMPLE_HOUSES);
   const [focusedIndex, setFocusedIndex] = useState(0);
   const [showStartModal, setShowStartModal] = useState(false);
-  const [bursts, setBursts] = useState<JuiceBurst[]>([]);
+  const { bursts, addBurst } = useBursts();
   const [toast, setToast] = useState<string | null>(null);
   const [reacting, setReacting] = useState(false);
 
@@ -101,14 +101,6 @@ export function VillagePage({
   const showToast = useCallback((msg: string) => {
     setToast(msg);
     setTimeout(() => setToast((curr) => (curr === msg ? null : curr)), 2200);
-  }, []);
-
-  const addBurst = useCallback((burst: Omit<JuiceBurst, 'id' | 'createdAt'>) => {
-    const id = `vb_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-    setBursts((prev) => [...prev, { ...burst, id, createdAt: performance.now() }]);
-    setTimeout(() => {
-      setBursts((prev) => prev.filter((b) => b.id !== id));
-    }, 1400);
   }, []);
 
   const safeIndex = Math.max(0, Math.min(focusedIndex, Math.max(0, houses.length - 1)));
