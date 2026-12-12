@@ -173,3 +173,37 @@ it('waits for a real room reply before clearing a connection warning', async () 
     vi.unstubAllGlobals();
   }
 });
+
+const piece = {
+  type: 'cursor_move', slot: 'A', brickKind: 'butter_brick', rotation: 0,
+  grid: { x: 4, y: 0, z: 4 }, targetId: 'piece_4_0_4',
+} as const;
+
+it.each([
+  { latency: 0, expected: [null, piece.targetId, null] },
+  { latency: 100, expected: [null, piece.targetId, null] },
+  { latency: 1000, expected: [null, null] },
+])('keeps a quick lift and release with a $latency ms write and discards a stale lift', async ({ latency, expected }) => {
+  vi.useFakeTimers();
+  const hands: Array<string | null> = [];
+  vi.stubGlobal('fetch', async (_: string, init: RequestInit) => {
+    const { hand } = JSON.parse(String(init.body));
+    if (hand) hands.push(hand.cursor?.targetId ?? null);
+    await new Promise(resolve => setTimeout(resolve, latency));
+    return Response.json({ version: 'v', messages: [] });
+  });
+  const sync = browserSync('house', 'A', 0, () => {});
+  try {
+    await vi.advanceTimersByTimeAsync(4);
+    sync.send(piece);
+    await vi.advanceTimersByTimeAsync(10);
+    if (!latency) expect(hands).toEqual([null, piece.targetId]);
+    sync.send({ ...piece, grid: null, targetId: null, brickKind: null });
+    await vi.advanceTimersByTimeAsync(2 * latency + 140);
+    expect(hands).toEqual(expected);
+  } finally {
+    sync.close();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  }
+});
