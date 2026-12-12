@@ -83,6 +83,7 @@ const steps = [stepCookie(wool.A), stepCookie(wool.B)];
 interface BuilderProps {
   track: BuilderTrack;
   finished?: boolean;
+  away?: boolean;
   beforeGarden?: boolean;
   partnerHolding?: boolean;
   press: LastPress;
@@ -91,12 +92,12 @@ interface BuilderProps {
 }
 
 export function CookieBuilder({
-  track, portrait = false, finished = false, beforeGarden = true, partnerHolding = false, press, rear = false,
+  track, away = false, portrait = false, finished = false, beforeGarden = true, partnerHolding = false, press, rear = false,
 }: BuilderProps) {
   const body = useRef<Group>(null!);
   const coat = useRef<Group>(null!);
   const head = useRef<Group>(null!);
-  const pose = useRef<FacePose>({ gesture: builderGesture(0, false, true), lean: 0 });
+  const pose = useRef<FacePose>({ gesture: builderGesture(0, false, true), lean: 0, rest: 0 });
   const leftArm = useRef<Mesh>(null!);
   const rightArm = useRef<Mesh>(null!);
   const left = useRef<Mesh>(null!);
@@ -133,14 +134,16 @@ export function CookieBuilder({
     const t = reduced ? 0 : clock.elapsedTime;
     const mine = press.slot === (side < 0 ? 'A' : 'B');
     const age = (now - press.time) / 1000;
-    pose.current.gesture = builderGesture(age, mine, reduced);
+    pose.current.gesture = builderGesture(age, mine, reduced || (away && !finished));
     const { turn, cheer, nod } = pose.current.gesture;
     const damp = (a: number, b: number, rate = 13) => reduced ? b : MathUtils.damp(a, b, rate, dt);
     const breath = reduced ? 0 : Math.sin(t * 2.68 + side) * .021;
     elapsed.current = finished ? (reduced ? 6.65 : Math.min(6.65, elapsed.current + dt)) : 0;
-    const { feet, holding } = finished
-      ? { feet: homecomingPose(elapsed.current, side, returning.current), holding: false }
-      : track.sample(now, reduced);
+    const { feet, holding, resting } = finished
+      ? { feet: homecomingPose(elapsed.current, side, returning.current), holding: false, resting: false }
+      : track.sample(now, reduced, away);
+    const rest = pose.current.rest = damp(pose.current.rest, resting ? 1 : 0, resting ? 2.6 : 5.3);
+    const hello = away || holding || finished || reduced ? 0 : 4 * rest * (1 - rest);
     const walk = gait.current;
     const root = body.current;
     const { bend, yaw } = feet;
@@ -176,22 +179,22 @@ export function CookieBuilder({
     pose.current.lean = lean;
     const look = portrait ? -.34 : holding ? .03 : partnerHolding ? .52 : .07;
     head.current.rotation.y = damp(head.current.rotation.y, -side * (look + turn * .72 + lean * .12), 9);
-    head.current.rotation.x = tilt + nod * .34 - cheer * .11 + breath + .13 * lean + .38 * bend;
-    head.current.rotation.z = -side * (.09 + cheer * .17 - lean * .33) + breath + stride * .079;
+    head.current.rotation.x = tilt + nod * .34 - cheer * .11 + breath + .13 * lean + .38 * bend + .51 * rest;
+    head.current.rotation.z = -side * (.09 + cheer * .17 - lean * .33) + breath + stride * .079 + side * .24 * rest;
     head.current.position.x = -side * .035 * lean;
-    head.current.position.y = 1.235 + breath + cheer * .063 - nod * .081;
+    head.current.position.y = 1.235 + breath + cheer * .063 - nod * .081 - .115 * rest;
     for (const sign of [-1, 1]) {
       const boot = sign < 0 ? left.current : right.current;
       const arm = sign < 0 ? leftArm.current : rightArm.current;
       boot.rotation.x = step * sign * .75;
       boot.rotation.z = -sign * shuffle * .42;
       boot.position.y = .4 + Math.max(0, sign * Math.cos(walk.phase)) * walk.speed * .116;
-      const wave = sign === side ? .51 + cheer * .56 + breath * 2 : .43 + cheer * 1.57 + lean * .24;
-      arm.rotation.x = MathUtils.lerp(-.64 - sign * step * .79, -1.63 + bend * .56, walk.grip);
+      const wave = sign === side ? .51 + cheer * .56 + breath * 2 + 1.65 * hello : .43 + cheer * 1.57 + lean * .24;
+      arm.rotation.x = MathUtils.lerp(-.64 - sign * step * .79 - rest * .4, -1.63 + bend * .56, walk.grip);
       arm.rotation.z = sign * MathUtils.lerp(wave, .37, walk.grip);
       arm.scale.y = 1 + .53 * walk.grip;
     }
-    if (!reduced && ((finished ? elapsed.current < 6.65 : moved) || age < 1.28 || walk.grip > .02)) {
+    if (!reduced && ((finished ? elapsed.current < 6.65 : moved) || age < 1.28 || walk.grip > .02 || (rest > .01 && rest < .99))) {
       gl.shadowMap.needsUpdate = true;
     }
   }, -1);

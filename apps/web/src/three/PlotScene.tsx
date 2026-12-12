@@ -94,6 +94,7 @@ export interface PlotSceneProps {
   onSeat: (brick: PlacedBrick, reducedMotion: boolean) => void;
   rear: boolean;
   paired: boolean;
+  partnerOnline: boolean;
 }
 
 function PlotBaseplate({
@@ -238,6 +239,7 @@ export function PlotScene({
   onSeat,
   rear,
   paired,
+  partnerOnline,
 }: PlotSceneProps) {
   const movingBricks = Object.keys(justPlacedMap).length > 0;
   const view = useBuildView(mode === 'free_remix' ? 5 : stage, rear && mode === 'guided',
@@ -310,6 +312,7 @@ export function PlotScene({
         redHolding={Boolean(viewerSlot === 'A' ? guidedTarget : partnerPiece)}
         tealHolding={Boolean(viewerSlot === 'B' ? guidedTarget : partnerPiece)}
         paired={paired}
+        away={paired && !partnerOnline && !isReplaying ? (viewerSlot === 'A' ? 'B' : 'A') : undefined}
         beforeGarden={view.section <= 3}
         isNight={isNight || heart.lit}
         finished={view.section === 5}

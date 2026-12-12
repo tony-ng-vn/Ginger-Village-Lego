@@ -68,6 +68,7 @@ export function WinterClearing({
   tealHolding,
   finished = false,
   paired = false,
+  away,
   beforeGarden = false,
   isNight,
 }: {
@@ -78,6 +79,7 @@ export function WinterClearing({
   tealHolding: boolean;
   finished?: boolean;
   paired?: boolean;
+  away?: 'A' | 'B';
   beforeGarden?: boolean;
   isNight: boolean;
 }) {
@@ -111,7 +113,7 @@ export function WinterClearing({
       {[-1, 1].map((side) => (
         <group key={side}>
           {(side < 0 || paired) && (
-            <CookieBuilder track={side < 0 ? tracks.A : tracks.B}
+            <CookieBuilder away={away === (side < 0 ? 'A' : 'B')} track={side < 0 ? tracks.A : tracks.B}
               press={press} rear={rear} partnerHolding={side < 0 ? tealHolding : redHolding}
               finished={finished} beforeGarden={beforeGarden} />
           )}

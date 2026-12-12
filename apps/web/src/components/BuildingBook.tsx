@@ -18,6 +18,7 @@ interface BookProps {
   slot: BuilderSlot;
   partner: string | undefined;
   partnerHolding: boolean;
+  partnerAway?: boolean;
   held: boolean;
   onPick: (piece: BlueprintTarget) => void;
   onInvite?: () => void;
@@ -66,6 +67,7 @@ export function BuildingBook({
   slot,
   partner,
   partnerHolding,
+  partnerAway = false,
   held,
   onPick,
   onInvite,
@@ -83,6 +85,7 @@ export function BuildingBook({
     if (!mine) return heart ? 'Your half is ready.' : 'Your part is in.';
     if (!partner) return 'One piece each.';
     if (!theirs) return `${partner} is ready.`;
+    if (partnerAway) return heart ? 'One half each.' : 'You can place yours.';
     if (partnerHolding) {
       return heart ? `${partner} is holding their half.` : `${partner} has a piece in hand.`;
     }
