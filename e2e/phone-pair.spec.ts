@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { buildTogether } from './helpers';
 
 if (process.env.GINGER_HOSTED === '1') {
   const phone = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true };
@@ -67,6 +68,38 @@ if (process.env.GINGER_HOSTED === '1') {
       document.dispatchEvent(new Event('visibilitychange'));
     }, hidden);
   }
+
+  test('a phone catches up with the laptop and hears only the last pair of snaps', async ({ browser, request }) => {
+    const left = await browser.newPage({ ...phone, reducedMotion: 'reduce' });
+    const right = await browser.newPage(phone);
+    const laptop = await browser.newPage();
+    try {
+      await joinPair(request, left, right, false);
+      await switchApps(left, true);
+      await laptop.goto(left.url());
+      await laptop.getByTestId('pick-builder-a-btn').click();
+      await buildTogether(laptop, right, 1, 4);
+      await expect(right.getByTestId('book-step')).toHaveText('Step 5 of 115');
+      await laptop.close();
+
+      await left.evaluate(() => {
+        const start = AudioBufferSourceNode.prototype.start;
+        let clicks = 0;
+        AudioBufferSourceNode.prototype.start = function (...args) {
+          document.body.dataset.clicks = String(++clicks);
+          return start.apply(this, args);
+        };
+      });
+      await switchApps(left, false);
+      await expect(left.getByTestId('book-step')).toHaveText('Step 5 of 115');
+      // Reduced motion seats every arriving piece in the same frame.
+      await expect(left.locator('body')).toHaveAttribute('data-clicks', '2', { timeout: 2000 });
+      await buildTogether(left, right, 5, 5);
+      await expect(left.getByTestId('book-step')).toHaveText('Step 6 of 115');
+    } finally {
+      await Promise.all([left, right, laptop].map(page => page.context().close()));
+    }
+  });
 
   for (const direct of [true, false]) {
     test('a phone switches apps with a brick in hand ' + (direct ? 'on a direct connection' : 'over room requests'),
