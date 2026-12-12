@@ -8,6 +8,7 @@ import { station, walkHome, wideTable } from './builderWalk';
 import type { BuilderTrack } from './builderTrack';
 import { homecomingPose } from './coords';
 import { builderAttention, builderGesture, type LastPress } from './builderGesture';
+import { builderReactionAge, builderReactionPose, type BuilderReaction } from './builderReaction';
 import { Expression, type FacePose } from './Expressions';
 import { biscuit, clay, flour, type Bead } from './miniatures';
 import { wool } from './Mitten';
@@ -96,12 +97,14 @@ interface BuilderProps {
   press: LastPress;
   rear?: boolean;
   portrait?: boolean;
+  reaction?: BuilderReaction;
 }
 
 const doorstepTime = 6.65;
 
 export function CookieBuilder({
   track, away = false, portrait = false, finished = false, beforeGarden = true, partnerHolding = false, press, rear = false,
+  reaction,
 }: BuilderProps) {
   const body = useRef<Group>(null!);
   const coat = useRef<Group>(null!);
@@ -115,6 +118,9 @@ export function CookieBuilder({
   const elapsed = useRef(0);
   const attention = useRef({ watch: 0, dip: 0 });
   const returning = useRef<ReturnType<typeof walkHome>>();
+  const reactionMotion = useRef<{ event?: BuilderReaction; allowed: boolean; posed: boolean }>({
+    allowed: false, posed: false,
+  });
   const trail = useMemo(() => new SnowTrail(), []);
   const gait = useRef({ phase: 0, speed: 0, forward: 0, across: 0, grip: 0 });
   const reduced = useReducedMotion();
@@ -144,8 +150,8 @@ export function CookieBuilder({
     const t = reduced ? 0 : clock.elapsedTime;
     const mine = press.slot === (side < 0 ? 'A' : 'B');
     const age = (now - press.time) / 1000;
-    pose.current.gesture = builderGesture(age, mine, reduced || (away && !finished));
-    const { turn, cheer, nod } = pose.current.gesture;
+    const placement = builderGesture(age, mine, reduced || (away && !finished));
+    const { turn, cheer, nod } = placement;
     const damp = (a: number, b: number, rate = 13) => reduced ? b : MathUtils.damp(a, b, rate, dt);
     const breath = reduced ? 0 : Math.sin(t * 2.68 + side) * .021;
     elapsed.current = finished ? (reduced ? doorstepTime : Math.min(doorstepTime, elapsed.current + dt)) : 0;
@@ -173,6 +179,26 @@ export function CookieBuilder({
     const speed = Math.min(1, distance / Math.max(.001, dt * 1.4));
     walk.speed = reduced ? 0 : damp(walk.speed, speed * (1 - riding), 21);
     const stride = Math.sin(walk.phase) * walk.speed;
+    const motion = reactionMotion.current;
+    const reactionAge = reaction && builderReactionAge(reaction, now);
+    let emotePose: ReturnType<typeof builderReactionPose> | undefined;
+    if (reaction && reactionAge !== undefined) {
+      if (reaction.createdAtMs !== motion.event?.createdAtMs || reaction.emote !== motion.event.emote) {
+        motion.event = reaction;
+        motion.allowed = true;
+      }
+      // A recent track write also covers the hands-free descent after the heart joins.
+      // Once interrupted, keep the prop and let the next emote start a fresh pose.
+      motion.allowed &&= !reduced && !away && !finished && !portrait && !holding &&
+        !moved && walk.speed < .06 && walk.grip < .02 && now - track.time >= 90 && age >= 1.28;
+      emotePose = builderReactionPose(reaction.emote, reactionAge, motion.allowed);
+    }
+    const waveLift = emotePose?.wave ?? 0;
+    const raised = emotePose?.cheer ?? 0;
+    const lift = emotePose?.lift ?? 0;
+    const crouch = emotePose?.crouch ?? 0;
+    const delight = Math.max(waveLift * .43, raised * .8);
+    pose.current.gesture = delight ? { ...placement, cheer: Math.max(cheer, delight) } : placement;
     const lean = MathUtils.smoothstep(elapsed.current, 5.4, 6.6);
     root.position.set(feet.x, feet.y + .02, feet.z);
     root.rotation.y = yaw;
@@ -184,22 +210,23 @@ export function CookieBuilder({
     platform.current.scale.setScalar(riding);
     const step = stride * walk.forward;
     const shuffle = stride * walk.across;
-    const hop = .084 * Math.abs(stride) + .115 * cheer * (1 - walk.grip);
+    const hop = .084 * Math.abs(stride) + .115 * cheer * (1 - walk.grip) + lift - crouch;
     coat.current.position.set(.042 * stride, hop - .17 * bend, .11 * bend);
-    coat.current.rotation.set(.18 * bend + Math.abs(step) * .064, 0, -.046 * stride);
+    coat.current.rotation.set(.18 * bend + Math.abs(step) * .064, 0, -.046 * stride - side * waveLift * .095);
     pose.current.lean = lean;
     const scripted = portrait || finished;
     const watching = partnerHolding && !scripted && !away && !holding && !reduced;
     const focus = attention.current;
     const watch = focus.watch = damp(focus.watch, watching ? 1 : 0, watching ? 9 : 5);
-    const gaze = builderAttention(pose.current.gesture, watch, watching, holding, reduced);
+    const gaze = builderAttention(placement, watch, watching, holding, reduced);
     focus.dip = damp(focus.dip, gaze.dip, 18);
     const look = scripted ? (portrait ? -.34 : .07) + turn * .72 : gaze.turn;
     const dip = scripted ? nod * .34 : focus.dip;
     pose.current.glance = scripted ? .016 + turn * .035 : gaze.glance;
     head.current.rotation.y = damp(head.current.rotation.y, -side * (look + lean * .12), 9);
-    head.current.rotation.x = tilt + dip - cheer * .11 + breath + .13 * lean + .38 * bend + .51 * rest;
-    head.current.rotation.z = -side * (.09 + cheer * .17 - lean * .33) + breath + stride * .079 + side * .24 * rest;
+    head.current.rotation.x = tilt + dip - cheer * .11 + breath + .13 * lean + .38 * bend + .51 * rest - delight * .17;
+    head.current.rotation.z = -side * (.09 + cheer * .17 - lean * .33 - waveLift * .15) +
+      breath + stride * .079 + side * .24 * rest;
     head.current.position.x = -side * .035 * lean;
     head.current.position.y = 1.235 + breath + cheer * .063 - nod * .081 - .115 * rest;
     for (const sign of [-1, 1]) {
@@ -207,16 +234,22 @@ export function CookieBuilder({
       const arm = sign < 0 ? leftArm.current : rightArm.current;
       boot.rotation.x = step * sign * .75;
       boot.rotation.z = -sign * shuffle * .42;
-      boot.position.y = .4 + Math.max(0, sign * Math.cos(walk.phase)) * walk.speed * .116;
+      boot.position.y = .4 + Math.max(0, sign * Math.cos(walk.phase)) * walk.speed * .116 + lift;
       const wave = sign === side ? .51 + cheer * .56 + breath * 2 + 1.65 * hello : .43 + cheer * 1.57 + lean * .24;
-      arm.rotation.x = MathUtils.lerp(-.64 - sign * step * .79 - rest * .4, -1.63 + bend * .56, walk.grip);
-      arm.rotation.z = sign * MathUtils.lerp(wave, .37, walk.grip);
+      const waving = sign === side ? waveLift : 0;
+      const reach = Math.max(waving, raised);
+      const angle = waving ? 2.04 + .33 * (emotePose?.waveSwing ?? 0) : 2.08;
+      const pitch = MathUtils.lerp(-.64 - sign * step * .79 - rest * .4, -1.63 + bend * .56, walk.grip);
+      arm.rotation.x = MathUtils.lerp(pitch, .37, reach);
+      arm.rotation.z = sign * MathUtils.lerp(MathUtils.lerp(wave, .37, walk.grip), angle, reach);
       arm.scale.y = 1 + .53 * walk.grip;
     }
-    if (!reduced && ((finished ? !track.atDoor : moved) || age < 1.28 || walk.grip > .02 ||
-      (rest > .01 && rest < .99) || (watch > .01 && watch < .99))) {
+    const posing = delight > 0 || lift > 0 || crouch > 0;
+    if (posing || motion.posed || (!reduced && ((finished ? !track.atDoor : moved) || age < 1.28 || walk.grip > .02 ||
+      (rest > .01 && rest < .99) || (watch > .01 && watch < .99)))) {
       gl.shadowMap.needsUpdate = true;
     }
+    motion.posed = posing;
   }, -1);
 
   return (
