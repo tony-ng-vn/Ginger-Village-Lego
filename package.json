@@ -8,6 +8,7 @@
     "dev:worker": "pnpm --filter @gingerbread/worker dev",
     "dev:web": "pnpm --filter @gingerbread/web dev",
     "build": "pnpm -r build",
+    "build:site": "pnpm --filter @gingerbread/web exec vite build --mode site --outDir build && node apps/worker/scripts/build-site.mjs",
     "test": "pnpm -r test",
     "typecheck": "pnpm -r typecheck",
     "test:e2e": "playwright test -c e2e/playwright.config.ts"

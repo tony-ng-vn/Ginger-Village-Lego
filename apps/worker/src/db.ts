@@ -44,7 +44,10 @@ const SCHEMA_STATEMENTS = [
   )`,
 ] as const;
 
-let schemaReadyPromise: Promise<void> | null = null;
+// The Sites build applies migrations before publishing. Local Workers can start empty.
+declare const MANAGED_SCHEMA: boolean;
+let schemaReadyPromise: Promise<void> | null =
+  typeof MANAGED_SCHEMA !== 'undefined' && MANAGED_SCHEMA ? Promise.resolve() : null;
 
 /**
  * Ensures D1 tables exist idempotently for local dev / Miniflare / test runs
