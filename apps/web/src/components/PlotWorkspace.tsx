@@ -1,3 +1,4 @@
+import type { PostcardPrinter } from '../three/Postcard';
 import type { DecorationSpot } from '../three/decorationYard';
 import { useSceneFrame } from '../lib/useSceneFrame';
 import type { MovingBricks } from '../lib/brickFeedback';
@@ -55,8 +56,6 @@ export interface PlotWorkspaceProps {
   plot: BuilderPlotView;
   roomClock: RoomClock;
   displayedBricks: readonly PlacedBrick[];
-  isNight: boolean;
-  onToggleNight: () => void;
   isMuted: boolean;
   onToggleMute: () => void;
   partnerOnline?: boolean;
@@ -88,8 +87,6 @@ export function PlotWorkspace({
   plot,
   roomClock,
   displayedBricks,
-  isNight,
-  onToggleNight,
   isMuted,
   onToggleMute,
   partnerOnline = false,
@@ -124,6 +121,7 @@ export function PlotWorkspace({
   const [menuOpen, setMenuOpen] = useState(false);
   const [heldId, setHeldId] = useState<string | null>(null);
   const hand = useRef<Hand['current']>(null);
+  const [postcard, setPostcard] = useState<PostcardPrinter | null>(null);
   const decorationDrag = useRef<DecorationDrag>(null);
   const take = useRef<TakeBrick>(null);
   const pickup = useRef<((piece: BlueprintTarget) => void) | null>(null);
@@ -142,6 +140,8 @@ export function PlotWorkspace({
   const [viewingSurprise, setViewingSurprise] = useState<ProjectedSurprise | null>(null);
   const [publishingBusy, setPublishingBusy] = useState(false);
 
+  const [isNight, setIsNight] = useState(plot.lightsOnFinaleTriggered);
+  const onToggleNight = useCallback(() => setIsNight(lit => !lit), []);
   const [welcomed, setWelcomed] = useState(plot.lightsOnFinaleTriggered);
   // The room can finish before the builders press the last two lights into place.
   const homecoming = plot.lightsOnFinaleTriggered && !welcomed;
@@ -165,9 +165,7 @@ export function PlotWorkspace({
     if (homecoming) {
       setWelcomed(true);
       setRoofLifted(false);
-      if (!isNight) {
-        onToggleNight();
-      }
+      setIsNight(true);
       cozyAudio.playLightsOnFinale();
       onTriggerBurst({ kind: 'sparkle', position: [0, 5.2, 2] });
       onTriggerBurst({ kind: 'sparkle', position: [-3.5, 4.5, 4] });
@@ -177,7 +175,7 @@ export function PlotWorkspace({
       onTriggerBurst({ kind: 'sparkle', position: [0, 4.2, 0] });
     }
     prevStageRef.current = plot.stage;
-  }, [lastDelivery, homecoming, plot.stage, isNight, onToggleNight, onTriggerBurst]);
+  }, [lastDelivery, homecoming, plot.stage, onTriggerBurst]);
 
   const step = plot.mode === 'guided' ? getBuildStep(plot.placedBricks, plot.stage) : null;
   const partnerSlot: BuilderSlot = plot.viewerSlot === 'A' ? 'B' : 'A';
@@ -560,6 +558,7 @@ export function PlotWorkspace({
       <div className="canvas-layer">
         <CanvasErrorBoundary fallbackTitle="Plot 3D Diorama Unavailable">
           <PlotScene
+            onPostcardReady={setPostcard}
             space={framing ? frame : undefined}
             heart={heart}
             viewerName={plot.builders[plot.viewerSlot]?.nickname ?? 'You'}
@@ -675,6 +674,23 @@ export function PlotWorkspace({
                   >
                     Private link
                   </button>
+                  {welcoming && !roofLifted && (
+                    <button
+                      disabled={!postcard}
+                      aria-label="Save our postcard"
+                      onClick={() => {
+                        setMenuOpen(false);
+                        try {
+                          postcard?.save(plot.builders.A?.nickname ?? 'Ruby', plot.builders.B?.nickname ?? 'Mint',
+                            plot.stageProgress.totalTargets / 2, displayedBricks);
+                        } catch {
+                          showToast('Could not save the postcard. Try again.');
+                        }
+                      }}
+                    >
+                      {postcard ? 'Save our postcard' : 'Postcard ready at the door'}
+                    </button>
+                  )}
                   {done && onTogglePublish && (
                     <button
                       data-testid="publish-village-toggle"
@@ -799,7 +815,7 @@ export function PlotWorkspace({
                     </>
                   )}
                   <button data-testid="day-night-toggle" onClick={onToggleNight}>
-                    {isNight ? 'Day' : 'Night'}
+                    {isNight ? 'Dusk' : 'Night'}
                   </button>
                   <button onClick={onToggleMute}>{isMuted ? 'Turn sound on' : 'Mute sound'}</button>
                   <button onClick={onNavigateVillage}>Back to clearing</button>
@@ -862,7 +878,7 @@ export function PlotWorkspace({
         ) : lastDelivery ? null : welcoming ? (
           <section className="home-note hud-interactive" data-testid="lights-on-finale-banner" aria-labelledby="welcome-home">
             <span className="step" data-testid="stage-badge">
-              Lights on
+              {isNight ? 'Lights on' : 'At dusk'}
             </span>
             <h2 id="welcome-home" aria-live="polite">
               Welcome home, {plot.builders.A?.nickname} and {plot.builders.B?.nickname}.

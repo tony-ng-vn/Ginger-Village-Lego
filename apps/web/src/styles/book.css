@@ -162,7 +162,12 @@
   font-size: 0.94rem;
 }
 
-.build-options button:hover,
+.build-options button:disabled {
+  color: #815d47;
+  cursor: default;
+}
+
+.build-options button:enabled:hover,
 .build-options button:focus-visible {
   background: #f7e6c8;
 }

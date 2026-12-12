@@ -80,8 +80,6 @@ export function App() {
         key={route.pairKey}
         pairKey={route.pairKey}
         initialPlot={route.initialPlot}
-        isNight={isNight}
-        onToggleNight={handleToggleNight}
         isMuted={isMuted}
         onToggleMute={handleToggleMute}
         onNavigateVillage={handleNavigateVillage}

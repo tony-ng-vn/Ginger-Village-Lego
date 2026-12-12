@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { PerspectiveCamera, Vector3 } from 'three';
-import { bookView, frameBook, homecomingPose, porchFrame } from '../three/coords';
+import { bookView, frameBook, homecomingPose, porchFrame, postcardCamera } from '../three/coords';
 
 it('brings the pair closer and holds the last shot once they reach the door', () => {
   const start = bookView(5, 390, 844);
@@ -64,4 +64,26 @@ it.each([
   }
   const chimney = new Vector3(2.5, 10.4, -2.5).project(camera);
   expect((1 - chimney.y) * height / 2).toBeGreaterThan(top + 3);
+});
+
+it('prints both corners of the garden and leaves room for the chimney smoke', () => {
+  const camera = postcardCamera([]);
+  for (const x of [-8, 8]) {
+    const corner = new Vector3(x, 0, 8).project(camera);
+    expect(Math.abs(corner.x)).toBeLessThan(.97);
+    expect(corner.y).toBeGreaterThan(-.95);
+  }
+  expect(new Vector3(2.5, 12.4, -2).project(camera).y).toBeLessThan(.99);
+  const feet = new Vector3(0, 0, 4.8).project(camera);
+  const hat = new Vector3(0, 1.65, 4.8).project(camera);
+  expect(hat.y - feet.y).toBeGreaterThan(.21);
+});
+
+it('backs up for the last possible brick on a tower by the front fence', () => {
+  const camera = postcardCamera([{
+    brickKind: 'roof_beam', grid: { x: 15, y: 11, z: 12 }, rotation: 90,
+  }]);
+  const stud = new Vector3(8, 12.15, 8).project(camera);
+  expect(stud.y).toBeLessThan(.97);
+  expect(stud.x).toBeLessThan(.97);
 });

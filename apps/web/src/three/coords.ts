@@ -1,7 +1,9 @@
 import { liftPiece, returnCorner, station, wideTable, type walkHome } from './builderWalk';
-import { Box3, MathUtils, Vector3, type Camera, type PerspectiveCamera } from 'three';
+import { Box3, MathUtils, Vector3, type Camera, PerspectiveCamera } from 'three';
 import {
+  BRICK_CATALOG_BY_KIND,
   PLOT_GRID_SIZE,
+  type PlacedBrick,
   getRotatedFootprint,
   type GridCoord,
   type GridSize,
@@ -224,4 +226,28 @@ export function frameBook(camera: PerspectiveCamera, view: ReturnType<typeof boo
   camera.setViewOffset(width, screenHeight, 0, offset, width, screenHeight);
   camera.lookAt(0, height, 0);
   camera.updateProjectionMatrix();
+}
+
+export const postcardSize = { width: 1440, height: 840 };
+
+export function postcardCamera(bricks: readonly Pick<PlacedBrick, 'brickKind' | 'grid' | 'rotation'>[]) {
+  const camera = new PerspectiveCamera(39, postcardSize.width / postcardSize.height, .4, 180);
+  camera.position.set(2.5, 7.8, 24.1);
+  camera.lookAt(0, 4.1, 0);
+  camera.updateMatrixWorld();
+
+  // The upper front right stud is closest to this camera. Only pull back
+  // when a tall addition there would touch the edge of the print.
+  const corner = new Vector3();
+  const slope = .94 * Math.tan(MathUtils.degToRad(camera.fov / 2));
+  let extra = 0;
+  for (const { brickKind, grid, rotation } of bricks) {
+    const { w, h, d } = getRotatedFootprint(BRICK_CATALOG_BY_KIND[brickKind].footprint, rotation);
+    corner.set(grid.x + w - HALF_GRID, grid.y + h + .16, grid.z + d - HALF_GRID)
+      .applyMatrix4(camera.matrixWorldInverse);
+    extra = Math.max(extra, corner.y / slope + corner.z);
+  }
+  camera.translateZ(extra);
+  camera.updateMatrixWorld();
+  return camera;
 }

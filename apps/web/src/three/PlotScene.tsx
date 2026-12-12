@@ -28,6 +28,7 @@ import {
   type StageNumber,
   type SurpriseAnchor,
 } from '@gingerbread/domain';
+import { Postcard, type PostcardPrinter } from './Postcard';
 import { Steam } from './Steam';
 import { chimneyVent } from './chimney';
 import { HeartWindow } from './HeartWindow';
@@ -54,6 +55,7 @@ import { gridToWorldCenter, studToWorldCenter, worldToGridCell, type SceneFrame 
 export type WorkspaceToolMode = 'build' | 'remove' | 'recolor' | 'surprise' | 'ping';
 
 export interface PlotSceneProps {
+  onPostcardReady: (printer: PostcardPrinter | null) => void;
   decorationDrag: React.RefObject<DecorationDrag>;
   space?: SceneFrame;
   hand: Hand;
@@ -258,6 +260,7 @@ function PlotBaseplate({
 }
 
 export function PlotScene({
+  onPostcardReady,
   decorationDrag,
   space,
   hand,
@@ -362,8 +365,9 @@ export function PlotScene({
       gl={{ antialias: true, powerPreference: 'high-performance' }}
       style={{ width: '100%', height: '100%' }}
     >
+      {mode === 'free_remix' && <Postcard tracks={grips} onReady={onPostcardReady} />}
       <LightingRig evening
-        isNight={isNight || heart.lit || Boolean(heart.frame?.joining)}
+        isNight={isNight || windowLit || Boolean(heart.frame?.joining)}
         hearthPosition={hearthPos}
         movingShadows={Boolean(heart.frame || guidedTarget || partnerCursor?.grid || activeEmotes.length || movingBricks)}
       />
@@ -379,7 +383,7 @@ export function PlotScene({
         paired={paired}
         away={paired && !partnerOnline && !isReplaying ? (viewerSlot === 'A' ? 'B' : 'A') : undefined}
         beforeGarden={view.section <= 3}
-        isNight={isNight || heart.lit}
+        isNight={isNight || windowLit}
         finished={view.section === 5}
       />
 
