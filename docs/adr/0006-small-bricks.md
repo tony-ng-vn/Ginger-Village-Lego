@@ -40,8 +40,11 @@ The player can also tap to pick up and tap to place.
 
 The game waits for the server to accept the placement before seating the brick.
 This means a slow connection can delay the click, but a rejected move never sounds successful.
-The first frame of stud contact starts a short sound made in the browser.
-The second impact follows 21 milliseconds later as the brick reaches its final height.
+The first frame of stud contact starts a [recording of real bricks](../brick-sounds.md).
+The brick pauses against the studs and settles on the loudest click in that take.
+The delay ranges from 28 to 67 milliseconds at normal speed.
+Larger bricks play a little lower and slower, so the last part of the press takes a little longer too.
+The same movement works in silence if the recording is unavailable.
 Both the live event and the command reply can announce a placement.
 The client uses the placement sequence number to play it once.
 An intentional replay can play it again.

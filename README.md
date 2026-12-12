@@ -15,7 +15,9 @@ Anyone with the link can resume as either builder once both spots are taken.
 Tap a piece in the book and tap its glowing spot, or drag the piece to the ring.
 During a drag the ring turns green when you can let go.
 You can also use Tab and Enter.
-The brick clicks when the studs meet.
+Press and hold to lift the brick above the page.
+The game uses [recordings of real bricks](docs/brick-sounds.md) for the pickup and snap.
+The piece settles on the loudest click.
 Use the menu or press M to mute sounds.
 Your browser saves that setting if it allows local storage.
 Reduced motion skips the lift and press.
@@ -40,6 +42,8 @@ Only the two builder slots can see private surprises.
 The [shared book decision](docs/adr/0005-shared-book.md) replaces the solo demo in the first specification.
 The [small brick decision](docs/adr/0006-small-bricks.md) explains how the 115 pages work.
 Houses with at least one original guided piece keep their 21-page book.
+
+The [idea log](docs/idea-log.md) keeps playtest ideas for future houses.
 
 ## Local development
 
