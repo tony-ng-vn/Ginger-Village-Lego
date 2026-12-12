@@ -13,7 +13,7 @@ import { BrickMesh } from './BrickMesh';
 import { carryPoint, gridToWorldCenter } from './coords';
 import { Html } from '@react-three/drei';
 import type { BuilderTrack } from './builderTrack';
-import { builderAt, liftPiece, turnTo } from './builderWalk';
+import { approachYaw, builderAt, liftPiece, turnTo } from './builderWalk';
 import type { GripPose } from './handMotion';
 import { HandGrip, wool } from './Mitten';
 import { useHandMotion, type ShareCarry } from './useHandMotion';
@@ -95,7 +95,7 @@ export function CarriedBrick({ hand, target, isNight, onCarry, remote, name, pos
     desired.copy(origin);
     desired.y += HOVER_HEIGHT;
     if (aligned) {
-      yaw = base.face - side * 2.16;
+      yaw = approachYaw(base, desired);
     } else if (moving) {
       desired.copy(group.position);
       motion.follow(desired, remote.points.current, now, still);

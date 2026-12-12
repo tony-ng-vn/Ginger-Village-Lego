@@ -74,6 +74,29 @@ export function liftPiece(base: Station, ms: number, start?: Stance): Load {
   };
 }
 
+export function approachYaw(base: Station, point: Vector3) {
+  if (Math.abs(point.z) >= 3.45) {
+    const angle = point.z * base.direction > 0 ? 2.45 : .69;
+    return base.face - base.side * angle;
+  }
+  if (Math.abs(point.x) >= 3.45) return -Math.sign(point.x) * pi / 2;
+  return base.face - base.side * 2.16;
+}
+
+// A rear wreath or light needs a path around the cottage, on the builder's side.
+function around(base: Station, start: { x: number; z: number }, end: { x: number; z: number }) {
+  if (Math.abs(start.z) < 4.25 || start.z * end.z >= 0 || Math.abs(end.z) < 4.25) return;
+  const lane = base.side * base.direction * 5.85;
+  return (t: number) => {
+    const across = smoothstep(t, 0, .27);
+    const turn = smoothstep(t, .73, 1);
+    return {
+      x: lerp(lerp(start.x, lane, across), end.x, turn),
+      z: lerp(start.z, end.z, smoothstep(t, .22, .78)),
+    };
+  };
+}
+
 // Take a snapshot before React replaces the held model with the placed brick.
 // A new pickup can then start immediately without pulling the previous brick back.
 export function delivery(base: Station, load: Load, destination: Vector3, still = false) {
@@ -81,7 +104,8 @@ export function delivery(base: Station, load: Load, destination: Vector3, still 
   const yaw = load.yaw;
   const distance = start.distanceTo(destination);
   const duration = still || distance < .15 ? 0 : Math.min(890, 160 + 71 * distance);
-  const face = base.face - base.side * 2.16;
+  const face = approachYaw(base, destination);
+  const route = around(base, start, destination);
   const high = destination.y > 2.1;
   return {
     duration,
@@ -89,6 +113,11 @@ export function delivery(base: Station, load: Load, destination: Vector3, still 
       const t = duration ? clamp(ms / duration, 0, 1) : 1;
       const path = smoothstep(t, 0, 1);
       const position = start.clone().lerp(destination, path);
+      if (route) {
+        const point = route(t);
+        position.x = point.x;
+        position.z = point.z;
+      }
       // Rise outside the wall first so the piece clears the sill on its way across.
       const rise = high ? smoothstep(t, 0, .67) : path;
       position.y = lerp(start.y, destination.y, rise) + Math.sin(path * pi) *
@@ -102,7 +131,9 @@ export function walkHome(base: Station, from: Stance) {
   const dx = base.x - from.x;
   const dz = base.z - from.z;
   const distance = Math.hypot(dx, dz, from.y);
-  const direction = Math.atan2(dx, dz);
+  const direction = distance < .02 ? base.yaw : Math.atan2(dx, dz);
+  const route = around(base, from, base);
+  const elevated = from.y > 2 && !route;
   const duration = clamp(330 + distance * 95, 340, 1500);
   return {
     duration,
@@ -110,10 +141,12 @@ export function walkHome(base: Station, from: Stance) {
       const t = ms / duration;
       const walk = smoothstep(t, .09, .94);
       const yaw = turnTo(from.yaw, direction, smoothstep(t, .01, .31));
+      const point = route?.(walk);
+      const descent = smoothstep(t, elevated ? .75 : .42, .98);
       return {
-        x: lerp(from.x, base.x, walk),
-        y: from.y * (1 - smoothstep(t, .42, .97)),
-        z: lerp(from.z, base.z, walk),
+        x: point?.x ?? lerp(from.x, base.x, walk),
+        y: from.y * (1 - descent),
+        z: point?.z ?? lerp(from.z, base.z, walk),
         yaw: turnTo(yaw, base.yaw, smoothstep(t, .73, 1)),
         bend: from.bend * (1 - smoothstep(t, 0, .22)),
       };
