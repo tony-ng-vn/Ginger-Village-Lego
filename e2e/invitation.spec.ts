@@ -77,3 +77,18 @@ test('a broken invitation gives a way back without exposing the key', async ({ p
   await expect(page.getByText('unknown-invitation-key')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0);
 });
+
+test('a stalled invitation can be retried without waiting for the old request', async ({ page, request }) => {
+  const created = await request.post('/api/plots', { data: { nickname: 'Aya' } });
+  const { pairKey } = await created.json();
+  await page.clock.install();
+  await page.route('**/api/plots/*', () => {});
+  await page.goto('/plot/' + pairKey);
+  await expect(page.getByRole('status')).toHaveText('Opening your house...');
+  await page.clock.fastForward(15_000);
+  const retry = page.getByRole('button', { name: 'Try again' });
+  await expect(retry).toBeVisible({ timeout: 1500 });
+  await page.unroute('**/api/plots/*');
+  await retry.click();
+  await expect(page.getByTestId('join-nickname-input')).toBeVisible();
+});
