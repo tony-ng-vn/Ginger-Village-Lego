@@ -2,6 +2,7 @@ import { RoomUpdates } from './roomUpdates';
 import { handLink } from './handLink';
 import type { BuilderSlot, HandSignal, WsClientMessage, WsServerMessage } from '@gingerbread/domain';
 
+type Cursor = Extract<WsClientMessage, { type: 'cursor_move' }>;
 type Gesture = Extract<WsServerMessage, { type: 'spot_ping' | 'emote' }>;
 
 // Reserve the nil UUID for a paused seat. Unlike a browser session it can never
@@ -18,7 +19,8 @@ export function browserSync(
   let version: string | undefined;
   let lastPresence = '';
   const recentGestures = new Set<string>();
-  let cursor: Extract<WsClientMessage, { type: 'cursor_move' }> | null = null;
+  let cursor: Cursor | null = null;
+  let lift: { pose: Cursor; at: number; revision: number } | undefined;
   let gesture: Gesture | null = null;
   // A connection update can overwrite a ping before the other phone reads it.
   // Keep its original id across nearby writes so the receiver still plays it once.
@@ -146,7 +148,11 @@ export function browserSync(
     const controller = new AbortController();
     active = controller;
     const timeout = setTimeout(() => controller.abort(), 6000);
-    const sending = revision;
+    // A fast tap can start and end behind a single write. Keep one recent lift
+    // ahead of the release, but never play old gestures after a network stall.
+    const pending = !cursor?.grid && lift && lastPoll - lift.at < 250 ? lift : undefined;
+    lift = undefined;
+    const sending = pending?.revision ?? revision;
     const sentGesture = gesture;
     if (lastPing && Date.now() - Date.parse(lastPing.createdAt) > 3000) lastPing = null;
     const releasing = release;
@@ -155,7 +161,7 @@ export function browserSync(
     try {
       const result = await checkRoom({
         slot, after, version, changes: updates.ready || undefined, heartbeat, session: link?.signal.id,
-        hand: heartbeat ? { cursor, gesture: sentGesture ?? lastPing, signal: link?.signal } : undefined,
+        hand: heartbeat ? { cursor: pending?.pose ?? cursor, gesture: sentGesture ?? lastPing, signal: link?.signal } : undefined,
       }, { signal: controller.signal });
       if (!result.ok) throw new Error('Room unavailable');
       const data: { version: string; signal?: HandSignal; messages: WsServerMessage[] } = await result.json();
@@ -217,7 +223,7 @@ export function browserSync(
       reading = false;
       const busy = sent !== revision || refreshPending;
       const fallback = Date.now() < fastChecksUntil ? 65 : paired ? 190 : 460;
-      const interval = busy ? 65 : link?.connected ? 1100 : fallback;
+      const interval = lift ? 0 : busy ? 65 : link?.connected ? 1100 : fallback;
       schedule(failures ? Math.min(8000, 500 * 2 ** failures)
         : Math.max(0, lastPoll + interval - Date.now()));
     }
@@ -226,6 +232,7 @@ export function browserSync(
   function pause() {
     if (suspended || stopped) return;
     suspended = true;
+    lift = undefined;
     clearTimeout(timer);
     due = Infinity;
     active?.abort('pause');
@@ -280,8 +287,9 @@ export function browserSync(
           return;
         }
         // A read has no side effects. Interrupt it once at pickup, never during a write or a drag.
-        if (reading && message.grid && (!cursor?.grid || message.targetId !== cursor.targetId)) {
-          active?.abort('superseded');
+        if (message.grid && (!cursor?.grid || message.targetId !== cursor.targetId)) {
+          lift = { pose: message, at: Date.now(), revision: revision + 1 };
+          if (reading) active?.abort('superseded');
         }
         if (message.carry?.grip === 'drag' && cursor?.targetId === message.targetId &&
             cursor.carry?.grip === 'drag') {
@@ -305,7 +313,7 @@ export function browserSync(
         deliverGesture(gesture);
       }
       revision++;
-      if (!failures) schedule(Math.max(0, lastPoll + 65 - Date.now()));
+      if (!failures) schedule(lift ? 0 : Math.max(0, lastPoll + 65 - Date.now()));
     },
     close() {
       pause();
