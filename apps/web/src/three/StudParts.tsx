@@ -238,15 +238,42 @@ export function LightStrip({ variant, night }: { variant: ColorVariantSpec; nigh
   );
 }
 
-const snowStuds = mergeGeometries(Array.from({ length: 64 }, (_, index) =>
-  new THREE.CylinderGeometry(0.286, 0.3, 0.155, 16)
-    .translate(index % 8 - 3.5, 0.076, Math.floor(index / 8) - 3.5),
+// Bake a little occlusion at the base of each stud and a highlight along its lip.
+const stud = new THREE.LatheGeometry([
+  new THREE.Vector2(.46, .006), new THREE.Vector2(.315, .007),
+  new THREE.Vector2(.3, .018), new THREE.Vector2(.3, .145),
+  new THREE.Vector2(.277, .166), new THREE.Vector2(0, .166),
+], 20);
+const points = stud.getAttribute('position');
+const tints = new THREE.BufferAttribute(new Float32Array(points.count * 3), 3);
+for (let i = 0; i < points.count; i++) {
+  const shade = [1, .59, .66, .9, 1.17, 1][i % 6]!;
+  tints.setXYZ(i, shade, shade, shade);
+}
+stud.setAttribute('color', tints);
+const sockets = mergeGeometries(Array.from({ length: 64 }, (_, index) =>
+  stud.clone().translate(index % 8 - 3.5, 0, Math.floor(index / 8) - 3.5),
 ));
+const pad = new RoundedBoxGeometry(8.14, .19, 8.14, 2, .088);
+const edge = new RoundedBoxGeometry(8.4, .2, 8.4, 2, .097);
+const shadow = new RoundedBoxGeometry(8.52, .2, 8.52, 2, .1);
+const icing = '#fff0ca';
 
 export function FloorStuds() {
   return (
-    <mesh geometry={snowStuds} castShadow receiveShadow raycast={() => null}>
-      <meshStandardMaterial color="#f4f7ff" roughness={0.4} />
-    </mesh>
+    <group>
+      <mesh geometry={shadow} position={[0, -.075, 0]} receiveShadow raycast={() => null}>
+        <meshStandardMaterial color="#713723" />
+      </mesh>
+      <mesh geometry={edge} position={[0, -.056, 0]} receiveShadow raycast={() => null}>
+        <meshStandardMaterial color="#cd8041" roughness={.43} />
+      </mesh>
+      <mesh geometry={pad} position={[0, -.041, 0]} receiveShadow raycast={() => null}>
+        <meshStandardMaterial color={icing} roughness={.44} />
+      </mesh>
+      <mesh geometry={sockets} position={[0, .054, 0]} castShadow receiveShadow raycast={() => null}>
+        <meshStandardMaterial color={icing} vertexColors roughness={.37} />
+      </mesh>
+    </group>
   );
 }

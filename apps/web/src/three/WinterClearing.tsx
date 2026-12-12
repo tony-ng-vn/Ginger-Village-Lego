@@ -49,9 +49,9 @@ function Glow({ color, size }: { color: string; size: number }) {
   );
 }
 
-function Lamp({ x, z, tall = false }: { x: number; z: number; tall?: boolean }) {
+function Lamp({ x, z }: { x: number; z: number }) {
   return (
-    <group position={[x, tall ? 0 : -0.67, z]} scale={[1, tall ? 1.23 : 1, 1]}>
+    <group position={[x, -0.67, z]}>
       <Block at={[0, 1.4, 0]} size={[0.17, 2.8, 0.17]} color={pine} />
       <Block at={[0, 0.25, 0]} size={[0.48, 0.5, 0.48]} color={cocoa} />
       <Block at={[0, 2.63, 0]} size={[0.68, 0.15, 0.68]} color={pine} />
@@ -109,6 +109,45 @@ export function Pines({ lane = false }: { lane?: boolean }) {
   );
 }
 
+function Garland() {
+  const cord = useMemo(() => new THREE.QuadraticBezierCurve3(
+    new THREE.Vector3(-7.3, 2.18, -9.2), new THREE.Vector3(0, -.94, -9.2),
+    new THREE.Vector3(7.3, 2.18, -9.2),
+  ), []);
+  const lanterns = useMemo(() => {
+    const colors = ['#fa4740', '#ffbf38', '#0ee5b8', '#ffb02f'];
+    return Array.from({ length: 17 }, (_, i) => ({
+      position: cord.getPoint((i + 1) / 18), color: colors[i % 4]!,
+    }));
+  }, [cord]);
+  const bulbs = useMemo(() => mergeGeometries(lanterns.map(({ position, color }) => {
+    const bulb = new THREE.SphereGeometry(.124, 10, 8);
+    const tint = new THREE.Color(color).multiplyScalar(1.9);
+    const count = bulb.getAttribute('position').count;
+    const colors = new THREE.BufferAttribute(new Float32Array(count * 3), 3);
+    for (let i = 0; i < count; i++) colors.setXYZ(i, tint.r, tint.g, tint.b);
+    bulb.setAttribute('color', colors);
+    return bulb.scale(1, 1.4, 1).translate(position.x, position.y - .16, position.z);
+  })), [lanterns]);
+
+  return (
+    <group>
+      <mesh>
+        <tubeGeometry args={[cord, 24, .025, 6, false]} />
+        <meshStandardMaterial color={pine} />
+      </mesh>
+      <mesh geometry={bulbs}>
+        <meshBasicMaterial vertexColors toneMapped={false} />
+      </mesh>
+      {lanterns.map(({ position, color }) => (
+        <group key={position.x} position={[position.x, position.y - .16, position.z + .11]}>
+          <Glow size={1.24} color={color} />
+        </group>
+      ))}
+    </group>
+  );
+}
+
 export function WinterClearing({
   redHolding,
   tealHolding,
@@ -128,9 +167,10 @@ export function WinterClearing({
     <>
       <mesh position={[0, -0.68, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
         <circleGeometry args={[70, 64]} />
-        <meshStandardMaterial color={isNight ? '#d3ebff' : '#c5ddef'} />
+        <meshStandardMaterial color={isNight ? '#c2dbff' : '#9cbddb'} />
       </mesh>
       <Pines />
+      <Garland />
       {finished && isNight && (
         <>
           <pointLight position={[0, 2.3, 6.9]} color="#ffa144" intensity={35} distance={7.5} />
@@ -158,20 +198,14 @@ export function BookCamera({ section, rear = false, heart = false }: { section: 
   const height = section === 1 ? 0.65 : section === 2 ? 1.85 : section === 3 ? 4.35 : 2.62;
   const aspect = size.width / size.height;
   const distance = Math.max(
-        section === 1 ? 17 : section === 2 ? 19 : section === 3 ? 22 : 29,
-        (section <= 2 ? 15 : section === 3 ? 19 : 23.5) / aspect,
-        (section > 3 ? 20 : 11) / (1 - Math.min(0.54, (size.height <= 560 ? 135 : 232) / size.height)),
-      );
+    section === 1 ? 17 : section === 2 ? 19 : section === 3 ? 22 : 29,
+    (section <= 2 ? 15 : section === 3 ? 19 : 23.5) / aspect,
+    (section > 3 ? 20 : 11) / (1 - Math.min(0.54, (size.height <= 560 ? 135 : 232) / size.height)),
+  );
   useLayoutEffect(() => {
     if (!(camera instanceof THREE.PerspectiveCamera)) return;
-    const pitch = section === 1
-        ? 0.83
-        : section === 2
-          ? 0.76
-          : section === 3
-            ? 0.64
-            : 0.42;
-    const yaw = (section <= 2 ? 0.22 : 0.35) + (rear ? Math.PI : 0);
+    const pitch = section === 1 ? .83 : section === 2 ? .76 : section === 3 ? .64 : .42;
+    const yaw = (section === 1 ? .075 : section === 2 ? .22 : .35) + (rear ? Math.PI : 0);
     camera.position.setFromSphericalCoords(distance, Math.PI / 2 - pitch, yaw);
     camera.position.y += height;
     camera.setViewOffset(

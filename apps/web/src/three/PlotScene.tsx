@@ -113,7 +113,7 @@ function PlotBaseplate({
   onClickCell: (grid: GridCoord) => void;
 }) {
   const snowTex = useMemo(
-    () => getPixelTexture('snow_ground', '#F4F9FF', '#DCEBFF', '#FFFFFF', 4, 4),
+    () => getPixelTexture('snow_ground', '#E2EEFC', '#D6E6F9', '#F5F9FF', 4, 4),
     [],
   );
   const [hoverCell, setHoverCell] = useState<GridCoord | null>(null);
@@ -287,7 +287,7 @@ export function PlotScene({
       gl={{ antialias: true, powerPreference: 'high-performance' }}
       style={{ width: '100%', height: '100%' }}
     >
-      <LightingRig
+      <LightingRig evening
         isNight={isNight || Boolean(heart.frame?.joining)}
         hearthPosition={hearthPos}
         movingShadows={Boolean(heart.frame || guidedTarget || partnerCursor?.grid || activeEmotes.length || Object.keys(justPlacedMap).length)}
