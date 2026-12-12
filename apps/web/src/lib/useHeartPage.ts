@@ -1,3 +1,4 @@
+import type { RoomClock } from './roomClock';
 import { useLayoutEffect, useState } from 'react';
 import {
   CANONICAL_BLUEPRINT, type BuilderSlot, type BuilderPlotView, type PlacedBrick, type getBuildStep,
@@ -22,10 +23,11 @@ export interface HeartFrame {
 export function useHeartPage(
   step: ReturnType<typeof getBuildStep>,
   pieces: readonly Pick<PlacedBrick, 'targetId'>[],
-  plot: Pick<BuilderPlotView, 'viewerSlot' | 'updatedAt'>,
+  plot: Pick<BuilderPlotView, 'viewerSlot' | 'updatedAt' | 'placedBricks'>,
   holding: boolean,
   partnerHolding: boolean,
   building: boolean,
+  roomClock: RoomClock,
 ) {
   const { A: left, B: right } = heartTargets;
   const here = building && (step?.A?.targetId === left.targetId || step?.B?.targetId === right.targetId);
@@ -49,7 +51,8 @@ export function useHeartPage(
   const frame: HeartFrame | null = here || joining ? {
     A: grip('A'),
     B: grip('B'),
-    joining, lit, savedAt: plot.updatedAt,
+    joining, lit,
+    savedAt: joining ? roomClock.windowTime(plot.placedBricks, plot.updatedAt) : plot.updatedAt,
     onLight: () => setPhase('lit'),
     onFinish: () => setPhase('idle'),
   } : null;

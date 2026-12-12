@@ -23,11 +23,12 @@ import {
   type EmoteKind,
   type GridCoord,
   type PlacedBrick,
-  type PlotCommand,
   type ProjectedSurprise,
   type RotationDeg,
   type SurpriseAnchor,
 } from '@gingerbread/domain';
+import type { BrowserCommand } from '../lib/api';
+import type { RoomClock } from '../lib/roomClock';
 import { useHeartPage } from '../lib/useHeartPage';
 import { cozyAudio } from '../lib/audio';
 import { CanvasErrorBoundary } from './CanvasErrorBoundary';
@@ -51,6 +52,7 @@ function makeId(prefix: string): string {
 
 export interface PlotWorkspaceProps {
   plot: BuilderPlotView;
+  roomClock: RoomClock;
   displayedBricks: readonly PlacedBrick[];
   isNight: boolean;
   onToggleNight: () => void;
@@ -68,7 +70,7 @@ export interface PlotWorkspaceProps {
   onSkipReplay?: () => void;
   onRewatchReplay?: () => void;
   onOpenShareModal?: () => void;
-  onExecuteCommand: (command: PlotCommand) => Promise<{ ok: boolean; errorMessage?: string }>;
+  onExecuteCommand: (command: BrowserCommand) => Promise<{ ok: boolean; errorMessage?: string }>;
   onUploadPhoto?: (blob: Blob) => Promise<string>;
   onLoadPhotoUrl?: (surpriseId: string) => Promise<string | null>;
   onTogglePublish?: (nextPublished: boolean) => Promise<void>;
@@ -83,6 +85,7 @@ export interface PlotWorkspaceProps {
 
 export function PlotWorkspace({
   plot,
+  roomClock,
   displayedBricks,
   isNight,
   onToggleNight,
@@ -288,7 +291,6 @@ export function PlotWorkspace({
         rotation: target.requiredRotation,
         colorVariant: target.defaultColorVariant,
         layer: target.layer,
-        now: new Date().toISOString(),
       });
       if (pending.current !== target.targetId) return;
       setPlacement(res.ok ? null : { id: target.targetId, phase: 'retry' });
@@ -316,7 +318,6 @@ export function PlotWorkspace({
         rotation: selectedRotation,
         colorVariant: selectedColorVariant,
         layer: def.defaultLayer,
-        now: new Date().toISOString(),
       });
       if (!res.ok && res.errorMessage) {
         showToast(res.errorMessage);
@@ -526,7 +527,7 @@ export function PlotWorkspace({
   const partnerHolding = Boolean(partnerPiece);
 
   const heart = useHeartPage(step, displayedBricks, plot, Boolean(held),
-    partnerHolding && partnerOnline, !isReplaying && toolMode === 'build');
+    partnerHolding && partnerOnline, !isReplaying && toolMode === 'build', roomClock);
   const framing = welcoming || Boolean(heart.frame);
   const { view, frame } = useSceneFrame(framing);
 
