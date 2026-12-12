@@ -22,46 +22,46 @@ export const cottage = plan('cottage', 'Hearth Cottage', 'Gingerbread cottage',
 
 export const housePlans = [
   cottage,
-  plan('chalet', 'Honeycomb Chalet', 'Swiss chalet',
-    'Lay a broad ridge above deep snowy eaves.', 1, 0, 0, '12333321*8'),
-  plan('turf', 'Pistachio Hollow', 'Icelandic turf house',
-    'Tuck two mossy ridges under the snow.', 0, 1, 1, '13322331*8'),
-  plan('saltbox', 'Maple Saltbox', 'New England saltbox',
-    'Build a long slope on one side of the ridge.', 2, 0, 4, '12343332*2 12333222*4 12343332*2'),
-  plan('trulli', 'Sugarcone Court', 'Trulli of Puglia',
-    'Crown the little stone cones with sugar caps.', 2, 0, 1, '22222222 23322332 34433443 23322332 22222222 23322332 34433443 23333332'),
-  plan('hoian', 'Lantern Row', 'Hoi An shophouse',
-    'Set two tiled roofs behind a honey facade.', 2, 2, 0, '22222222 33333333 44444444 33333333 22222222 33333333 44444444 22222222'),
-  plan('bryggen', 'Lingonberry Wharf', 'Bergen waterfront',
-    'Raise twin gables over a berry red wharf house.', 0, 2, 0, '23322332*5 22222222 23322332 24433442'),
-  plan('canal', 'Cinnamon Steps', 'Dutch canal house',
-    'Stack the front like a staircase beside the canal.', 1, 0, 1, '12233221*5 12344321 23344332 23455432'),
-  plan('bell', 'Bluebell House', 'Amsterdam bell gable',
-    'Shape a narrow neck and round the crown like a bell.', 3, 0, 2, '12233221*5 12344321 22355322 23466432'),
-  plan('craftsman', 'Hazelnut Lodge', 'Craftsman bungalow',
-    'Fit a small front gable into the broad roof.', 0, 1, 4, '22222222 33333333*4 12333321 12344321*2'),
-  plan('mission', 'Orange Blossom', 'Mission Revival',
-    'Curve the parapet above the front windows.', 2, 3, 3, '22222222 33333333*3 22222222*2 23344332 33455433'),
-  plan('villa', 'Apricot Terrace', 'Spanish Colonial Revival',
-    'Step down from a tile ridge to a sunny terrace.', 2, 2, 1, '33333333 44444444 33333333 22222222*2 22222332 22223443 22223332'),
-  plan('mesa', 'Sunset Mesa', 'Pueblo Revival',
-    'Set back the upper rooms to leave a terrace.', 2, 3, 4, '44443333*2 33333333*2 33332222*2 22222222*2'),
-  plan('tudor', 'Mulberry Hall', 'Tudor Revival',
-    'Frame an off-center gable in dark cocoa.', 1, 0, 2, '12233221*4 12233222 12333332 23443332 24554332'),
-  plan('italianate', 'Lemon Bell Villa', 'Italianate villa',
-    'Build a square lookout above a low roof.', 2, 1, 1, '22222222 23333332*3 22222222 22222555 22222555 22222555'),
-  plan('mansard', 'Macaron Maison', 'Second Empire',
-    'Set dormers beneath a flat-topped roof.', 3, 2, 2, '22222222 23333332 23444432*4 23333332 22333322'),
-  plan('gothic', 'Blackberry Spire', 'Gothic Revival',
-    'Draw a pointed peak above the heart window.', 1, 2, 4, '12233221*4 12344321*2 12355321 12466421'),
-  plan('deco', 'Starlight House', 'Art Deco',
-    'Line up gold bands under the stepped crown.', 3, 3, 1, '22222222 22333322*3 22344322*2 23455432 23466432'),
-  plan('hanok', 'Moon Gate', 'Korean hanok',
-    'Turn up the corners of a moonlit roof.', 1, 0, 0, '32222223 23333332 33333333 44444444 33333333 23333332 22222222 32222223'),
-  plan('gassho', 'Snowfold Farm', 'Gassho farmhouse',
-    'Bring two steep sides together above the hearth.', 0, 3, 4, '12355321 12244221*6 12355321'),
-  plan('queen', 'Wild Cherry House', 'Queen Anne',
-    'Finish the corner turret beside a smaller gable.', 3, 0, 0, '12233221*3 22333222 23332222 44432222 56632332 44423443'),
+  plan('beacon', "Peppermint Point", "Keeper's lighthouse",
+    'Turn the striped tower into a beacon for lost ships.', 0, 0, 0, '12333321*8'),
+  plan('mill', "Honeywheel Mill", "Dutch windmill",
+    'Catch the wind in four canvas sails.', 1, 1, 1, '13322331*8'),
+  plan('mushroom', "Toadstool Hollow", "Mushroom cottage",
+    'Grow a spotted cap wide enough to shelter the porch.', 2, 0, 0, '12343332*2 12333222*4 12343332*2'),
+  plan('hive', "Bumble Lodge", "Beehive house",
+    'Stack honey rings and wake a little striped visitor.', 0, 3, 4, '22222222 23322332 34433443 23322332 22222222 23322332 34433443 23333332'),
+  plan('hoian', "Lantern Row", "Hoi An shophouse",
+    'Hang silk lanterns beneath two sweeping tile roofs.', 2, 3, 0, '22222222 33333333 44444444 33333333 22222222 33333333 44444444 22222222'),
+  plan('express', "Midnight Express", "Steam engine house",
+    'Fit the giant wheels and the funnel for the night train.', 1, 0, 0, '23322332*5 22222222 23322332 24433442'),
+  plan('stars', "Starcatcher", "Hilltop observatory",
+    'Set a brass telescope under the midnight dome.', 1, 1, 4, '12233221*5 12344321 23344332 23455432'),
+  plan('clock', "Five to Midnight", "Clock tower",
+    'Fit a pair of golden hands to the village clock.', 0, 3, 4, '12233221*5 12344321 22355322 23466432'),
+  plan('oak', "Chestnut Hideout", "Treehouse",
+    'Wrap the living room in branches and hang a swing.', 1, 1, 4, '22222222 33333333*4 12333321 12344321*2'),
+  plan('boat', "Marzipan Bay", "Sailing houseboat",
+    'Raise the striped sail over a curved wooden hull.', 0, 0, 1, '22222222 33333333*3 22222222*2 23344332 33455433'),
+  plan('tea', "Tea for Two", "Porcelain teapot",
+    'Fit a curling handle opposite the spout.', 3, 2, 2, '33333333 44444444 33333333 22222222*2 22222332 22223443 22223332'),
+  plan('cake', "Birthday House", "Layer cake bakery",
+    'Light the candles on a tower of frosted sponge.', 3, 0, 2, '44443333*2 33333333*2 33332222*2 22222222*2'),
+  plan('keep', "Cherry Crown", "Fairytale castle",
+    'Pair up the turrets and fly the flags.', 1, 0, 0, '12233221*4 12233222 12333332 23443332 24554332'),
+  plan('balloon', "Updraft Cabin", "Balloon house",
+    'Tie a striped balloon above a woven basket.', 2, 0, 4, '22222222 23333332*3 22222222 22222555 22222555 22222555'),
+  plan('music', "The Listening Room", "Gramophone house",
+    'Unfold a brass horn over a piano keyboard.', 3, 0, 4, '22222222 23333332 23444432*4 23333332 22333322'),
+  plan('globe', "Snowfall House", "Snow globe",
+    'Seal a tiny winter forest beneath the glass.', 1, 1, 1, '12233221*4 12344321*2 12355321 12466421'),
+  plan('mesa', "Prickly Pear", "Pueblo Revival",
+    'Raise sunlit terraces between the cacti.', 2, 3, 4, '22222222 22333322*3 22344322*2 23455432 23466432'),
+  plan('bloom', "Sunflower House", "Victorian glasshouse",
+    'Grow a sunflower through the arched glass roof.', 1, 1, 1, '32222223 23333332 33333333 44444444 33333333 23333332 22222222 32222223'),
+  plan('dragon', "Dragon's Roost", "Nordic stave lodge",
+    'Join carved dragons at the ends of the timber ridge.', 1, 0, 4, '12355321 12244221*6 12355321'),
+  plan('moon', "Moonrise Palace", "Celestial palace",
+    'Lift a golden crescent above the midnight domes.', 3, 3, 2, '12233221*3 22333222 23332222 44432222 56632332 44423443'),
 ];
 export type HousePlan = typeof cottage;
 
@@ -126,6 +126,7 @@ function design(p: HousePlan) {
     if (t.stage === 3 && y >= 5 && kind !== 'rooftop_gumdrop') {
       if (y === 5 || y === 6) {
         const end = x === 4 || x === 10 || x === 5;
+        if (kind.startsWith('heart_')) return t;
         if (!end) return piece(t, kind, p.wall);
         const left = x < 7;
         const row = p.rows[z - 4]!;
@@ -140,6 +141,10 @@ function design(p: HousePlan) {
       if (exposed) return piece(t, span.width === 2 ? 'icing_brick' : 'icing_square', p.trim, span);
       return piece(t, span.width === 2 ? 'butter_brick' : 'biscuit_square', p.wall, span);
     }
+    if (kind === 'snowy_pine_tree') return piece(t, kind,
+      p.wall === 'sugarplum_spice' ? 'sugarplum_pine' : p.trim === 'snow_white' ? 'frosted_spruce' : 'holly_green');
+    if (kind === 'peppermint_candy_cane' || kind === 'candy_mailbox' || kind === 'pixel_snowman'
+        || kind === 'rooftop_gumdrop') return piece(t, kind, p.door);
     if (kind === 'door_latch' || kind === 'door_panel' || kind === 'candy_square') return piece(t, kind, p.door);
     if (kind === 'icing_square' || kind === 'icing_brick') return piece(t, kind, p.trim);
     if (kind === 'butter_brick' && y > 0) return piece(t, kind, p.wall);
@@ -184,6 +189,7 @@ export function planStep(p: HousePlan, bricks: readonly PlacedBrick[], stage: St
       && !piece.brickKind.startsWith('heart_')) {
     title = piece.grid.y >= 7 ? p.style : piece.grid.y === 5 ? 'The attic' : 'Roof trim';
   }
+  if (piece?.brickKind === 'rooftop_gumdrop') title = 'Two magic drops';
   return { ...step, A, B, title };
 }
 

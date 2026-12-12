@@ -53,14 +53,14 @@ it('restores a room and its published house without depending on the invitation 
       brickKind: t.brickKind, rotation: t.requiredRotation, colorVariant: t.defaultColorVariant,
       layer: t.layer, placedBy: t.kit, placedAtSeq: i + 1,
     }));
-    expect(planForRoom(saved, 'chalet')).toBe(plan);
+    expect(planForRoom(saved, 'beacon')).toBe(plan);
     const restored = displayBricks(plan, saved);
     const book = planBook(plan);
     expect(restored.every((b,i) => b.brickKind === book[i]!.brickKind && b.grid.x === book[i]!.grid.x
       && b.grid.y === book[i]!.grid.y && b.grid.z === book[i]!.grid.z
       && b.rotation === book[i]!.requiredRotation && b.colorVariant === book[i]!.defaultColorVariant)).toBe(true);
   }
-  expect(planForRoom([], 'chalet')).toBe(housePlans[1]);
+  expect(planForRoom([], 'beacon')).toBe(housePlans[1]);
   expect(planForRoom([], 'missing')).toBe(housePlans[0]);
 });
 
