@@ -81,7 +81,7 @@ export function DecorationBook({ drag, kind, color, rotation, tool, onChoose, on
         <div aria-live="polite">
           <h2>{tool === 'remove' ? 'Tap a decoration to put it away.' :
             tool === 'recolor' ? 'Tap a piece to recolor it.' : active.label}</h2>
-          {tool === 'build' && <span>Tap the snow to place it.</span>}
+          {tool === 'build' && <span>Drag to snow or studs.</span>}
         </div>
         {tool !== 'remove' && (
           <div className="decoration-colors" role="group" aria-label="Colors">
