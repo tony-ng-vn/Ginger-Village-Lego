@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { expect, test, type APIRequestContext } from '@playwright/test';
 import { CANONICAL_BLUEPRINT } from '../packages/domain/src/blueprint';
 
@@ -104,6 +105,55 @@ test('a tap on an added brick stacks the next piece and a full spot stays unchan
     await phone.touchscreen.tap(106, 444);
     await expect(phone.getByText('Try the snow or an open stud.')).toBeVisible({ timeout: 2000 });
     expect(placements).toEqual([0, 1, 2]);
+  } finally {
+    await phone.close();
+  }
+});
+
+test('the pair can save a picture of their finished house without publishing it', async ({ browser, request }) => {
+  const house = await finishedHouse(request);
+  const phone = await browser.newPage({
+    hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 }, reducedMotion: 'reduce',
+  });
+  try {
+    await phone.goto(house);
+    await phone.getByTestId('pick-builder-b-btn').tap();
+    await phone.getByTestId('lights-on-finale-banner').waitFor();
+    await phone.getByTestId('build-menu').tap();
+    const save = phone.getByRole('button', { name: 'Save our postcard' });
+    await expect(save).toBeVisible({ timeout: 2000 });
+    const downloading = phone.waitForEvent('download', { timeout: 5000 });
+    await save.tap();
+    const file = await downloading;
+    expect(file.suggestedFilename()).toBe('gingerbread-village.jpg');
+    const data = await readFile(await file.path());
+    // The photo area should contain the warm window light as well as the blue valley.
+    const picture = await phone.evaluate(async bytes => {
+      const image = new Image();
+      image.src = 'data:image/jpeg;base64,' + bytes;
+      await image.decode();
+      const canvas = document.createElement('canvas');
+      canvas.width = 128;
+      canvas.height = 64;
+      const ctx = canvas.getContext('2d')!;
+      ctx.drawImage(image, 0, 0, 128, 64);
+      const pixels = ctx.getImageData(12, 8, 104, 34).data;
+      let warm = 0;
+      let cold = 0;
+      for (let i = 0; i < pixels.length; i += 4) {
+        const r = pixels[i], b = pixels[i + 2];
+        if (r > b + 45) warm++;
+        if (b > r + 25) cold++;
+      }
+      return { width: image.width, warm, cold };
+    }, data.toString('base64'));
+    expect(picture.width).toBeGreaterThanOrEqual(1200);
+    expect(picture.warm).toBeGreaterThan(90);
+    expect(picture.cold).toBeGreaterThan(90);
+    const snapshot = await request.get('/api/plots/' + house.split('/').pop() + '?slot=B');
+    expect((await snapshot.json()).plot.isPublished).toBe(false);
+    await phone.getByRole('button', { name: 'Decorate together' }).tap();
+    await expect(phone.getByTestId('kit-brick-gift_pile')).toBeVisible();
   } finally {
     await phone.close();
   }
