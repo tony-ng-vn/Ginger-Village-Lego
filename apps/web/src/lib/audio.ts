@@ -9,6 +9,12 @@ function savedMute() {
   }
 }
 
+interface ContactSource {
+  partner?: boolean;
+  screenX?: number;
+  variant?: number;
+}
+
 type WebAudioWindow = Window & {
   webkitAudioContext?: typeof AudioContext;
 };
@@ -29,7 +35,7 @@ class CozyAudioEngine {
   private readonly variations = new Map<Contact, number>();
   private recordings: AudioBuffer | null = null;
   private loading = false;
-  private waitingPickup?: { at: number; studs: number; screenX: number };
+  private waitingPickup?: { at: number; studs: number; source: ContactSource };
   private musicTimer: ReturnType<typeof setInterval> | null = null;
 
   private ensureContext(): AudioContext | null {
@@ -47,7 +53,7 @@ class CozyAudioEngine {
           const touch = this.waitingPickup;
           this.waitingPickup = undefined;
           if (touch && performance.now() - touch.at < 70) {
-            this.playContact('pickup', touch.studs, false, touch.screenX);
+            this.playContact('pickup', touch.studs, touch.source);
           }
         };
       } catch {
@@ -153,19 +159,21 @@ class CozyAudioEngine {
     osc.stop(start + durationSec + 0.02);
   }
 
-  public playContact(kind: Contact, studs = 2, partner = false, screenX = 0): number {
-    const index = this.variations.get(kind) ?? 0;
+  public playContact(kind: Contact, studs = 2, origin: ContactSource = {}): number {
+    const { partner, screenX = 0, variant } = origin;
+    // A shared placement uses the same cut and press duration on both devices.
+    const index = variant ?? this.variations.get(kind) ?? 0;
     const take = recordedTake(kind, index, studs);
     const ctx = this.ensureContext();
     if (!ctx || !this.recordings) return take.lockMs;
     // The audio clock stops during an interruption. Only the touch that woke
     // it can still be timely when it starts again.
     if (ctx.state !== 'running') {
-      if (kind === 'pickup' && !partner) this.waitingPickup = { at: performance.now(), studs, screenX };
+      if (kind === 'pickup' && !partner) this.waitingPickup = { at: performance.now(), studs, source: origin };
       return take.lockMs;
     }
     this.waitingPickup = undefined;
-    this.variations.set(kind, index + 1);
+    if (variant === undefined) this.variations.set(kind, index + 1);
 
     const source = ctx.createBufferSource();
     source.buffer = this.recordings;

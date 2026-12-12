@@ -5,7 +5,7 @@ import { Html } from '@react-three/drei';
 import * as THREE from 'three';
 import { BRICK_CATALOG_BY_KIND, type BuilderSlot } from '@gingerbread/domain';
 import { cozyAudio, homeChordMs } from '../lib/audio';
-import { pressDelay, type HeartFrame } from '../lib/useHeartPage';
+import { heartTargets, pressDelay, type HeartFrame } from '../lib/useHeartPage';
 import { useReducedMotion } from '../lib/useReducedMotion';
 import { glowMap } from './Lanterns';
 import { soundPickup, type Hand } from './CarriedBrick';
@@ -48,7 +48,7 @@ function Half({ slot, track, grip, name, clock, hand, onCarry, remote, joining, 
     const piece = body.current;
     if (!piece) return;
     if (grip === 'held' && !picked.current) {
-      if (!hand) soundPickup(track, kind, camera, true);
+      if (!hand) soundPickup(track, heartTargets[slot], camera, true);
       cozyAudio.playWindowNote(slot === 'A');
     }
     picked.current = grip === 'held';

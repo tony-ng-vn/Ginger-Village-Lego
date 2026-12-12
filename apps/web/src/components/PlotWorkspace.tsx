@@ -560,7 +560,9 @@ export function PlotWorkspace({
             justPlacedMap={justPlacedMap}
             onContact={(brick, screenX) => {
               const { w, d } = BRICK_CATALOG_BY_KIND[brick.brickKind].footprint;
-              return cozyAudio.playContact('snap', w * d, brick.placedBy !== plot.viewerSlot, screenX);
+              return cozyAudio.playContact('snap', w * d, {
+                partner: brick.placedBy !== plot.viewerSlot, screenX, variant: brick.placedAtSeq,
+              });
             }}
             onSeat={(brick, reducedMotion) => {
               const { footprint } = BRICK_CATALOG_BY_KIND[brick.brickKind];
