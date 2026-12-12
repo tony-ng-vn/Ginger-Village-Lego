@@ -287,7 +287,7 @@ function drawPattern(
 }
 
 /**
- * Generates and caches a crisp NearestFilter procedural pixel-art CanvasTexture.
+ * Keep individual pixels when magnified and average fine patterns at a distance.
  */
 export function getPixelTexture(
   kind: PixelPatternKind,
@@ -301,7 +301,7 @@ export function getPixelTexture(
   const cached = textureCache.get(key);
   if (cached) return cached;
 
-  const size = kind === 'window_day' || kind === 'window_night' ? 16 : 16;
+  const size = 16;
   const { canvas, ctx } = createPixelCanvas(size);
   if (ctx) {
     drawPattern(ctx, size, kind, primaryHex, accentHex, icingHex);
@@ -309,8 +309,8 @@ export function getPixelTexture(
 
   const texture = new THREE.CanvasTexture(canvas);
   texture.magFilter = THREE.NearestFilter;
-  texture.minFilter = THREE.NearestFilter;
-  texture.generateMipmaps = false;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.generateMipmaps = true;
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.wrapS = THREE.RepeatWrapping;
   texture.wrapT = THREE.RepeatWrapping;
