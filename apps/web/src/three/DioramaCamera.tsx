@@ -1,36 +1,32 @@
 import { useLayoutEffect, useMemo, useRef, type ComponentRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
-import { frameVillage, porchFrame } from './coords';
+import { useReducedMotion } from '../lib/useReducedMotion';
+import { frameVillage, porchFrame, type SceneFrame } from './coords';
 import * as THREE from 'three';
 
 interface DioramaCameraProps {
   target: [number, number, number];
-  villageFrame?: { top: number; bottom: number };
+  villageFrame?: SceneFrame;
   heart?: boolean;
-  welcomeDistance?: number;
+  welcome?: { distance: number; frame: SceneFrame };
   minDistance?: number;
   maxDistance?: number;
 }
 
-/**
- * Locked 360-degree diorama turntable OrbitControls:
- * - Polar angle clamped between 18° (0.1*PI) and 78° (0.433*PI)
- * - Pan disabled so non-gamers can never drift off the Plot or underground
- * - Smoothly glides target & camera offset when switching focused House in the Village
- */
+// Orbit the cottage without letting a drag pan away from the lot.
 export function DioramaCamera({
   target,
   villageFrame,
   heart = false,
-  welcomeDistance,
+  welcome,
   minDistance = 10,
   maxDistance = 34,
 }: DioramaCameraProps) {
   const controlsRef = useRef<ComponentRef<typeof OrbitControls>>(null);
   const { camera, size } = useThree();
   const move = useMemo(() => new THREE.Vector3(), []);
-  const reduced = useMemo(() => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches, []);
+  const reduced = useReducedMotion();
   const desiredTarget = useRef(new THREE.Vector3(target[0], target[1], target[2]));
   const initializedRef = useRef(false);
   const walk = useRef(0);
@@ -63,15 +59,12 @@ export function DioramaCamera({
     const controls = controlsRef.current;
     if (!controls) return;
     const delta = Math.min(rawDelta, 0.08);
-    if (welcomeDistance && walk.current < 7) {
+    if (welcome && walk.current < 7 && camera instanceof THREE.PerspectiveCamera) {
       walk.current = reduced ? 7 : Math.min(7, walk.current + delta);
-      const t = THREE.MathUtils.smoothstep(walk.current, 2.1, 7);
-      const porch = porchFrame(welcomeDistance, size.width, size.height);
-      camera.position.setFromSphericalCoords(
-        THREE.MathUtils.lerp(welcomeDistance, porch.distance, t),
-        Math.PI / 2 - THREE.MathUtils.lerp(.375, porch.pitch, t),
-        THREE.MathUtils.lerp(.313, porch.yaw, t),
-      ).add(controls.target);
+      const pose = porchFrame(welcome.distance, size.width, size.height, welcome.frame, walk.current);
+      camera.position.setFromSphericalCoords(pose.distance, Math.PI / 2 - pose.pitch, pose.yaw)
+        .add(controls.target);
+      camera.setViewOffset(size.width, size.height, 0, pose.offset, size.width, size.height);
       controls.update();
       return;
     }

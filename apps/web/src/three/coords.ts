@@ -127,10 +127,26 @@ export function frameVillage(
   camera.lookAt(target);
 }
 
-// A short screen needs more headroom for the chimney and the invitation to decorate.
-export function porchFrame(start: number, width: number, height: number) {
-  const floor = height < 570 ? 30 : width <= height ? 26 : 28;
-  return { distance: Math.min(start, Math.max(floor, start * .79)), pitch: .226, yaw: .086 };
+export interface SceneFrame {
+  top: number;
+  bottom: number;
+}
+
+// At the gate the boots are closest to the camera. At the door the chimney
+// occupies more of the shot. Ease between the two fits instead of chasing each step.
+export function porchFrame(start: number, width: number, height: number, frame: SceneFrame, seconds: number) {
+  const t = MathUtils.smoothstep(seconds, 2.1, 7);
+  const focal = height / (2 * Math.tan(MathUtils.degToRad(20)));
+  const space = Math.max(96, frame.bottom - frame.top - 22);
+  const center = (height - frame.top - frame.bottom) / 2;
+  const approach = Math.max(start, 7 + 14 * focal / space, 7 + 14.8 * focal / width);
+  const doorstep = Math.max(start * .79, 24, 2 + 12.8 * focal / space);
+  return {
+    distance: MathUtils.lerp(approach, doorstep, t),
+    pitch: MathUtils.lerp(.375, .226, t),
+    yaw: MathUtils.lerp(.313, .086, t),
+    offset: center - MathUtils.lerp(.04, .1, t) * space,
+  };
 }
 
 // Fit the handoff at the near edge as well as the uppermost far corner.

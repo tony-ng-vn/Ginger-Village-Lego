@@ -1,3 +1,4 @@
+import { useSceneFrame } from '../lib/useSceneFrame';
 import type { PartnerHand } from '../lib/usePartnerHand';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, ChevronUp, Palette, RotateCw, Trash2 } from 'lucide-react';
@@ -507,6 +508,8 @@ export function PlotWorkspace({
   const activeBrickDef = selectedBrickKind ? BRICK_CATALOG_BY_KIND[selectedBrickKind] : null;
   const nightClass = isNight ? 'night-theme' : '';
   const done = plot.mode === 'free_remix';
+  const welcoming = done && !isReplaying && !customizing && toolMode === 'build';
+  const { view, frame } = useSceneFrame(welcoming);
   const other = step?.[partnerSlot];
   const partnerPiece = partnerOnline && !isReplaying && other && other.targetId === partnerCursor?.targetId
     ? other : null;
@@ -521,6 +524,7 @@ export function PlotWorkspace({
       <div className="canvas-layer">
         <CanvasErrorBoundary fallbackTitle="Plot 3D Diorama Unavailable">
           <PlotScene
+            porch={welcoming ? frame : undefined}
             heart={heart}
             viewerName={plot.builders[plot.viewerSlot]?.nickname ?? 'You'}
             hand={hand}
@@ -763,6 +767,7 @@ export function PlotWorkspace({
           </div>
         </header>
 
+        {welcoming && <div ref={view} className="scene-space" />}
         {isReplaying ? (
           <div className="note hud-interactive" data-testid="replay-banner">
             {partnerName} built while you were away. {replayStepIndex}/{replayTotalSteps}
@@ -810,7 +815,7 @@ export function PlotWorkspace({
               cozyAudio.playContact('pickup', w * d);
             }}
           />
-        ) : done && !customizing && toolMode === 'build' ? (
+        ) : welcoming ? (
           <section className="home-note hud-interactive" data-testid="lights-on-finale-banner">
             <span className="step" data-testid="stage-badge">
               Lights on

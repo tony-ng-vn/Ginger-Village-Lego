@@ -5,7 +5,7 @@ import { useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { CookieBuilder } from './CookieBuilder';
-import { bookView, frameBook } from './coords';
+import { bookView, frameBook, porchFrame, type SceneFrame } from './coords';
 import { DioramaCamera } from './DioramaCamera';
 
 import { Garland, Lantern } from './Lanterns';
@@ -121,22 +121,34 @@ export function WinterClearing({
 }
 
 // Keep the active studs between the header and the book, including after a phone turns.
-export function BookCamera({ section, rear = false, heart = false }: { section: number; rear?: boolean; heart?: boolean }) {
+export function BookCamera({ section, rear = false, heart = false, porch }: {
+  section: number;
+  rear?: boolean;
+  heart?: boolean;
+  porch?: SceneFrame;
+}) {
   const { camera, size } = useThree();
   const view = useMemo(() => bookView(section, size.width, size.height), [section, size.width, size.height]);
   const { height, distance } = view;
+  const welcome = section === 5 ? porch : undefined;
+  const far = welcome ? porchFrame(distance, size.width, size.height, welcome, 0).distance : distance;
   useLayoutEffect(() => {
-    if (camera instanceof THREE.PerspectiveCamera) frameBook(camera, view, rear, size.width, size.height);
-  }, [camera, view, rear, size.width, size.height]);
+    if (!(camera instanceof THREE.PerspectiveCamera)) return;
+    // A rotation after the walk should keep the front door in view.
+    const pose = welcome
+      ? { ...view, ...porchFrame(distance, size.width, size.height, welcome, 7) }
+      : view;
+    frameBook(camera, pose, rear, size.width, size.height);
+  }, [camera, view, rear, size.width, size.height, distance, welcome]);
 
   return (
     <DioramaCamera
       key={section}
-      welcomeDistance={section === 5 ? distance : undefined}
+      welcome={welcome && { frame: welcome, distance }}
       heart={heart}
       target={[0, height, 0]}
       minDistance={distance * 0.75}
-      maxDistance={distance * 1.45}
+      maxDistance={far * 1.45}
     />
   );
 }

@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useSceneFrame } from '../lib/useSceneFrame';
+import { useCallback, useEffect, useState } from 'react';
 import {
   Bell,
   ChevronLeft,
@@ -43,21 +44,7 @@ export function VillagePage({
   onToggleMute,
   onNavigatePlot,
 }: VillagePageProps) {
-  const view = useRef<HTMLDivElement>(null);
-  const [frame, setFrame] = useState({ top: 60, bottom: window.innerHeight - 160 });
-  useLayoutEffect(() => {
-    const node = view.current!;
-    const measure = () => {
-      const { top, bottom } = node.getBoundingClientRect();
-      setFrame(prev => prev.top === top && prev.bottom === bottom ? prev : { top, bottom });
-    };
-    const observer = new ResizeObserver(measure);
-    observer.observe(node);
-    observer.observe(node.parentElement!);
-    measure();
-    return () => observer.disconnect();
-  }, []);
-
+  const { view, frame } = useSceneFrame();
   const [houses, setHouses] = useState<readonly PublicHouse[]>(SEEDED_SAMPLE_HOUSES);
   const [focusedIndex, setFocusedIndex] = useState(0);
   const [showStartModal, setShowStartModal] = useState(false);
@@ -214,7 +201,7 @@ export function VillagePage({
           </div>
         </header>
 
-        <div ref={view} className="village-view" />
+        <div ref={view} className="scene-space" />
         <footer className="village-bottom">
           <div
             className={`cozy-panel house-focus-card hud-interactive ${nightClass}`}
