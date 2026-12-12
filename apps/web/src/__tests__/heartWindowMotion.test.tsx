@@ -136,7 +136,7 @@ it.each([
     expect.soft(feet(tracks.A).distanceTo(returning), 'first joint frame moved the returning builder').toBeLessThan(.1);
     expect.soft(right.position.distanceTo(partner), 'first joint frame moved the partner half').toBeLessThan(.1);
 
-    const delay = pressDelay(frame.savedAt, Date.now(), false);
+    const delay = pressDelay(frame.savedAt, Date.now(), 16);
     for (let ms = 10; ms < delay; ms += 10) {
       const before = left.position.clone();
       const previousFeet = feet(tracks.A);
