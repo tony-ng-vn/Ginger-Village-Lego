@@ -114,6 +114,34 @@ if (process.env.GINGER_HOSTED === '1') {
     }
   });
 
+  test('the two builders light the hearth only after the rug and fireplace land', async ({ browser, request }) => {
+    const left = await browser.newPage(phone);
+    const right = await browser.newPage({ ...phone, reducedMotion: 'reduce' });
+    try {
+      await joinPair(request, left, right, true);
+      await buildTogether(left, right, 1, 16);
+      for (const player of [left, right]) {
+        await expect(player.getByTestId('book-step')).toHaveText('Step 17 of 115');
+      }
+      await right.getByTestId('pick-brick').tap();
+      await right.getByTestId('place-brick').tap();
+      await expect(right.getByTestId('waiting')).toBeVisible();
+      await expect(left.getByText('The fire is lit.')).toHaveCount(0);
+      await left.getByTestId('pick-brick').tap();
+      await left.getByTestId('place-brick').tap();
+      await Promise.all([left, right].map(async player => {
+        await expect(player.getByTestId('book-step')).toHaveText('Step 18 of 115');
+        await expect(player.getByText('The fire is lit.')).toBeVisible();
+        await expect(player.getByTestId('pick-brick')).toBeEnabled();
+      }));
+      await buildTogether(left, right, 18, 18);
+      await expect(right.getByTestId('book-step')).toHaveText('Step 19 of 115');
+      await expect(right.getByText('The fire is lit.')).toHaveCount(0);
+    } finally {
+      await Promise.all([left.context().close(), right.context().close()]);
+    }
+  });
+
   async function countClicks(page: Page) {
     await page.evaluate(() => {
       const start = AudioBufferSourceNode.prototype.start;

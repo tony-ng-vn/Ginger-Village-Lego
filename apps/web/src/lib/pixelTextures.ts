@@ -6,7 +6,6 @@ export type PixelPatternKind =
   | 'peppermint'
   | 'window_day'
   | 'window_night'
-  | 'woven_rug'
   | 'chimney_brick'
   | 'snow_roof'
   | 'pine_foliage'
@@ -169,22 +168,6 @@ function drawPattern(
             y === mid - 1
           ) {
             px(x, y, mullion);
-          }
-        }
-      }
-      break;
-    }
-
-    case 'woven_rug': {
-      for (let y = 0; y < size; y += 1) {
-        for (let x = 0; x < size; x += 1) {
-          const border = x === 0 || x === size - 1 || y === 0 || y === size - 1;
-          if (border) {
-            px(x, y, icingHex);
-          } else if (((x >> 1) + (y >> 1)) % 2 === 0) {
-            px(x, y, (x + y) % 2 === 0 ? primaryHex : shadeHex(primaryHex, -16));
-          } else {
-            px(x, y, (x + y) % 2 === 0 ? accentHex : shadeHex(accentHex, 14));
           }
         }
       }

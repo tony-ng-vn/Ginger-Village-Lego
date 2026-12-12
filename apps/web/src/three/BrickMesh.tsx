@@ -15,7 +15,8 @@ import type { BuilderTrack } from './builderTrack';
 import { turnTo } from './builderWalk';
 import { landingFrom } from './handMotion';
 import { Fir } from './Fir';
-import { Steam } from './Steam';
+import { Armchair, Candlestick, CocoaTable, Rug } from './Fireside';
+import { Hearth } from './Hearth';
 import { Lantern } from './Lanterns';
 import { CandyCane, Holly, SnowFriend } from './Confections';
 import { HandGrip } from './Mitten';
@@ -40,6 +41,7 @@ export interface BrickMeshProps {
   arrival?: DeliveryTiming;
   grip?: { pose: BuilderTrack; guided: boolean; slot: BuilderSlot; targetId: string; partner: boolean };
   onContact?: (screenX: number) => number;
+  hearthLit?: boolean;
   onSeat?: (reducedMotion: boolean) => void;
   highlightRemovable?: boolean;
   highlightRecolor?: boolean;
@@ -47,6 +49,13 @@ export interface BrickMeshProps {
   onPointerOver?: (e: ThreeEvent<PointerEvent>) => void;
   onPointerOut?: (e: ThreeEvent<PointerEvent>) => void;
 }
+
+const furnishings: Partial<Record<BrickKind, typeof Rug>> = {
+  festive_rug: Rug,
+  cozy_armchair: Armchair,
+  cocoa_table: CocoaTable,
+  interior_candlestick: Candlestick,
+};
 
 const NOOP_RAYCAST = () => null;
 
@@ -109,6 +118,7 @@ export function BrickMesh({
   arrival,
   grip,
   onContact,
+  hearthLit = true,
   onSeat,
   highlightRemovable = false,
   highlightRecolor = false,
@@ -146,21 +156,20 @@ export function BrickMesh({
   const icing = variant.icingHex ?? '#FFF8EC';
   const emissive = variant.emissiveHex ?? '#FFBE55';
 
-  // Crisp procedural pixel-art textures (memoized & cached globally)
+  const Furnishing = furnishings[brickKind];
   const studded = hasStuds(brickKind);
   const textures = useMemo(() => {
-    if (isGhost || studded || brickKind === 'light_strip') return null;
+    if (isGhost || studded || Furnishing || brickKind === 'light_strip' || brickKind === 'hearth_fireplace') return null;
     return {
       gingerbread: getPixelTexture('gingerbread', primary, accent, icing, Math.max(1, Math.round(def.footprint.w / 2)), Math.max(1, def.footprint.h)),
       icing: getPixelTexture('icing', icing, accent, '#FFFFFF', Math.max(1, Math.round(def.footprint.w / 2)), 1),
       peppermint: getPixelTexture('peppermint', primary, accent, icing, 1, Math.max(1, def.footprint.h)),
       windowPane: getPixelTexture(isNight ? 'window_night' : 'window_day', primary, accent, icing, 1, 1),
-      rug: getPixelTexture('woven_rug', primary, accent, icing, 1, 1),
       chimney: getPixelTexture('chimney_brick', primary, accent, icing, 1, 1),
       snowRoof: getPixelTexture('snow_roof', primary, accent, icing, 1, Math.max(1, Math.round(def.footprint.d / 2))),
       gift: getPixelTexture('gift_wrap', primary, accent, icing, 1, 1),
     };
-  }, [brickKind, studded, isGhost, primary, accent, icing, isNight, def.footprint.w, def.footprint.h, def.footprint.d]);
+  }, [brickKind, studded, Furnishing, isGhost, primary, accent, icing, isNight, def.footprint.w, def.footprint.h, def.footprint.d]);
 
   useFrame(({ clock, camera }) => {
     const group = groupRef.current;
@@ -229,15 +238,10 @@ export function BrickMesh({
       }
     }
 
-    // 3. Subtle twinkle for fairy lights / candles in Cozy Night
-    if (twinkleRef.current && (isNight || brickKind === 'hearth_fireplace') && !isGhost && !still) {
+    if (twinkleRef.current && isNight && !isGhost && !still) {
       const t = clock.getElapsedTime();
       twinkleRef.current.children.forEach((child, idx) => {
         if (child instanceof THREE.Mesh && child.material instanceof THREE.MeshStandardMaterial) {
-          if (brickKind === 'hearth_fireplace') {
-            child.scale.y = 1 + Math.sin(t * 8 + idx * 3) * .25 + Math.sin(t * 17) * .14;
-            child.rotation.z = Math.sin(t * 7 + idx) * .25;
-          }
           child.material.emissiveIntensity = 1.1 + Math.sin(t * 4.2 + idx * 1.3) * 0.6;
         }
       });
@@ -305,6 +309,7 @@ export function BrickMesh({
 
   const renderDetailGeometry = () => {
     if (studded) return <StudBrick kind={brickKind} width={w} variant={variant} night={isNight} />;
+    if (Furnishing) return <Furnishing variant={variant} night={isNight} raycast={raycastProp} />;
     switch (brickKind) {
       case 'light_strip':
         return <LightStrip variant={variant} night={isNight} />;
@@ -324,77 +329,8 @@ export function BrickMesh({
           </>
         );
 
-      case 'festive_rug':
-        return (
-          <>
-            <mesh position={[0, -h / 2 + 0.13, 0]} receiveShadow raycast={raycastProp}>
-              <boxGeometry args={[w - 0.1, 0.24, d - 0.1]} />
-              <meshStandardMaterial map={textures!.rug} roughness={0.92} />
-            </mesh>
-            {/* Cream pixel fringe edges */}
-            <mesh position={[0, -h / 2 + 0.07, d / 2 - 0.04]} raycast={raycastProp}>
-              <boxGeometry args={[w - 0.2, 0.08, 0.08]} />
-              <meshStandardMaterial color={icing} roughness={0.9} />
-            </mesh>
-            <mesh position={[0, -h / 2 + 0.07, -d / 2 + 0.04]} raycast={raycastProp}>
-              <boxGeometry args={[w - 0.2, 0.08, 0.08]} />
-              <meshStandardMaterial color={icing} roughness={0.9} />
-            </mesh>
-          </>
-        );
-
       case 'hearth_fireplace':
-        return (
-          <>
-            {/* Chimney body */}
-            <mesh castShadow receiveShadow raycast={raycastProp}>
-              <boxGeometry args={[w - 0.08, h - 0.12, d - 0.06]} />
-              <meshStandardMaterial map={textures!.chimney} roughness={0.82} />
-            </mesh>
-            {/* Frosted mantel shelf */}
-            <mesh position={[0, h / 2 - 0.1, 0.08]} castShadow raycast={raycastProp}>
-              <boxGeometry args={[w + 0.1, 0.22, d + 0.14]} />
-              <meshStandardMaterial map={textures!.icing} roughness={0.5} />
-            </mesh>
-            {/* Dark firebox recess */}
-            <mesh position={[0, -0.32, d / 2 - 0.02]} raycast={raycastProp}>
-              <boxGeometry args={[1.05, 0.9, 0.18]} />
-              <meshStandardMaterial color="#2a1610" roughness={0.95} />
-            </mesh>
-            {/* The two flames lean on different beats. */}
-            <mesh position={[0, -0.62, d / 2 + 0.05]} raycast={raycastProp}>
-              <boxGeometry args={[0.78, 0.22, 0.22]} />
-              <meshStandardMaterial color="#4f2614" roughness={0.9} />
-            </mesh>
-            <group ref={twinkleRef}>
-              <mesh position={[-0.16, -0.34, d / 2 + 0.07]} raycast={raycastProp}>
-                <sphereGeometry args={[.167, 12, 8]} />
-                <meshStandardMaterial
-                  color="#ff9924"
-                  emissive="#ff7b00"
-                  emissiveIntensity={isNight ? 2.1 : 0.7}
-                />
-              </mesh>
-              <mesh position={[0.14, -0.38, d / 2 + 0.08]} raycast={raycastProp}>
-                <sphereGeometry args={[.143, 12, 8]} />
-                <meshStandardMaterial
-                  color="#ffd95c"
-                  emissive="#ffba24"
-                  emissiveIntensity={isNight ? 2.3 : 0.8}
-                />
-              </mesh>
-            </group>
-            {/* Mini stockings hanging on mantel */}
-            <mesh position={[-0.55, 0.56, d / 2 + 0.09]} raycast={raycastProp}>
-              <boxGeometry args={[0.2, 0.32, 0.12]} />
-              <meshStandardMaterial color="#d9383a" roughness={0.7} />
-            </mesh>
-            <mesh position={[0.55, 0.56, d / 2 + 0.09]} raycast={raycastProp}>
-              <boxGeometry args={[0.2, 0.32, 0.12]} />
-              <meshStandardMaterial color="#2d6a4f" roughness={0.7} />
-            </mesh>
-          </>
-        );
+        return <Hearth variant={variant} night={isNight} raycast={raycastProp} lit={hearthLit} />;
 
       case 'mini_christmas_tree':
         return (
@@ -405,102 +341,6 @@ export function BrickMesh({
               <meshStandardMaterial color="#ffd966" emissive="#ffbe33" emissiveIntensity={1.6} />
             </mesh>
           </group>
-        );
-
-      case 'cozy_armchair':
-        return (
-          <>
-            {/* Seat */}
-            <mesh position={[0, -0.52, 0.05]} castShadow receiveShadow raycast={raycastProp}>
-              <boxGeometry args={[0.88, 0.52, 0.82]} />
-              <meshStandardMaterial map={textures!.rug} roughness={0.85} />
-            </mesh>
-            {/* Backrest (on -z so chair faces +z!) */}
-            <mesh position={[0, 0.15, -0.32]} castShadow raycast={raycastProp}>
-              <boxGeometry args={[0.88, 0.92, 0.24]} />
-              <meshStandardMaterial map={textures!.rug} roughness={0.85} />
-            </mesh>
-            {/* Armrests */}
-            <mesh position={[-0.38, -0.22, 0.06]} castShadow raycast={raycastProp}>
-              <boxGeometry args={[0.18, 0.46, 0.78]} />
-              <meshStandardMaterial color={primary} roughness={0.85} />
-            </mesh>
-            <mesh position={[0.38, -0.22, 0.06]} castShadow raycast={raycastProp}>
-              <boxGeometry args={[0.18, 0.46, 0.78]} />
-              <meshStandardMaterial color={primary} roughness={0.85} />
-            </mesh>
-            {/* Cream pillow */}
-            <mesh position={[0, -0.14, -0.1]} raycast={raycastProp}>
-              <boxGeometry args={[0.42, 0.34, 0.18]} />
-              <meshStandardMaterial color={icing} roughness={0.9} />
-            </mesh>
-          </>
-        );
-
-      case 'cocoa_table':
-        return (
-          <>
-            {/* Tabletop */}
-            <mesh position={[0, 0.14, 0]} castShadow receiveShadow raycast={raycastProp}>
-              <boxGeometry args={[w - 0.12, 0.18, d - 0.12]} />
-              <meshStandardMaterial map={textures!.gingerbread} roughness={0.75} />
-            </mesh>
-            {/* 4 chunky legs */}
-            {(
-              [
-                [-0.32, -0.76],
-                [0.32, -0.76],
-                [-0.32, 0.76],
-                [0.32, 0.76],
-              ] as const
-            ).map(([lx, lz], idx) => (
-              <mesh key={idx} position={[lx, -0.18, lz]} castShadow raycast={raycastProp}>
-                <boxGeometry args={[0.16, 0.58, 0.16]} />
-                <meshStandardMaterial color={accent} roughness={0.85} />
-              </mesh>
-            ))}
-            {[-1, 1].map(side => (
-              <group key={side} position={[0, .355, .38 * side]}>
-                <mesh castShadow raycast={raycastProp}>
-                  <cylinderGeometry args={[.177, .151, .255, 16]} />
-                  <meshStandardMaterial color={side < 0 ? '#c91634' : '#097970'} roughness={.27} />
-                </mesh>
-                <mesh position={[.157, 0, 0]} raycast={raycastProp}>
-                  <torusGeometry args={[.079, .025, 6, 12]} />
-                  <meshStandardMaterial color={side < 0 ? '#c91634' : '#097970'} />
-                </mesh>
-                <mesh position={[0, .126, 0]} raycast={raycastProp}>
-                  <cylinderGeometry args={[.141, .14, .025, 16]} />
-                  <meshStandardMaterial color="#fff3de" />
-                </mesh>
-              </group>
-            ))}
-            <group position={[0, .51, 0]}><Steam cocoa /></group>
-          </>
-        );
-
-      case 'interior_candlestick':
-        return (
-          <>
-            <mesh position={[0, -0.38, 0]} castShadow raycast={raycastProp}>
-              <cylinderGeometry args={[0.26, 0.3, 0.14, 8]} />
-              <meshStandardMaterial color="#d49b35" roughness={0.4} metalness={0.35} />
-            </mesh>
-            <mesh position={[0, -0.05, 0]} castShadow raycast={raycastProp}>
-              <cylinderGeometry args={[0.11, 0.12, 0.56, 8]} />
-              <meshStandardMaterial color="#fff8e8" roughness={0.55} />
-            </mesh>
-            <group ref={twinkleRef}>
-              <mesh position={[0, 0.34, 0]} raycast={raycastProp}>
-                <boxGeometry args={[0.14, 0.24, 0.14]} />
-                <meshStandardMaterial
-                  color="#ffdf70"
-                  emissive="#ffaa22"
-                  emissiveIntensity={isNight ? 2.4 : 0.8}
-                />
-              </mesh>
-            </group>
-          </>
         );
 
       case 'gingerbread_back_wall':

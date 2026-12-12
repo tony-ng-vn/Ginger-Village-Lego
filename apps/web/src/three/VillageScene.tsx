@@ -177,7 +177,7 @@ export function VillageScene({
     >
       <LightingRig
         isNight={isNight}
-        hearthPosition={[focusedPlacement.position[0], 2.2, focusedPlacement.position[2] + 1]}
+        hearthPosition={[focusedPlacement.position[0], 2.8, focusedPlacement.position[2] + 1.7]}
         centerX={focusedPlacement.position[0]}
         centerZ={focusedPlacement.position[2]}
       />

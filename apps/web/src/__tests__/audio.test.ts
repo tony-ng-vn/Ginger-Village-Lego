@@ -36,6 +36,7 @@ class TestAudioContext {
   static initialState: AudioContextState;
 
   currentTime = 2;
+  sampleRate = 48000;
   state = TestAudioContext.initialState;
   onstatechange?: () => void;
   destination = {};
@@ -50,8 +51,14 @@ class TestAudioContext {
     disconnect: vi.fn(),
   }));
 
+  createBuffer = vi.fn((_channels: number, frames: number, sampleRate: number) => {
+    const samples = new Float32Array(frames);
+    return { sampleRate, getChannelData: () => samples };
+  });
+
   createBufferSource = vi.fn(() => ({
     buffer: null as ReturnType<typeof recordedBank> | null,
+    loop: false,
     playbackRate: { value: 1 },
     connect: vi.fn(),
     start: vi.fn(),
@@ -205,6 +212,65 @@ it.each(['muted', 'hidden', 'suspended'] as const)(
     expect(ctx.createOscillator.mock.calls.length).toBeGreaterThan(voice);
   },
 );
+
+describe('first fire playback', () => {
+  it('plays one quiet clip through the game mix with room for the preceding clicks', () => {
+    vi.useFakeTimers();
+    cozyAudio.unlock();
+    const ctx = TestAudioContext.latest;
+
+    cozyAudio.playFirstFire();
+
+    expect(ctx.createBufferSource).toHaveBeenCalledOnce();
+    expect(ctx.createOscillator).not.toHaveBeenCalled();
+    expect(vi.getTimerCount()).toBe(0);
+    const source = ctx.createBufferSource.mock.results[0]!.value;
+    const mix = ctx.createGain.mock.results[0]!.value;
+    expect(source.connect).toHaveBeenCalledExactlyOnceWith(mix);
+    expect(mix.connect).toHaveBeenCalledExactlyOnceWith(ctx.destination);
+    expect(source.start).toHaveBeenCalledOnce();
+    expect(source.loop).toBe(false);
+
+    const buffer = source.buffer!;
+    const samples = buffer.getChannelData();
+    expect(samples.length / buffer.sampleRate).toBeLessThan(0.55);
+    expect(peak(samples).level).toBeGreaterThan(0.012);
+    expect(peak(samples).level).toBeLessThan(0.06);
+    expect(peak(samples.subarray(0, 0.035 * buffer.sampleRate)).level).toBeLessThan(0.009);
+    expect(peak(samples.subarray(-0.035 * buffer.sampleRate)).level).toBeLessThan(0.001);
+  });
+
+  it.each(['muted', 'hidden', 'suspended', 'closed', 'disposed'] as const)(
+    'drops the cue while %s and plays only a new cue once audio is ready',
+    state => {
+      cozyAudio.unlock();
+      const ctx = TestAudioContext.latest;
+      const hidden = vi.spyOn(document, 'hidden', 'get');
+      const setBlocked = {
+        muted: (blocked: boolean) => cozyAudio.setMuted(blocked),
+        hidden: (blocked: boolean) => {
+          hidden.mockReturnValue(blocked);
+          cozyAudio.onVisibilityChange();
+        },
+        suspended: (blocked: boolean) => ctx.changeState(blocked ? 'suspended' : 'running'),
+        closed: (blocked: boolean) => blocked ? ctx.changeState('closed') : cozyAudio.unlock(),
+        disposed: (blocked: boolean) => blocked ? cozyAudio.dispose() : cozyAudio.unlock(),
+      }[state];
+
+      setBlocked(true);
+      cozyAudio.playFirstFire();
+      expect(TestAudioContext.latest).toBe(ctx);
+      expect(ctx.createBufferSource).not.toHaveBeenCalled();
+      expect(ctx.resume).not.toHaveBeenCalled();
+
+      setBlocked(false);
+      const ready = TestAudioContext.latest;
+      expect(ready.createBufferSource).not.toHaveBeenCalled();
+      cozyAudio.playFirstFire();
+      expect(ready.createBufferSource).toHaveBeenCalledOnce();
+    },
+  );
+});
 
 describe('brick cue playback', () => {
   it('plays the recorded pick on a phone that only exposes a prefixed offline decoder', async () => {

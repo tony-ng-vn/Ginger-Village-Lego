@@ -71,7 +71,7 @@ export function WaitingBrick({ target, isNight, rear, garden, take }: {
     <group position={position}>
       <group scale={scale} rotation={[0, yaw, 0]}>
         <group position={[-origin[0], -origin[1], -origin[2]]}>
-          <BrickMesh brickKind={target.brickKind} layer={target.layer} grid={target.grid}
+          <BrickMesh hearthLit={false} brickKind={target.brickKind} layer={target.layer} grid={target.grid}
             rotation={target.requiredRotation} colorVariant={target.defaultColorVariant} isNight={isNight} />
         </group>
       </group>
@@ -183,7 +183,7 @@ export function CarriedBrick({ hand, pending, target, isNight, onCarry, remote, 
     <>
       <group ref={ref} position={origin}>
         <group ref={model} position={inverted}>
-          <BrickMesh brickKind={target.brickKind} layer={target.layer} grid={target.grid}
+          <BrickMesh hearthLit={false} brickKind={target.brickKind} layer={target.layer} grid={target.grid}
             rotation={target.requiredRotation} colorVariant={target.defaultColorVariant}
             isNight={isNight} />
         </group>
