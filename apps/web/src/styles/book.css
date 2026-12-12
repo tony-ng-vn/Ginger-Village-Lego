@@ -244,7 +244,7 @@
 }
 
 .book[data-seat] .leaf {
-  --page-light: radial-gradient(ellipse at 40% 12%, #fffef6b3, #fffef600 75%);
+  --page-light: linear-gradient(155deg, #fffef6b3, #fffef608 66%);
   border-bottom-color: #d0b088;
   box-shadow: inset 0 -1px #8e613522, var(--page-edges);
 }
