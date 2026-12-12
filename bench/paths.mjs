@@ -28,6 +28,7 @@ const samples = [];
 const result = { pairs: 0, ladders: 0, shared: 0, collide: 0, wrongLevel: 0, wall: 0, cargo: 0, close: 0 };
 const issues = [];
 let floor;
+const jerks = [];
 function height(point) {
   const x = Math.floor(point.x) + half;
   const z = Math.floor(point.z) + half;
@@ -58,12 +59,26 @@ function inspect(plan, page, bricks, pair, wide, rear, reverse) {
 
   const shared = tracks[0].ladders.some(a => tracks[1].ladders.some(b => a.x === b.x && a.z === b.z));
   let nearest = Infinity;
+  let worst = 0;
+  const previous = [];
+  function sample(load, i) {
+    const prior = previous[i];
+    if (prior) {
+      const f = load.feet;
+      const p = prior.feet;
+      const step = Math.hypot(f.x - p.x, f.y - p.y, f.z - p.z);
+      worst = Math.max(worst, load.position.distanceTo(prior.position) - step);
+    }
+    previous[i] = load;
+  }
   let wall = false;
   let cargo = false;
   const duration = Math.max(runs[0].duration, runs[1].duration);
   for (let t = 0; t <= duration + 16; t += 16) {
     const left = runs[0].at(t);
     const right = runs[1].at(t);
+    sample(left, 0);
+    sample(right, 1);
     const a = left.feet;
     const b = right.feet;
     nearest = Math.min(nearest, Math.hypot(a.x - b.x, a.z - b.z, Math.max(0, Math.abs(a.y - b.y) - .8)));
@@ -71,6 +86,7 @@ function inspect(plan, page, bricks, pair, wide, rear, reverse) {
     wall ||= height(a) > a.y + .56 || height(b) > b.y + .56;
     cargo ||= height(left.position) > left.position.y || height(right.position) > right.position.y;
   }
+  jerks.push(worst);
   result.pairs++;
   if (nearest < .62) result.collide++;
   if (nearest < 1) result.close++;
@@ -105,6 +121,9 @@ for (const plan of housePlans) {
 }
 
 samples.sort((a, b) => a - b);
-const percentile = p => samples[Math.floor(samples.length * p)];
-console.log(JSON.stringify({ ...result, medianMs: percentile(.5), p95Ms: percentile(.95), maxMs: samples.at(-1), issues }));
+jerks.sort((a, b) => a - b);
+const percentile = (list, p) => +list[Math.floor(list.length * p)].toFixed(4);
+console.log(JSON.stringify({ ...result, medianMs: percentile(samples, .5), p95Ms: percentile(samples, .95),
+  maxMs: samples.at(-1), p95ExcessTravel: percentile(jerks, .95), maxExcessTravel: jerks.at(-1), issues }));
+assert(jerks.at(-1) < 1, 'A single 16 ms step took a brick more than one stud further than its carrier');
 assert.equal(result.shared + result.collide + result.wrongLevel + result.wall + result.cargo, 0);
