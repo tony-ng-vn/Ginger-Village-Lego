@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
-import { Vector3 } from 'three';
+import { bookView, frameBook } from '../three/coords';
+import { PerspectiveCamera, Vector3 } from 'three';
 import { builderAt, delivery, liftPiece, station, walkHome } from '../three/builderWalk';
 
 it('keeps the builder outside the wall when putting in a pane, looking at it from either side', () => {
@@ -37,6 +38,28 @@ it('takes the back lights around the house, then returns by the same side', () =
       const feet = home.at(frame / 60 * home.duration);
       if (Math.abs(load.position.z) < 4.2) expect(load.position.x * side).toBeGreaterThan(5);
       if (Math.abs(feet.z) < 4.2) expect(feet.x * side).toBeGreaterThan(5);
+    }
+  }
+});
+
+it('keeps both builders in the frame as they round the corner on a phone', () => {
+  for (const [width, height] of [[320, 568], [360, 740], [390, 844]] as const) {
+    const camera = new PerspectiveCamera(40, width / height, .4, 180);
+    for (const section of [2, 3, 4]) {
+      for (const rear of [false, true]) {
+        frameBook(camera, bookView(section, width, height), rear, width, height);
+        camera.updateMatrixWorld();
+        for (const side of [-1, 1]) {
+          const base = station(side, false, section === 4, rear);
+          const from = { x: 0, y: section * 1.5 - 1, z: -4.6 * base.direction, yaw: 0, bend: 0 };
+          const home = walkHome(base, from);
+          for (let i = 0; i <= 40; i++) {
+            const point = home.at(home.duration * i / 40);
+            const face = new Vector3(point.x, point.y + base.size * 1.6, point.z).project(camera);
+            expect(Math.abs(face.x), [width, section, side, i].join('/')).toBeLessThan(.92);
+          }
+        }
+      }
     }
   }
 });
