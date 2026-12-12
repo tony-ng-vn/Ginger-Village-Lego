@@ -117,11 +117,17 @@ export async function getPlot(
   slot?: BuilderSlot | null,
 ): Promise<GetPlotResponse> {
   const query = slot ? `?slot=${encodeURIComponent(slot)}` : '';
-  const res = await fetch(`/api/plots/${encodeURIComponent(pairKey)}${query}`, {
-    method: 'GET',
-    headers: pairHeaders(pairKey, { Accept: 'application/json' }),
-  });
-  return parseResponse<GetPlotResponse>(res);
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 10_000);
+  try {
+    const res = await fetch(`/api/plots/${encodeURIComponent(pairKey)}${query}`, {
+      headers: pairHeaders(pairKey, { Accept: 'application/json' }),
+      signal: controller.signal,
+    });
+    return await parseResponse<GetPlotResponse>(res);
+  } finally {
+    clearTimeout(timeout);
+  }
 }
 
 export async function claimPlotSlot(

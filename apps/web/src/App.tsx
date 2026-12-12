@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
+import { readPairKey } from '@gingerbread/domain';
+import { InvitationHelp } from './components/Arrival';
 import { cozyAudio } from './lib/audio';
 import { VillagePage } from './pages/VillagePage';
 import { PlotPage } from './pages/PlotPage';
@@ -6,6 +8,7 @@ import { ClearingPage } from './pages/ClearingPage';
 
 type RouteState =
   | { kind: 'village' }
+  | { kind: 'broken' }
   | { kind: 'clearing' }
   | { kind: 'plot'; pairKey: string; freshlyCreated: boolean };
 
@@ -14,13 +17,9 @@ function parsePathname(pathname: string): RouteState {
   if (clean === '/village') {
     return { kind: 'village' };
   }
-  const plotMatch = /^\/plot\/([^/]+)$/.exec(clean);
-  if (plotMatch && plotMatch[1]) {
-    return {
-      kind: 'plot',
-      pairKey: decodeURIComponent(plotMatch[1]),
-      freshlyCreated: false,
-    };
+  if (clean === '/plot' || clean.startsWith('/plot/')) {
+    const pairKey = readPairKey(clean.slice(6));
+    return pairKey ? { kind: 'plot', pairKey, freshlyCreated: false } : { kind: 'broken' };
   }
   return { kind: 'clearing' };
 }
@@ -67,6 +66,10 @@ export function App() {
     },
     [navigate],
   );
+
+  if (route.kind === 'broken') {
+    return <InvitationHelp onBack={handleNavigateVillage} />;
+  }
 
   if (route.kind === 'clearing') {
     return <ClearingPage onNavigatePlot={handleNavigatePlot} />;
