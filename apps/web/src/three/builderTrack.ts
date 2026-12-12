@@ -11,9 +11,8 @@ function wander(base: Station, ms: number) {
   const { smoothstep } = MathUtils;
   const t = ms / 1000 % (base.side < 0 ? 10.9 : 13.2);
   const step = smoothstep(t, 0, 1.22) - smoothstep(t, 2.55, 3.85);
-  const reach = base.garden ? .55 : 1.14;
-  if (base.beside) home.z += base.direction * step * reach;
-  else home.x -= base.side * base.direction * step * reach;
+  if (base.beside) home.z += base.direction * step * base.stroll;
+  else home.x -= base.side * base.direction * step * base.stroll;
   home.yaw -= base.side * (.67 * step - .95 * Math.sin(Math.PI * smoothstep(t, 2.4, 3.97)));
   return home;
 }

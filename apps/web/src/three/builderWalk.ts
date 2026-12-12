@@ -32,6 +32,7 @@ export function station(side: number, wide: boolean, garden: boolean, rear: bool
     side, face, direction, beside, garden,
     x: direction * side * x, z: direction * z,
     size: garden ? 1.12 : 1.38,
+    stroll: garden ? .55 : 1.14,
     yaw: face - side * .48,
   };
 }
