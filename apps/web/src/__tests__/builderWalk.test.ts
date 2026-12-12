@@ -30,7 +30,7 @@ describe('working together', () => {
       for (const side of [-1, 1]) {
         const base = station(side, wide, false, false);
         const hover = new Vector3(side * 2.56, 7.99, 5.31);
-        const start = { ...base, y: 0, bend: 0, z: base.z + 1 };
+        const start = { x: base.x, yaw: base.yaw, y: 0, bend: 0, z: base.z + 1 };
         const waiting = liftHalf(base, 0, hover, start);
         expect(waiting.position.x).toBeCloseTo(liftPiece(base, 0).position.x);
         expect(builderAt(waiting, base)).toEqual(start);

@@ -14,7 +14,7 @@ import { BrickMesh } from './BrickMesh';
 import { carryPoint, gridToWorldCenter } from './coords';
 import { Html } from '@react-three/drei';
 import type { BuilderTrack } from './builderTrack';
-import { approachYaw, liftPiece, station, turnTo, wideTable, type Stance } from './builderWalk';
+import { approachYaw, carryScale, halfHeight, liftPiece, station, turnTo, wideTable, type Stance } from './builderWalk';
 import type { GripPose } from './handMotion';
 import { HandGrip } from './Mitten';
 import { BuilderName } from './BuilderName';
@@ -48,10 +48,6 @@ export function soundPickup(track: BuilderTrack, target: BlueprintTarget, camera
   cozyAudio.playContact('pickup', w * d, { partner, screenX: point.project(camera).x, variant });
 }
 
-function carryScale(size: number, w: number, d: number, h: number) {
-  return Math.min(1, size * 1.14 / Math.max(w, d), 1.25 / h);
-}
-
 export function WaitingBrick({ target, isNight, rear, garden, take }: {
   target: BlueprintTarget;
   isNight: boolean;
@@ -67,7 +63,8 @@ export function WaitingBrick({ target, isNight, rear, garden, take }: {
   const scale = carryScale(base.size, w, d, h);
   const { position } = liftPiece(base, 0);
   const yaw = base.yaw + (d > w ? Math.PI / 2 : 0);
-  position.y = h * scale / 2;
+  const half = target.brickKind === 'heart_left' || target.brickKind === 'heart_right';
+  position.y = scale * (half ? halfHeight : h / 2);
   return (
     <group position={position}>
       <group scale={scale} rotation={[0, yaw, 0]}>

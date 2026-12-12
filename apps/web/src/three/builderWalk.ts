@@ -89,6 +89,33 @@ export function liftPiece(base: Station, ms: number, start?: Stance, ground = .4
   return load;
 }
 
+export function carryScale(size: number, w: number, d: number, h: number) {
+  return Math.min(1, size * 1.14 / Math.max(w, d), 1.25 / h);
+}
+
+// The tip of the frame extends below its one-stud brick.
+export const halfHeight = 1.4;
+
+export function liftHalf(base: Station, ms: number, hover: Vector3, start?: Stance) {
+  const small = carryScale(base.size, 2, 1, 1);
+  const load = liftPiece(base, ms, start, halfHeight * small);
+  const { age, position } = load;
+  const rise = smoothstep(age, 220, 940);
+  const unfold = smoothstep(age, 220, 620);
+  const scale = lerp(small, 1, unfold);
+  if (base.beside) {
+    // Carry around the corner before turning in toward the shared socket.
+    const origin = base.x + Math.sin(base.yaw) * base.size * .88;
+    position.x = lerp(origin, hover.x, smoothstep(age, 525, 940));
+    position.z = lerp(base.z + Math.cos(base.yaw) * base.size * .88, hover.z, smoothstep(age, 100, 540));
+  } else {
+    position.x = lerp(position.x, hover.x, rise);
+    position.z = lerp(position.z, hover.z, rise);
+  }
+  position.y = Math.max(scale * halfHeight, lerp(position.y, hover.y, rise));
+  return { ...load, scale, rise, unfold };
+}
+
 export function approachYaw(base: Station, point: Vector3) {
   if (Math.abs(point.z) >= 3.45) {
     const angle = point.z * base.direction > 0 ? 2.45 : .69;
