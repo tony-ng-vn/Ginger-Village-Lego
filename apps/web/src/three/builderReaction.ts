@@ -1,4 +1,4 @@
-import type { EmoteKind } from '@gingerbread/domain';
+import type { BuilderSlot, EmoteKind } from '@gingerbread/domain';
 import { MathUtils } from 'three';
 
 export interface BuilderReaction {
@@ -6,12 +6,18 @@ export interface BuilderReaction {
   readonly createdAtMs: number;
 }
 
+export interface ActiveEmote extends BuilderReaction {
+  readonly actorSlot: BuilderSlot;
+}
+
+export const reactionDurationMs = 3200;
+
 const rest = { wave: 0, waveSwing: 0, cheer: 0, lift: 0, crouch: 0 };
 const { clamp, smoothstep } = MathUtils;
 
 export function builderReactionAge(reaction: BuilderReaction, now: number) {
   const elapsed = now - reaction.createdAtMs;
-  return elapsed >= 0 && elapsed < 3200 ? elapsed / 1000 : undefined;
+  return elapsed >= 0 && elapsed < reactionDurationMs ? elapsed / 1000 : undefined;
 }
 
 function arc(age: number, start: number, end: number) {

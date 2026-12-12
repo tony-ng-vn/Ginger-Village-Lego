@@ -1,4 +1,5 @@
 import type { BuilderTrack } from './builderTrack';
+import type { ActiveEmote } from './builderReaction';
 import type { LastPress } from './builderGesture';
 import { useLayoutEffect, useMemo } from 'react';
 import { useThree } from '@react-three/fiber';
@@ -61,6 +62,7 @@ export function Pines({ lane = false }: { lane?: boolean }) {
 }
 
 export function WinterClearing({
+  reactions,
   press,
   rear,
   tracks,
@@ -73,6 +75,7 @@ export function WinterClearing({
   isNight,
 }: {
   press: LastPress;
+  reactions: readonly ActiveEmote[];
   rear: boolean;
   tracks: { A: BuilderTrack; B: BuilderTrack };
   redHolding: boolean;
@@ -110,14 +113,11 @@ export function WinterClearing({
           <directionalLight position={[5, 7, 5]} color="#ffdeb0" intensity={0.57} />
         </>
       )}
-      {[-1, 1].map((side) => (
-        <group key={side}>
-          {(side < 0 || paired) && (
-            <CookieBuilder away={away === (side < 0 ? 'A' : 'B')} track={side < 0 ? tracks.A : tracks.B}
-              press={press} rear={rear} partnerHolding={side < 0 ? tealHolding : redHolding}
-              finished={finished} beforeGarden={beforeGarden} />
-          )}
-        </group>
+      {(['A', 'B'] as const).map(slot => (slot === 'A' || paired) && (
+        <CookieBuilder key={slot} away={away === slot} track={tracks[slot]}
+          reaction={reactions.find(e => e.actorSlot === slot)}
+          press={press} rear={rear} partnerHolding={slot === 'A' ? tealHolding : redHolding}
+          finished={finished} beforeGarden={beforeGarden} />
       ))}
     </>
   );

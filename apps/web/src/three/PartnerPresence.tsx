@@ -3,7 +3,7 @@ import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import * as THREE from 'three';
-import type { EmoteKind, GridCoord } from '@gingerbread/domain';
+import type { GridCoord } from '@gingerbread/domain';
 import { useReducedMotion } from '../lib/useReducedMotion';
 import { studToWorldCenter } from './coords';
 
@@ -14,28 +14,12 @@ export interface ActiveSpotPing {
   readonly createdAtMs: number;
 }
 
-export interface ActiveFloatingEmote {
-  readonly emoteId: string;
-  readonly emote: EmoteKind;
-  readonly actorName: string;
-  readonly createdAtMs: number;
-}
-
-const EMOTE_META: Record<EmoteKind, { label: string; bg: string }> = {
-  wave: { label: 'Hi!', bg: '#ffd166' },
-  sparkle: { label: 'Sparkle!', bg: '#a0e7e5' },
-  cheer: { label: 'Yay!', bg: '#ff9ebb' },
-  heart: { label: 'Love it!', bg: '#ff758f' },
-  cocoa: { label: 'Cocoa!', bg: '#d4a373' },
-};
-
 interface PartnerMittensProps {
   cursor: PartnerHand;
   partnerName: string;
-  activeEmotes: readonly ActiveFloatingEmote[];
 }
 
-export function PartnerMittens({ cursor, partnerName, activeEmotes }: PartnerMittensProps) {
+export function PartnerMittens({ cursor, partnerName }: PartnerMittensProps) {
   const groupRef = useRef<THREE.Group>(null);
   const reducedMotion = useReducedMotion();
   const targetPos = useMemo(() => new THREE.Vector3(0, 3.2, 0), []);
@@ -55,7 +39,7 @@ export function PartnerMittens({ cursor, partnerName, activeEmotes }: PartnerMit
     groupRef.current.rotation.y = Math.sin(t * 1.8) * 0.25;
   });
 
-  if (!cursor.grid && !activeEmotes.length) return null;
+  if (!cursor.grid) return null;
 
   return (
     <group ref={groupRef} position={[targetPos.x, targetPos.y, targetPos.z]} raycast={() => null}>
@@ -92,22 +76,6 @@ export function PartnerMittens({ cursor, partnerName, activeEmotes }: PartnerMit
       <Html center position={[0, 0.72, 0]} distanceFactor={18} style={{ pointerEvents: 'none' }}>
         <div className="mitten-name-pill">{partnerName}</div>
       </Html>
-      {activeEmotes.map((em, idx) => {
-        const meta = EMOTE_META[em.emote];
-        return (
-          <Html
-            key={em.emoteId}
-            center
-            position={[0, 1.45 + idx * 0.6, 0]}
-            distanceFactor={16}
-            style={{ pointerEvents: 'none' }}
-          >
-            <div className="floating-emote-badge" style={{ backgroundColor: meta.bg }}>
-              {meta.label}
-            </div>
-          </Html>
-        );
-      })}
     </group>
   );
 }

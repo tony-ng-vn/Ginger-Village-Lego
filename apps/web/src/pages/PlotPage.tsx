@@ -40,7 +40,8 @@ import {
 import { Arrival, InvitationHelp } from '../components/Arrival';
 import { PlotWorkspace } from '../components/PlotWorkspace';
 import { useBursts } from '../lib/bursts';
-import type { ActiveFloatingEmote, ActiveSpotPing } from '../three/PartnerPresence';
+import { reactionDurationMs, type ActiveEmote } from '../three/builderReaction';
+import type { ActiveSpotPing } from '../three/PartnerPresence';
 
 interface PlotPageProps {
   pairKey: string;
@@ -77,7 +78,7 @@ export function PlotPage({
   const [onlineSlots, setOnlineSlots] = useState<readonly BuilderSlot[]>([]);
   const { cursor: partnerCursor, update: setPartnerCursor } = usePartnerHand();
   const [activePings, setActivePings] = useState<ActiveSpotPing[]>([]);
-  const [activeEmotes, setActiveEmotes] = useState<ActiveFloatingEmote[]>([]);
+  const [activeEmotes, setActiveEmotes] = useState<ActiveEmote[]>([]);
 
   // Baking juice & animation timestamps
   const [justPlacedMap, setJustPlacedMap] = useState<MovingBricks>({});
@@ -335,6 +336,11 @@ export function PlotPage({
 
   useEffect(() => {
     if (!plot || !viewerSlot) return;
+    const expiry: Partial<Record<BuilderSlot, ReturnType<typeof setTimeout>>> = {};
+    function stopGestures() {
+      clearTimeout(expiry.A);
+      clearTimeout(expiry.B);
+    }
     const receive = (msg: WsServerMessage) => {
       if (msg.type === 'snapshot') {
         setReconnecting(false);
@@ -367,18 +373,14 @@ export function PlotPage({
           setActivePings((prev) => prev.filter((p) => p.pingId !== ping.pingId));
         }, 4200);
       } else if (msg.type === 'emote') {
-        const actorName =
-          plotRef.current?.builders[msg.actorSlot]?.nickname ?? `Builder ${msg.actorSlot}`;
-        const em: ActiveFloatingEmote = {
-          emoteId: msg.emoteId,
-          emote: msg.emote,
-          actorName,
-          createdAtMs: performance.now(),
-        };
-        setActiveEmotes((prev) => [...prev, em]);
-        setTimeout(() => {
-          setActiveEmotes((prev) => prev.filter((e) => e.emoteId !== em.emoteId));
-        }, 3200);
+        const { actorSlot, emote } = msg;
+        const next = { actorSlot, emote, createdAtMs: performance.now() };
+        setActiveEmotes(prev => [...prev.filter(e => e.actorSlot !== actorSlot), next]);
+        cozyAudio.playReaction(emote, actorSlot);
+        clearTimeout(expiry[actorSlot]);
+        expiry[actorSlot] = setTimeout(() => {
+          setActiveEmotes(prev => prev.filter(e => e !== next));
+        }, reactionDurationMs);
       }
     };
     if (import.meta.env.MODE === 'site') {
@@ -388,6 +390,7 @@ export function PlotPage({
       return () => {
         sendRef.current = null;
         notifyPeer.current = null;
+        stopGestures();
         sync.close();
       };
     }
@@ -449,6 +452,7 @@ export function PlotPage({
     connect();
     return () => {
       disposed = true;
+      stopGestures();
       if (reconnectTimer) clearTimeout(reconnectTimer);
       sendRef.current = null;
       socket?.close();

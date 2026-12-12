@@ -38,6 +38,7 @@ import { FloorStuds, SettledStuds } from './StudParts';
 import { groupStuds } from './studGroups';
 import { BrickMesh } from './BrickMesh';
 import { Html } from '@react-three/drei';
+import type { ActiveEmote } from './builderReaction';
 import { BookCamera, WinterClearing } from './WinterClearing';
 import { LightingRig } from './LightingRig';
 import { Snowfall } from './Snowfall';
@@ -47,7 +48,6 @@ import { SurpriseAnchorPad, SurpriseMesh } from './SurpriseMesh';
 import {
   PartnerMittens,
   SpotPingBeacon,
-  type ActiveFloatingEmote,
   type ActiveSpotPing,
 } from './PartnerPresence';
 import { gridToWorldCenter, studToWorldCenter, worldToGridCell, type SceneFrame } from './coords';
@@ -82,7 +82,7 @@ export interface PlotSceneProps {
   partnerCursor: PartnerHand | null;
   partnerName: string;
   activePings: readonly ActiveSpotPing[];
-  activeEmotes: readonly ActiveFloatingEmote[];
+  activeEmotes: readonly ActiveEmote[];
   selectedSurpriseAnchorId: string | null;
   onPlaceGuidedTarget: (target: BlueprintTarget) => void;
   onPlaceFreeRemixBrick: (spot: DecorationSpot) => void;
@@ -375,6 +375,7 @@ export function PlotScene({
       <BookCamera space={space} joining={heart.frame?.joining} section={view.section}
         rear={view.rear} decorating={Boolean(selectedBrickKind)} />
       <WinterClearing
+        reactions={activeEmotes}
         tracks={grips}
         press={press}
         rear={view.rear}
@@ -552,14 +553,13 @@ export function PlotScene({
           );
         })}
 
-      {/* Live Partner Presence: Floating Mittens, Spot Pings, & Emotes */}
       {mode === 'free_remix' && partnerCursor?.grid && !partnerCursor.targetId && partnerCursor.brickKind && (
         <DecorationHand slot={partnerCursor.slot} pose={grips[partnerCursor.slot]} grid={partnerCursor.grid}
           kind={partnerCursor.brickKind} color={partnerCursor.colorVariant}
           rotation={partnerCursor.rotation} night={isNight} name={partnerName} />
       )}
-      {partnerCursor && !heart.frame && !partnerCursor.targetId && !partnerCursor.brickKind && (
-        <PartnerMittens cursor={partnerCursor} partnerName={partnerName} activeEmotes={activeEmotes} />
+      {partnerCursor?.grid && !heart.frame && !partnerCursor.targetId && !partnerCursor.brickKind && (
+        <PartnerMittens cursor={partnerCursor} partnerName={partnerName} />
       )}
       {activePings.map((ping) => (
         <SpotPingBeacon key={ping.pingId} ping={ping} />
