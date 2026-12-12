@@ -31,6 +31,25 @@ it('keeps both simultaneous placements and lets a browser catch up after reconne
     expect(idle.data.messages).toEqual([
       expect.objectContaining({ type: 'presence_update', onlineSlots: ['A', 'B'] }),
     ]);
+    const cursor = {
+      brickKind: 'butter_brick', targetId: 'piece_4_0_4', rotation: 0, grid: { x: 4, y: 0, z: 4 },
+      carry: { grip: 'drag', points: [[-2.5, 1.25, 3], [0, 2, 4]] },
+    };
+    const share = async (carry: unknown) => {
+      await sync({ slot: 'A', after: 0, heartbeat: true, hand: { cursor: { ...cursor, carry } } });
+      const peer = await sync({ slot: 'B', after: 0, version: initial.data.version });
+      expect(peer.data.messages).toHaveLength(1);
+      const presence = peer.data.messages.find(m => m.type === 'presence_update');
+      return presence?.cursors.A;
+    };
+    expect(await share(cursor.carry)).toMatchObject(cursor);
+    // Discard the whole path if it could push a hand outside the playable scene.
+    expect(await share({ grip: 'drag', points: [[0, 2, 3], [999, 0, 1]] })).not.toHaveProperty('carry');
+    expect(await share({ grip: 'drag', points: Array(100).fill([0, 1, 0]) })).not.toHaveProperty('carry');
+    expect(await share({ grip: 'snap', points: [[0, 1, 0]] })).not.toHaveProperty('carry');
+    await sync({ slot: 'A', after: 0, heartbeat: true, hand: { cursor: null } });
+    const released = await sync({ slot: 'B', after: 0, version: initial.data.version });
+    expect(released.data.messages[0]).toMatchObject({ cursors: {} });
     const moves = await Promise.all(getStageTargets(1).slice(0, 2).map(t =>
       httpJson(baseUrl, path + '/commands', {
         body: {
