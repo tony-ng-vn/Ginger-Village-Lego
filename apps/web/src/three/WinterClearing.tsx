@@ -6,64 +6,11 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { CookieBuilder } from './CookieBuilder';
 import { DioramaCamera } from './DioramaCamera';
 
-const snow = '#fff9ed';
+import { Garland, Lantern } from './Lanterns';
+import { Fir } from './Fir';
+import { Snowbanks } from './Valley';
+
 const pine = '#204649';
-const cocoa = '#633323';
-function Block({
-  at,
-  size,
-  color,
-  glow = 0,
-}: {
-  at: [number, number, number];
-  size: [number, number, number];
-  color: string;
-  glow?: number;
-}) {
-  return (
-    <mesh position={at} castShadow={!glow} receiveShadow>
-      <boxGeometry args={size} />
-      <meshStandardMaterial color={color} emissive={color} emissiveIntensity={glow} />
-    </mesh>
-  );
-}
-
-// One soft falloff shared by the lantern glass and the tiny bulbs on the string.
-export const glowMap = (() => {
-  const pixels = new Uint8Array(64 * 64 * 4).fill(255);
-  for (let i = 0; i < 64 * 64; i++) {
-    const radius = Math.hypot(i % 64 - 31.5, Math.floor(i / 64) - 31.5) / 32;
-    pixels[i * 4 + 3] = 255 * Math.max(0, 1 - radius) ** 2;
-  }
-  const map = new THREE.DataTexture(pixels, 64, 64);
-  map.magFilter = THREE.LinearFilter;
-  map.needsUpdate = true;
-  return map;
-})();
-
-function Glow({ color, size }: { color: string; size: number }) {
-  return (
-    <sprite scale={[size, size, 1]} raycast={() => null}>
-      <spriteMaterial map={glowMap} color={color} transparent blending={THREE.AdditiveBlending}
-        depthWrite={false} toneMapped={false} opacity={0.68} />
-    </sprite>
-  );
-}
-
-function Lamp({ x, z }: { x: number; z: number }) {
-  return (
-    <group position={[x, -0.67, z]}>
-      <Block at={[0, 1.4, 0]} size={[0.17, 2.8, 0.17]} color={pine} />
-      <Block at={[0, 0.25, 0]} size={[0.48, 0.5, 0.48]} color={cocoa} />
-      <Block at={[0, 2.63, 0]} size={[0.68, 0.15, 0.68]} color={pine} />
-      <Block at={[0, 3.04, 0]} size={[0.51, 0.7, 0.51]} color="#ffb53d" glow={1.6} />
-      <Block at={[0, 3.44, 0]} size={[0.81, 0.15, 0.81]} color={pine} />
-      <Block at={[0, 3.59, 0]} size={[0.63, 0.16, 0.63]} color={snow} />
-      <group position={[0, 3.04, 0.3]}><Glow size={2.2} color="#ffb43f" /></group>
-      <pointLight position={[0, 2.42, 0]} color="#ffac45" intensity={23} distance={5} />
-    </group>
-  );
-}
 
 // Bake the evergreen rings into one static mesh to keep the clearing cheap on phones.
 export function Pines({ lane = false }: { lane?: boolean }) {
@@ -110,45 +57,6 @@ export function Pines({ lane = false }: { lane?: boolean }) {
   );
 }
 
-function Garland() {
-  const cord = useMemo(() => new THREE.QuadraticBezierCurve3(
-    new THREE.Vector3(-7.3, 2.18, -9.2), new THREE.Vector3(0, -.94, -9.2),
-    new THREE.Vector3(7.3, 2.18, -9.2),
-  ), []);
-  const lanterns = useMemo(() => {
-    const colors = ['#fa4740', '#ffbf38', '#0ee5b8', '#ffb02f'];
-    return Array.from({ length: 17 }, (_, i) => ({
-      position: cord.getPoint((i + 1) / 18), color: colors[i % 4]!,
-    }));
-  }, [cord]);
-  const bulbs = useMemo(() => mergeGeometries(lanterns.map(({ position, color }) => {
-    const bulb = new THREE.SphereGeometry(.124, 10, 8);
-    const tint = new THREE.Color(color).multiplyScalar(1.9);
-    const count = bulb.getAttribute('position').count;
-    const colors = new THREE.BufferAttribute(new Float32Array(count * 3), 3);
-    for (let i = 0; i < count; i++) colors.setXYZ(i, tint.r, tint.g, tint.b);
-    bulb.setAttribute('color', colors);
-    return bulb.scale(1, 1.4, 1).translate(position.x, position.y - .16, position.z);
-  })), [lanterns]);
-
-  return (
-    <group>
-      <mesh>
-        <tubeGeometry args={[cord, 24, .025, 6, false]} />
-        <meshStandardMaterial color={pine} />
-      </mesh>
-      <mesh geometry={bulbs}>
-        <meshBasicMaterial vertexColors toneMapped={false} />
-      </mesh>
-      {lanterns.map(({ position, color }) => (
-        <group key={position.x} position={[position.x, position.y - .16, position.z + .11]}>
-          <Glow size={1.24} color={color} />
-        </group>
-      ))}
-    </group>
-  );
-}
-
 export function WinterClearing({
   press,
   rear,
@@ -170,12 +78,24 @@ export function WinterClearing({
 }) {
   return (
     <>
-      <mesh position={[0, -0.68, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-        <circleGeometry args={[70, 64]} />
-        <meshStandardMaterial color={isNight ? '#c2dbff' : '#9cbddb'} />
-      </mesh>
-      <Pines />
-      <Garland />
+      <Snowbanks />
+      <group rotation={[0, rear ? Math.PI : 0, 0]}>
+        <Garland press={press} />
+        {[-1, 1].map(side => (
+          <group key={side}>
+            <group position={[side * 4.98, 0, -5.8]}>
+              <Lantern />
+              <pointLight position={[0, 2.15, .17]} color="#ff9d38" intensity={25} distance={6.2} />
+            </group>
+            <group position={[side * 6.8, .03, -7.3]}><Fir height={5.6} /></group>
+            <group position={[side * 4.05, .09, -8.9]}><Fir height={3.39} /></group>
+            <group position={[side * 8.87, .32, -2.72]}><Fir height={5.86} /></group>
+            <group position={[side * 9.22, .44, 1.31]}><Fir height={3.67} /></group>
+            <group position={[side * 9.4, .35, 5.6]}><Fir height={6.85} /></group>
+          </group>
+        ))}
+      </group>
+      <pointLight position={[1.2, 5.25, 8.75]} color="#ffb674" intensity={isNight ? 44 : 26} distance={14} />
       {finished && isNight && (
         <>
           <pointLight position={[0, 2.3, 6.9]} color="#ffa144" intensity={35} distance={7.5} />
@@ -185,8 +105,6 @@ export function WinterClearing({
       )}
       {[-1, 1].map((side) => (
         <group key={side}>
-          <Lamp x={9.35 * side} z={4.5} />
-          <Lamp x={7.3 * side} z={-9.2} />
           {(side < 0 || paired) && (
             <CookieBuilder side={side} holding={side < 0 ? redHolding : tealHolding}
               press={press} rear={rear} partnerHolding={side < 0 ? tealHolding : redHolding}
@@ -201,24 +119,24 @@ export function WinterClearing({
 // Keep the active studs between the header and the book, including after a phone turns.
 export function BookCamera({ section, rear = false, heart = false }: { section: number; rear?: boolean; heart?: boolean }) {
   const { camera, size } = useThree();
-  const height = section === 1 ? 0.65 : section === 2 ? 1.85 : section === 3 ? 4.35 : 2.62;
+  const height = section === 1 ? 0.65 : section === 2 ? 1.85 : section === 3 ? 4.15 : 3.29;
   const aspect = size.width / size.height;
   const distance = Math.max(
-    section === 1 ? 17 : section === 2 ? 19 : section === 3 ? 22 : 29,
-    (section <= 2 ? 15 : section === 3 ? 19 : 23.5) / aspect,
+    section === 1 ? 19 : section === 2 ? 20.7 : section === 3 ? 22 : 29,
+    (section <= 2 ? 15.9 : section === 3 ? 19 : 23.5) / aspect,
     (section > 3 ? 20 : 11) / (1 - Math.min(0.54, (size.height <= 560 ? 135 : 232) / size.height)),
   );
   useLayoutEffect(() => {
     if (!(camera instanceof THREE.PerspectiveCamera)) return;
-    const pitch = section === 1 ? .83 : section === 2 ? .76 : section === 3 ? .64 : .42;
-    const yaw = (section === 1 ? .075 : section === 2 ? .22 : .35) + (rear ? Math.PI : 0);
+    const pitch = section === 1 ? .715 : section === 2 ? .648 : section === 3 ? .54 : .375;
+    const yaw = (section === 1 ? .048 : section === 2 ? .22 : .35) + (rear ? Math.PI : 0);
     camera.position.setFromSphericalCoords(distance, Math.PI / 2 - pitch, yaw);
     camera.position.y += height;
     camera.setViewOffset(
       size.width,
       size.height,
       0,
-      Math.min(52, size.height * 0.065),
+      Math.min(54, size.height * (section < 3 ? .042 : .064)),
       size.width,
       size.height,
     );

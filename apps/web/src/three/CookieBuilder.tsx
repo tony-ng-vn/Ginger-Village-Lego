@@ -87,8 +87,8 @@ export function CookieBuilder({ side, finished, beforeGarden, holding, partnerHo
   const elapsed = useRef(0);
   const reduced = useReducedMotion();
   const beside = useThree(state => state.size.width >= state.size.height * 1.14) && beforeGarden;
-  const x = beside ? 5.68 : beforeGarden ? 2.96 : 4.7;
-  const z = beside ? -side * 1.68 + 1.24 : beforeGarden ? 5.98 : 6.95;
+  const x = beside ? 5.68 : beforeGarden ? 3.25 : 4.7;
+  const z = beside ? -side * 1.68 + 1.24 : beforeGarden ? 6.41 : 6.95;
   const suit = clothes[side < 0 ? 0 : 1];
   const tilt = beforeGarden ? -.55 : -.24;
   const scale = beforeGarden ? 1.47 : finished ? .89 : 1.12;

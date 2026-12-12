@@ -1,5 +1,6 @@
-import { useLayoutEffect, useMemo, useRef } from 'react';
+import { Suspense, useLayoutEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
+import { Valley } from './Valley';
 import * as THREE from 'three';
 
 interface LightingRigProps {
@@ -24,7 +25,7 @@ const NIGHT_DIR_COLOR = new THREE.Color('#b3ceff');
 
 export function LightingRig({ evening, isNight, hearthPosition = null, centerX = 0, centerZ = 0, movingShadows = false }: LightingRigProps) {
   const { scene, gl } = useThree();
-  const nightMixRef = useRef(isNight ? 1 : evening ? .38 : 0);
+  const nightMixRef = useRef(isNight ? 1 : evening ? .6 : 0);
   const hemiRef = useRef<THREE.HemisphereLight>(null);
   const dirRef = useRef<THREE.DirectionalLight>(null);
   const fillRef = useRef<THREE.DirectionalLight>(null);
@@ -69,7 +70,7 @@ export function LightingRig({ evening, isNight, hearthPosition = null, centerX =
 
   useFrame(({ clock, camera }, rawDelta) => {
     const delta = Math.min(rawDelta, 0.08);
-    const target = isNight ? 1 : evening ? .38 : 0;
+    const target = isNight ? 1 : evening ? .6 : 0;
     // Smooth ~600ms Day <-> Cozy Night transition
     const step = reduced ? 1 : 1 - Math.exp(-delta * 5.2);
     nightMixRef.current += (target - nightMixRef.current) * step;
@@ -89,16 +90,17 @@ export function LightingRig({ evening, isNight, hearthPosition = null, centerX =
     if (hemiRef.current) {
       hemiRef.current.color.copy(DAY_HEMI_SKY).lerp(NIGHT_HEMI_SKY, m);
       hemiRef.current.groundColor.copy(DAY_HEMI_GROUND).lerp(NIGHT_HEMI_GROUND, m);
-      hemiRef.current.intensity = THREE.MathUtils.lerp(1.42, 0.82, m);
+      hemiRef.current.intensity = evening ? 1.15 : THREE.MathUtils.lerp(1.42, 0.82, m);
     }
 
     if (dirRef.current) {
-      dirRef.current.color.copy(DAY_DIR_COLOR).lerp(NIGHT_DIR_COLOR, m);
-      dirRef.current.intensity = THREE.MathUtils.lerp(1.95, 0.84, m);
+      if (evening) dirRef.current.color.set('#ffe0bb');
+      else dirRef.current.color.copy(DAY_DIR_COLOR).lerp(NIGHT_DIR_COLOR, m);
+      dirRef.current.intensity = evening ? 3.1 - m * 1.5 : THREE.MathUtils.lerp(1.95, 0.84, m);
     }
 
     if (fillRef.current) {
-      fillRef.current.intensity = THREE.MathUtils.lerp(0.88, 0.55, m);
+      fillRef.current.intensity = evening ? 1.44 : THREE.MathUtils.lerp(0.88, 0.55, m);
     }
 
     if (starsMatRef.current) {
@@ -117,6 +119,7 @@ export function LightingRig({ evening, isNight, hearthPosition = null, centerX =
     <>
       <fog attach="fog" args={[isNight ? '#354873' : '#ffe4c9', 42, 130]} />
       <primitive object={focus} position={[centerX, 2, centerZ]} />
+      {evening ? <Suspense fallback={null}><Valley /></Suspense> : (
       <mesh ref={sky} raycast={() => null} renderOrder={-1}>
         <sphereGeometry args={[140, 32, 20]} />
         <shaderMaterial
@@ -140,6 +143,7 @@ export function LightingRig({ evening, isNight, hearthPosition = null, centerX =
           `}
         />
       </mesh>
+      )}
       <hemisphereLight ref={hemiRef} args={['#e0f3ff', '#ffd8c1', 1.15]} />
       <directionalLight
         ref={dirRef}
@@ -175,7 +179,7 @@ export function LightingRig({ evening, isNight, hearthPosition = null, centerX =
           decay={1.8}
         />
       )}
-      <points position={[centerX, 0, 0]} geometry={starGeo} raycast={() => null}>
+      {!evening && <points position={[centerX, 0, 0]} geometry={starGeo} raycast={() => null}>
         <pointsMaterial
           ref={starsMatRef}
           color="#fff4cc"
@@ -185,7 +189,7 @@ export function LightingRig({ evening, isNight, hearthPosition = null, centerX =
           opacity={isNight ? 0.9 : 0}
           depthWrite={false}
         />
-      </points>
+      </points>}
     </>
   );
 }

@@ -21,7 +21,6 @@ import {
   type StageNumber,
   type SurpriseAnchor,
 } from '@gingerbread/domain';
-import { getPixelTexture } from '../lib/pixelTextures';
 import { HeartWindow } from './HeartWindow';
 import type { useHeartPage } from '../lib/useHeartPage';
 import { CarriedBrick, DecorationHand, firstTouch, type Hand } from './CarriedBrick';
@@ -113,10 +112,6 @@ function PlotBaseplate({
   onHoverCell: (grid: GridCoord | null) => void;
   onClickCell: (grid: GridCoord) => void;
 }) {
-  const snowTex = useMemo(
-    () => getPixelTexture('snow_ground', '#E2EEFC', '#D6E6F9', '#F5F9FF', 4, 4),
-    [],
-  );
   const [hoverCell, setHoverCell] = useState<GridCoord | null>(null);
 
   const active = showFreeRemixCursor || pointing;
@@ -142,7 +137,7 @@ function PlotBaseplate({
 
   return (
     <group>
-      {/* Raised 16x16 Plot diorama baseplate */}
+      {/* The original square stays available for free placement under the snow. */}
       <mesh
         position={[0, -0.32, 0]}
         receiveShadow
@@ -151,13 +146,7 @@ function PlotBaseplate({
         onClick={handleClick}
       >
         <boxGeometry args={[PLOT_GRID_SIZE, 0.64, PLOT_GRID_SIZE]} />
-        <meshStandardMaterial map={snowTex} roughness={0.84} />
-      </mesh>
-
-      {/* Cozy gingerbread wooden diorama plinth trim */}
-      <mesh position={[0, -0.5, 0]} receiveShadow raycast={() => null}>
-        <boxGeometry args={[PLOT_GRID_SIZE + 0.5, 0.34, PLOT_GRID_SIZE + 0.5]} />
-        <meshStandardMaterial color="#7a411e" roughness={0.82} />
+        <meshBasicMaterial colorWrite={false} depthWrite={false} />
       </mesh>
 
       {showGrid && <FloorStuds />}
@@ -294,11 +283,11 @@ export function PlotScene({
       style={{ width: '100%', height: '100%' }}
     >
       <LightingRig evening
-        isNight={isNight || Boolean(heart.frame?.joining)}
+        isNight={isNight || heart.lit || Boolean(heart.frame?.joining)}
         hearthPosition={hearthPos}
         movingShadows={Boolean(heart.frame || guidedTarget || partnerCursor?.grid || activeEmotes.length || Object.keys(justPlacedMap).length)}
       />
-      <Snowfall count={220} spreadX={34} spreadZ={34} height={22} isNight={isNight} />
+      <Snowfall count={355} spreadX={33} spreadZ={30} height={22} isNight={isNight} />
       <BookCamera heart={Boolean(heart.frame)} section={mode === 'free_remix' ? 5 : stage} rear={rear} />
       <WinterClearing
         press={press}
@@ -307,7 +296,7 @@ export function PlotScene({
         tealHolding={Boolean(viewerSlot === 'B' ? guidedTarget : partnerPiece)}
         paired={paired}
         beforeGarden={stage <= 3 && mode === 'guided'}
-        isNight={isNight}
+        isNight={isNight || heart.lit}
         finished={mode === 'free_remix'}
       />
 
