@@ -1,6 +1,6 @@
 import { RoomUpdates } from './roomUpdates';
 import { handLink } from './handLink';
-import type { BuilderSlot, HandSignal, WsClientMessage, WsServerMessage } from '@gingerbread/domain';
+import type { BuilderCursorState, BuilderSlot, HandSignal, WsClientMessage, WsServerMessage } from '@gingerbread/domain';
 
 type Cursor = Extract<WsClientMessage, { type: 'cursor_move' }>;
 type Gesture = Extract<WsServerMessage, { type: 'spot_ping' | 'emote' }>;
@@ -41,8 +41,13 @@ export function browserSync(
   let lastPoll = 0;
   let fastChecksUntil = 0;
   let peerSession: string | undefined;
-  let partnerHolding = false;
-  let inTransit = false;
+  let partner: BuilderCursorState | null = null;
+  let placing: {
+    target: string;
+    checking?: AbortController;
+    saved?: boolean;
+    released?: ReturnType<typeof setTimeout>;
+  } | undefined;
   let release: ReturnType<typeof setTimeout> | undefined;
   let refreshPending = false;
 
@@ -57,7 +62,15 @@ export function browserSync(
     active?.abort('offline');
   }
 
-  function refresh() {
+  function refresh(hint: 'refresh' | 'placing' = 'refresh') {
+    if (stopped || suspended) return;
+    if (hint === 'placing') {
+      if (!partner?.targetId || !partner.carry || !link?.connected) return;
+      // Give the write a short head start while its receipt travels back.
+      placing = { target: partner.targetId };
+      if (!failures) schedule(Math.max(12, lastPoll + 65 - Date.now()));
+      return;
+    }
     refreshPending = true;
     if (!failures) schedule(Math.max(0, lastPoll + 65 - Date.now()));
   }
@@ -93,30 +106,34 @@ export function browserSync(
     if (stopped) return;
     peerAway = away;
     paired = !away;
+    const previous = partner;
+    partner = hand;
+    const press = placing;
+    placing = undefined;
+    cancelRelease();
     if (away) {
-      cancelRelease();
-      partnerHolding = inTransit = false;
       receive({ type: 'presence_update', onlineSlots: [slot], cursors: {} });
       return;
     }
-    // An empty hand can mean either a save or a cancellation. Check the room
-    // before changing the house, even if an older request is already on its way.
-    cancelRelease();
-    if (partnerHolding && !hand) {
-      // A read started before the release may not include the saved brick.
-      if (reading) active?.abort('superseded');
-      refresh();
+    if (previous && !hand && !press?.saved) {
+      // Keep the pose across the read. A release can also be a cancellation.
+      if (previous.targetId && previous.carry) {
+        release = setTimeout(() => {
+          if (reading && active && press?.checking === active) {
+            active.abort('superseded');
+            refresh();
+          }
+          finishRelease();
+        }, 550);
+      }
+      if (active && press?.checking === active) {
+        press.released = release;
+      } else {
+        if (reading) active?.abort('superseded');
+        refresh();
+      }
+      if (release !== undefined) return;
     }
-    partnerHolding = Boolean(hand);
-    if (inTransit && !hand) {
-      // Hold the last pose across the read so the loose brick cannot flash back
-      // into the snow. A stalled request must not leave it there indefinitely.
-      inTransit = false;
-      release = setTimeout(finishRelease, 550);
-      return;
-    }
-    // A tap can save before the builder has taken the first step of a drag.
-    inTransit = Boolean(hand?.targetId && hand.carry);
     receive({ type: 'presence_update', onlineSlots: ['A', 'B'], cursors: hand ? { [other]: hand } : {} });
   }, refresh, (emoteId, emote) => {
     if (stopped || suspended) return;
@@ -156,12 +173,15 @@ export function browserSync(
     const sentGesture = gesture;
     if (lastPing && Date.now() - Date.parse(lastPing.createdAt) > 3000) lastPing = null;
     const releasing = release;
+    const press = placing;
+    if (press) press.checking = controller;
     const heartbeat = sending !== sent || Date.now() >= nextHeartbeat;
     reading = !heartbeat;
     try {
       const result = await checkRoom({
         slot, after, version, changes: updates.ready || undefined, revision: updates.revision,
-        heartbeat, session: link?.signal.id,
+        heartbeat,
+        ...(link?.connected && peerSession ? { direct: peerSession } : { session: link?.signal.id }),
         hand: heartbeat ? { cursor: pending?.pose ?? cursor, gesture: sentGesture ?? lastPing, signal: link?.signal } : undefined,
       }, { signal: controller.signal });
       if (!result.ok) throw new Error('Room unavailable');
@@ -193,11 +213,14 @@ export function browserSync(
         }
         if (message.type === 'snapshot' || message.type === 'event_applied') {
           after = message.plot.latestSeq;
+          if (press) press.saved = message.plot.placedBricks.some(
+            b => b.placedBy === other && b.targetId === press.target);
         } else if (message.type === 'presence_update') {
           // Room reads can arrive long after the direct channel has moved on.
           if (link?.connected) continue;
           cancelRelease();
-          partnerHolding = inTransit = false;
+          partner = null;
+          placing = undefined;
           const key = JSON.stringify(message);
           if (key === lastPresence) continue;
           lastPresence = key;
@@ -222,6 +245,10 @@ export function browserSync(
       clearTimeout(timeout);
       active = null;
       reading = false;
+      if (press?.released !== undefined) {
+        if (!press.saved) refreshPending = true;
+        else if (release === press.released) finishRelease();
+      }
       const busy = sent !== revision || refreshPending;
       const fallback = Date.now() < fastChecksUntil ? 65 : paired ? 190 : 460;
       const interval = lift ? 0 : busy ? 65 : link?.connected ? 1100 : fallback;
@@ -233,6 +260,7 @@ export function browserSync(
   function pause() {
     if (suspended || stopped) return;
     suspended = true;
+    placing = undefined;
     lift = undefined;
     clearTimeout(timer);
     due = Infinity;
@@ -278,7 +306,7 @@ export function browserSync(
   resume();
 
   return {
-    notify: () => link?.notify(),
+    notify: (hint?: 'placing') => link?.notify(hint),
     send(message: WsClientMessage) {
       if (message.type === 'cursor_move') {
         if (JSON.stringify(cursor) === JSON.stringify(message)) return;

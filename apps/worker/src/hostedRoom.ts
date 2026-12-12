@@ -94,7 +94,7 @@ function readHand(slot: BuilderSlot, value: unknown): Hand {
 export async function syncBrowser(request: Request, env: Env, id: string) {
   const body = await request.json<{
     slot: BuilderSlot; after: number; changes?: boolean; revision?: number;
-    session?: string; version?: string; heartbeat?: boolean; hand?: unknown;
+    session?: string; direct?: string; version?: string; heartbeat?: boolean; hand?: unknown;
   }>()
     .catch(() => null);
   const slot = body?.slot;
@@ -128,10 +128,14 @@ export async function syncBrowser(request: Request, env: Env, id: string) {
   }
   const partner: Hand | null = peer ? JSON.parse(peer.hand_json) : null;
   const onlineSlots: BuilderSlot[] = partner ? ['A', 'B'] : [slot];
-  messages.push({
-    type: 'presence_update', onlineSlots,
-    cursors: partner?.cursor ? { [other]: partner.cursor } : {},
-  });
+  // A connected pair already exchanges poses. A new tab needs the full handshake again.
+  const direct = typeof body.direct === 'string' && body.direct === partner?.signal?.id;
+  if (!direct) {
+    messages.push({
+      type: 'presence_update', onlineSlots,
+      cursors: partner?.cursor ? { [other]: partner.cursor } : {},
+    });
+  }
   if (partner?.gesture && Date.now() - Date.parse(partner.gesture.createdAt) < 4500) {
     messages.push(partner.gesture);
   }
@@ -148,7 +152,7 @@ export async function syncBrowser(request: Request, env: Env, id: string) {
         : { type: 'snapshot', plot, onlineSlots });
     }
   }
-  const offer = partner?.signal;
+  const offer = direct ? undefined : partner?.signal;
   const signal = offer && offer.to !== body.session ? { id: offer.id } : offer;
   return jsonResponse(request, env, { version: room.etag, messages, signal }, privacy);
 }

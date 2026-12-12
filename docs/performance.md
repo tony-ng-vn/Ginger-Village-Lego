@@ -252,3 +252,31 @@ The 50 complete books per batch alternate which partner starts each pair.
 The book checks each pair in either order before using the number of pairs as the page.
 A missing earlier brick, decoration or classic house still uses the full lookup.
 Room storage, rendering and partner latency are outside these timings.
+
+## Seeing a partner finish a move
+
+Repeat the `hosted build 115` runs above with 0 and 80 ms of added HTTP round trip time.
+These fixed measurements used Chrome 158 on an M4 Pro, starting at 5748de2.
+The two browser contexts use a real local data channel without the extra delay.
+Only HTTP gets the extra wait.
+A carrier network can delay both.
+
+| Extra HTTP time | Median to next step in both windows | 95th percentile | Room checks | Check traffic in bytes |
+| --- | ---: | ---: | ---: | ---: |
+| 0 ms, before | 26.0 ms | 31.2 ms | 262 | 438,035 |
+| 0 ms, after | 21.7 ms | 25.6 ms | 257 | 386,593 |
+| 80 ms, before | 180.7 ms | 186.4 ms | 266 | 454,223 |
+| 80 ms, after | 102.8 ms | 104.9 ms | 265 | 402,510 |
+
+The timer starts at the later placement click and stops when both builders can pick up the next pair.
+It leaves out the shared heart and last page.
+The hand cue starts a read as the other browser submits its move.
+It carries no brick data.
+A slow write can still require another check when the hand opens.
+Only a reply with the expected piece and builder can skip that check.
+
+The first experiment cut the wait to 103.7 ms with 80 ms added, but check traffic grew to 468,311 bytes.
+The room was echoing poses that a connected browser ignores.
+The final version omits the old pose and unchanged session ID when the device names its current direct partner.
+A different session still receives the normal handshake and the room always passes on fresh clues.
+The phone tests delay a real command receipt, close the link during a move and switch apps with a brick in hand.

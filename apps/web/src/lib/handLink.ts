@@ -50,7 +50,7 @@ function gather(pc: RTCPeerConnection) {
 }
 
 export function handLink(invitation: string, slot: BuilderSlot, changed: () => void,
-  show: (hand: BuilderCursorState | null, away?: boolean) => void, refresh: () => void,
+  show: (hand: BuilderCursorState | null, away?: boolean) => void, refresh: (hint: 'refresh' | 'placing') => void,
   receiveEmote: (emoteId: string, emote: EmoteKind) => void) {
   if (typeof RTCPeerConnection === 'undefined' || !crypto.subtle || !crypto.randomUUID) return;
   const other = slot === 'A' ? 'B' : 'A';
@@ -113,10 +113,10 @@ export function handLink(invitation: string, slot: BuilderSlot, changed: () => v
   }
 
   // Only a hint to fetch. Neither the action nor private room contents travel here.
-  function notify() {
+  function notify(hint: 'refresh' | 'placing' = 'refresh') {
     if (away || channel?.readyState !== 'open' || channel.bufferedAmount >= 2048) return;
     try {
-      channel.send('refresh');
+      channel.send(hint);
     } catch {
       retry();
     }
@@ -142,7 +142,7 @@ export function handLink(invitation: string, slot: BuilderSlot, changed: () => v
     };
     stream.onmessage = ({ data }) => {
       if (pc !== connection || typeof data !== 'string' || data.length > 2048) return;
-      if (data === 'refresh') return refresh();
+      if (data === 'refresh' || data === 'placing') return refresh(data);
       const sleeping = data === 'away';
       let packet;
       try { packet = sleeping ? null : JSON.parse(data); } catch { return; }

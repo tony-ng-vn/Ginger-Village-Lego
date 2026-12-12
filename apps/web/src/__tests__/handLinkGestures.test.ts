@@ -126,3 +126,41 @@ it('delivers partner emotes once across the hand link and older server replies w
     sync.close();
   }
 });
+
+it.each([
+  { reply: 'matched', reads: 1 },
+  { reply: 'other piece', reads: 2 },
+  { reply: 'canceled', reads: 2 },
+])('trusts only the room when a release crosses a read and the reply is $reply', async ({ reply, reads }) => {
+  const seen: (string | null)[] = [];
+  const { sync, stream } = await openHandLink(message => {
+    if (message.type === 'presence_update') seen.push(message.cursors.B?.targetId ?? null);
+    if (message.type === 'snapshot') seen.push(...message.plot.placedBricks.map(b => b.targetId));
+  });
+  try {
+    const cursor = {
+      type: 'cursor_move', grid: { x: 5, y: 1, z: 4 }, targetId: 'pane',
+      carry: { grip: 'aligned', points: [[5, 1, 4]] },
+    };
+    stream.onmessage({ data: JSON.stringify(cursor) });
+    await vi.advanceTimersByTimeAsync(100);
+    let requests = 0;
+    vi.stubGlobal('fetch', async () => {
+      const targetId = ++requests === 1 && reply === 'other piece' ? 'floor' : 'pane';
+      const placedBricks = reply === 'canceled' ? [] : [{ targetId, placedBy: 'B' }];
+      await new Promise(resolve => setTimeout(resolve, 90));
+      return Response.json({ messages: [{ type: 'snapshot', plot: { latestSeq: requests, placedBricks } }] });
+    });
+    stream.onmessage({ data: 'placing' });
+    await vi.advanceTimersByTimeAsync(50);
+    expect(requests).toBe(1);
+    stream.onmessage({ data: 'null' });
+    expect(seen).toEqual(['pane']);
+    await vi.advanceTimersByTimeAsync(400);
+    expect(requests).toBe(reads);
+    expect(seen).toEqual(reply === 'canceled' ? ['pane', null] :
+      reply === 'matched' ? ['pane', 'pane', null] : ['pane', 'floor', 'pane', null]);
+  } finally {
+    sync.close();
+  }
+});

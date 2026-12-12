@@ -207,6 +207,51 @@ if (process.env.GINGER_HOSTED === '1') {
     }
   });
 
+  test('the partner sees a saved piece even if the placing phone is still waiting for its receipt', async ({ browser, request }) => {
+    const left = await browser.newPage(phone);
+    const right = await browser.newPage(phone);
+    let confirm!: () => void;
+    let unlock!: () => void;
+    const saved = new Promise<void>(resolve => { confirm = resolve; });
+    const delayed = new Promise<void>(resolve => { unlock = resolve; });
+    try {
+      await joinPair(request, left, right, true);
+      await left.getByTestId('pick-brick').tap();
+      await expect(right.getByText('Lena has a piece in hand.')).toBeVisible();
+      await left.route('**/commands', async route => {
+        const reply = await route.fetch();
+        expect(reply.ok()).toBe(true);
+        confirm();
+        await delayed;
+        await route.fulfill({ response: reply });
+      });
+      await left.route('**/sync', async route => {
+        await delayed;
+        await route.continue();
+      });
+      // Start just after an idle read, with the next one more than a second away.
+      await right.waitForResponse(response => response.url().endsWith('/sync') &&
+        !response.request().postDataJSON().heartbeat);
+      await right.route('**/sync', async route => {
+        await saved;
+        await route.continue();
+      });
+      await left.getByTestId('place-brick').tap();
+      await saved;
+      await expect(right.getByText('Lena is ready.')).toBeVisible({ timeout: 700 });
+      unlock();
+      await expect(left.getByTestId('waiting')).toBeVisible();
+      await right.getByTestId('pick-brick').tap();
+      await right.getByTestId('place-brick').tap();
+      for (const page of [left, right]) await expect(page.getByTestId('book-step')).toHaveText('Step 2 of 115');
+    } finally {
+      unlock();
+      confirm();
+      await Promise.all([left, right].map(page => page.unrouteAll({ behavior: 'wait' })));
+      await Promise.all([left.context().close(), right.context().close()]);
+    }
+  });
+
   test('a phone sees the new placement while an older room read is stalled', async ({ browser, request }) => {
     const left = await browser.newPage(phone);
     const right = await browser.newPage(phone);

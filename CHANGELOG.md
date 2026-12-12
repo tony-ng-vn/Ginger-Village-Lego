@@ -1,5 +1,19 @@
 # Changelog
 
+## v0.32.18
+
+2026-12-12
+
+**Building together**
+
+- A direct partner can see your brick land while your phone is still waiting for its receipt.
+
+**Performance**
+
+- A connected pair stops downloading a second copy of the other hand on every room check.
+
+---
+
 ## v0.32.17
 
 2026-12-12
