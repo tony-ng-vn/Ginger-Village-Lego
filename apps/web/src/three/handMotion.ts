@@ -1,5 +1,5 @@
-import { Vector3 } from 'three';
-import type { BrickCarry } from '@gingerbread/domain';
+import { MathUtils, Vector3 } from 'three';
+import type { BrickCarry, BuilderSlot } from '@gingerbread/domain';
 
 type Trail = BrickCarry['points'];
 
@@ -27,14 +27,40 @@ export function followHand() {
       last = points;
     }
     const count = points.length - offset;
-    const t = count * (now - since) / Math.min(110, 33 * count);
-    if (still || !count || t >= count) {
+    const duration = Math.min(110, 33 * count);
+    if (still || now - since >= duration) {
       position.set(...tip);
       return;
     }
+    const t = count * (now - since) / duration;
     const index = Math.floor(t);
     if (!index) position.copy(start);
     else position.set(...points[offset + index - 1]!);
     position.lerp(next.set(...points[offset + index]!), t - index);
+  };
+}
+
+export interface GripPose {
+  targetId: string;
+  position: Vector3;
+  time: number;
+}
+
+export function landingFrom(hover: Vector3, hand: Vector3 | null, slot: BuilderSlot) {
+  // A quick tap can arrive as a placement before the other screen sees the pickup.
+  const start = hand?.clone() ?? hover.clone().add(new Vector3(slot === 'A' ? -1.8 : 1.8, 1.2, 1.6));
+  const distance = start.distanceTo(hover);
+  const duration = distance < 0.12 ? 0 : Math.min(150, 60 + distance * 26);
+  return {
+    duration,
+    move(position: Vector3, elapsed: number) {
+      if (elapsed >= duration) {
+        position.copy(hover);
+        return;
+      }
+      const t = MathUtils.smoothstep(elapsed, 0, duration);
+      position.lerpVectors(start, hover, t);
+      position.y += Math.sin(t * Math.PI) * Math.min(0.76, distance * 0.25);
+    },
   };
 }

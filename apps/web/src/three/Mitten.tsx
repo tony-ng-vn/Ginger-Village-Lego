@@ -1,5 +1,5 @@
-import { RoundedBox } from '@react-three/drei';
-import type { BuilderSlot } from '@gingerbread/domain';
+import { Html, RoundedBox } from '@react-three/drei';
+import type { BrickCarry, BuilderSlot } from '@gingerbread/domain';
 
 export const wool = { A: '#b32137', B: '#087973' } as const;
 
@@ -23,6 +23,31 @@ export function Mitt({ slot }: { slot: BuilderSlot }) {
           <meshStandardMaterial color="#ffdd94" />
         </mesh>
       ))}
+    </group>
+  );
+}
+
+export function HandGrip({ slot, width, height, name, grip }: {
+  slot: BuilderSlot;
+  width: number;
+  height: number;
+  name?: string;
+  grip?: BrickCarry['grip'];
+}) {
+  const side = slot === 'A' ? -1 : 1;
+  const x = side * (width / 2 + 0.28);
+  return (
+    <group position={[x, height / 2 - 0.09, 0.13]}>
+      <group scale={[side * 0.87, 0.87, 0.87]} rotation={[-0.42, 0, side * 0.2]}>
+        <Mitt slot={slot} />
+      </group>
+      {name && (
+        <Html center position={[-side * 0.36, 1.06, -0.24]} zIndexRange={[4, 3]}
+          pointerEvents="none" style={{ pointerEvents: 'none' }}>
+          <span className="heart-name hand-name" data-grip={grip}
+            style={{ backgroundColor: wool[slot] }}>{name}</span>
+        </Html>
+      )}
     </group>
   );
 }

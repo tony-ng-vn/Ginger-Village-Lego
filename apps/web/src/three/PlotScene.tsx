@@ -329,6 +329,10 @@ export function PlotScene({
             isNight={half || pane ? windowLit : isNight}
             roofLifted={roofLifted}
             justPlacedAt={half && brick.targetId ? undefined : justPlacedMap[brick.brickId]}
+            grip={!isReplaying && !half && brick.targetId && justPlacedMap[brick.brickId] !== undefined
+              ? { pose: grips[brick.placedBy], slot: brick.placedBy, targetId: brick.targetId,
+                  partner: brick.placedBy !== viewerSlot }
+              : undefined}
             onContact={() => onContact(brick)}
             onSeat={(still) => onSeat(brick, still)}
             highlightRemovable={removable && hoveredBrickId === brick.brickId}
