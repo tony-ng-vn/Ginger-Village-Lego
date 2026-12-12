@@ -30,6 +30,7 @@ import {
 } from './errors.js';
 import { PlotRoom } from './plotRoom.js';
 import { hostedRoom, syncBrowser } from './hostedRoom.js';
+import { deviceCookie, deviceHeader, deviceProof, privateRoom } from './builderKeys.js';
 
 export { PlotRoom };
 
@@ -93,10 +94,20 @@ async function authenticatePairKey(
   return lookupPlotByPairKeyHash(env.VILLAGE_DB, pairKeyHash);
 }
 
-function getPlotRoomStub(env: Env, plotId: string) {
-  if (!env.PLOT_ROOMS) return hostedRoom(env, plotId);
-  const id = env.PLOT_ROOMS.idFromName(plotId);
-  return env.PLOT_ROOMS.get(id);
+function getPlotRoomStub(env: Env, plotId: string, proof?: string | null) {
+  const room = env.PLOT_ROOMS
+    ? env.PLOT_ROOMS.get(env.PLOT_ROOMS.idFromName(plotId))
+    : hostedRoom(env, plotId);
+  return {
+    fetch(url: string, init: RequestInit) {
+      // The public request may include headers of its own during a socket upgrade.
+      const headers = new Headers(init.headers);
+      headers.delete('Cookie');
+      headers.delete(deviceHeader);
+      if (proof) headers.set(deviceHeader, proof);
+      return room.fetch(url, { ...init, headers });
+    },
+  };
 }
 
 function privateRoomResponse(
@@ -388,14 +399,15 @@ export default {
         }
 
         const now = new Date().toISOString();
-        const plotId = generateId();
+        const key = body.personal === true ? generatePairKey() : null;
+        const plotId = (key ? 'paired_' : '') + generateId();
         const publicId = generateId();
         const pairKey = generatePairKey();
         const pairKeyHash = await hashPairKey(pairKey);
 
         await ensureSchema(env.VILLAGE_DB);
 
-        const stub = getPlotRoomStub(env, plotId);
+        const stub = getPlotRoomStub(env, plotId, key && await hashPairKey('seat/' + key));
         const initRes = await stub.fetch('https://plot-room.internal/internal/init', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -425,11 +437,15 @@ export default {
         const initData = (await initRes.json()) as { plot: CreatePlotResponse['plot'] };
         const payload: CreatePlotResponse = {
           pairKey,
+          ...(key && { personal: true }),
           pairLinkPath: `/plot/${pairKey}`,
           slot: 'A',
           plot: initData.plot,
         };
-        return jsonResponse(request, env, payload, { status: 201, isPrivate: true });
+        return jsonResponse(request, env, payload, {
+          status: 201, isPrivate: true,
+          extraHeaders: key ? { 'Set-Cookie': deviceCookie(request, pairKey, key) } : undefined,
+        });
       }
 
       // Missing pairKey guard for /api/plots/ without key
@@ -457,11 +473,31 @@ export default {
           );
         }
 
+        const personal = privateRoom(auth.plotId);
+        if (personal && request.headers.get('Sec-Fetch-Site') === 'cross-site' &&
+            (request.method !== 'GET' || subPath === '/ws')) {
+          return errorResponse(request, env, 403, 'UNAUTHORIZED', 'Open your house first.', { isPrivate: true });
+        }
+        const proof = personal ? await deviceProof(request) : null;
         if (!env.PLOT_ROOMS && request.method === 'POST' && subPath === '/sync') {
-          return await syncBrowser(request, env, auth.plotId);
+          return await syncBrowser(request, env, auth.plotId, proof);
         }
 
-        const stub = getPlotRoomStub(env, auth.plotId);
+        const stub = getPlotRoomStub(env, auth.plotId, proof);
+        const roomKey = readPairKey(rawPairKey)!;
+        if (personal && request.method === 'POST' &&
+            (subPath === '/key' || subPath === '/restore' || subPath === '/leave')) {
+          const fresh = subPath === '/restore' ? generatePairKey() : null;
+          const service = fresh ? getPlotRoomStub(env, auth.plotId, await hashPairKey('seat/' + fresh)) : stub;
+          const result = await service.fetch('https://plot-room.internal/internal' + subPath, {
+            method: 'POST', body: await request.text(),
+          });
+          const reply = privateRoomResponse(request, env, result);
+          if (reply.ok && (fresh || subPath === '/leave')) {
+            reply.headers.set('Set-Cookie', deviceCookie(request, roomKey, fresh ?? ''));
+          }
+          return reply;
+        }
 
         // GET /api/plots/:pairKey
         if (request.method === 'GET' && (subPath === '' || subPath === '/')) {
@@ -469,7 +505,12 @@ export default {
           const targetUrl = new URL('https://plot-room.internal/internal/state');
           if (slot) targetUrl.searchParams.set('slot', slot);
           const doRes = await stub.fetch(targetUrl.toString(), { method: 'GET' });
-          return privateRoomResponse(request, env, doRes);
+          const reply = privateRoomResponse(request, env, doRes);
+          // Establish the device before the claim so a lost reply cannot strand a builder.
+          if (personal && !slot && !proof && reply.ok) {
+            reply.headers.set('Set-Cookie', deviceCookie(request, roomKey, generatePairKey()));
+          }
+          return reply;
         }
 
         // POST /api/plots/:pairKey/claim
@@ -546,6 +587,10 @@ export default {
 
         // POST /api/plots/:pairKey/surprises/photo
         if (request.method === 'POST' && subPath === '/surprises/photo') {
+          if (personal) {
+            const allowed = await stub.fetch('https://plot-room.internal/internal/upload', { method: 'GET' });
+            if (!allowed.ok) return privateRoomResponse(request, env, allowed);
+          }
           const extracted = await extractUploadedPhoto(request);
           if (!extracted.ok) {
             return errorResponse(request, env, extracted.status, extracted.code, extracted.message, {

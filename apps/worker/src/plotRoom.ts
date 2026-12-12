@@ -21,7 +21,10 @@ import {
   type WsClientMessage,
   type WsServerMessage,
 } from '@gingerbread/domain';
-import { generateId } from './crypto.js';
+import { generateId, generatePairKey, hashPairKey } from './crypto.js';
+import {
+  deviceHeader, matchRecovery, matchSeat, ownsSeat, privateRoom, type RoomState, type Seat,
+} from './builderKeys.js';
 import { syncPublicHouseFromPlotState } from './db.js';
 import type { Env } from './env.js';
 import { domainErrorToHttpStatus } from './errors.js';
@@ -31,6 +34,7 @@ const PHOTO_KEY_REGEX = /^[A-Za-z0-9_-]+\/[A-Za-z0-9_-]+\.(jpg|png|webp)$/;
 const CURSOR_MIN_INTERVAL_MS = 25;
 
 interface SocketAttachment {
+  device?: string;
   changes?: boolean;
   slot: BuilderSlot | null;
 }
@@ -66,15 +70,15 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 // The hosted Worker reuses the same command validation without a socket runtime.
 interface RoomContext {
   storage: {
-    get(key: string): Promise<PlotState | undefined>;
-    put(key: string, state: PlotState): Promise<void>;
+    get(key: string): Promise<RoomState | undefined>;
+    put(key: string, state: RoomState): Promise<void>;
   };
   getWebSockets(): WebSocket[];
   acceptWebSocket(ws: WebSocket): void;
 }
 
 export class PlotRoom implements DurableObject {
-  private cachedState: PlotState | null = null;
+  private cachedState: RoomState | null = null;
   private readonly cursors = new Map<BuilderSlot, BuilderCursorState>();
   private readonly pendingCursors = new Set<BuilderSlot>();
   private readonly lastCursorBroadcastAt = new Map<BuilderSlot, number>();
@@ -84,7 +88,7 @@ export class PlotRoom implements DurableObject {
     private readonly env: Env,
   ) {}
 
-  private async loadState(): Promise<PlotState | null> {
+  private async loadState(): Promise<RoomState | null> {
     if (this.cachedState) {
       return this.cachedState;
     }
@@ -93,7 +97,8 @@ export class PlotRoom implements DurableObject {
     return this.cachedState;
   }
 
-  private async saveState(state: PlotState): Promise<PlotState> {
+  private async saveState(state: RoomState): Promise<RoomState> {
+    if (privateRoom(state.plotId) && !state.seatKeys) throw new Error('Missing builder keys');
     const saved = { ...state, revision: (state.revision ?? 0) + 1 };
     await this.ctx.storage.put(STORAGE_KEY_PLOT_STATE, saved);
     this.cachedState = saved;
@@ -108,6 +113,17 @@ export class PlotRoom implements DurableObject {
     const result = this.writes.then(action);
     this.writes = result.then(() => {}, () => {});
     return result;
+  }
+
+  private async updateSeat(state: RoomState, slot: BuilderSlot, seat: Seat) {
+    await this.saveState({ ...state, seatKeys: { ...state.seatKeys, [slot]: seat } });
+    for (const ws of this.ctx.getWebSockets()) {
+      const attachment = this.getAttachment(ws);
+      if (attachment.slot === slot && !ownsSeat(seat.devices, attachment.device ?? null)) {
+        ws.serializeAttachment({ slot: null });
+        ws.close(1000, 'Device signed out');
+      }
+    }
   }
 
   private getOnlineSlots(): BuilderSlot[] {
@@ -493,6 +509,8 @@ export class PlotRoom implements DurableObject {
   private async respond(request: Request, body: Record<string, unknown> | null): Promise<Response> {
     const url = new URL(request.url);
     const path = url.pathname;
+    const device = request.headers.get(deviceHeader);
+    const denied = () => internalError(403, 'UNAUTHORIZED', 'Use your private builder key.');
 
     try {
       // POST /internal/init
@@ -528,19 +546,50 @@ export class PlotRoom implements DurableObject {
           now,
         });
 
-        const saved = await this.saveState(initial);
+        if (privateRoom(initial.plotId) && !device) return denied();
+        const saved = await this.saveState(device ? { ...initial, seatKeys: { A: { devices: [device] } } } : initial);
         return internalJson({ plot: projectPlotForBuilder(saved, 'A') }, 201);
       }
 
-      // GET /internal/state
-      if (request.method === 'GET' && path === '/internal/state') {
-        const state = await this.loadState();
-        if (!state) {
-          return internalError(404, 'NOT_FOUND', 'Plot not found.');
+      const state = await this.loadState();
+      if (!state) return internalError(404, 'NOT_FOUND', 'Plot not found.');
+      const personal = privateRoom(state.plotId);
+      const owner = personal ? matchSeat(state, device) : null;
+      const reading = request.method === 'GET' && path === '/internal/state';
+      const claiming = request.method === 'POST' && path === '/internal/claim';
+      const restore = request.method === 'POST' && path === '/internal/restore';
+      if (personal) {
+        const requested = body?.slot ?? url.searchParams.get('slot');
+        if (claiming) {
+          if (!device || owner) return denied();
+        } else if (restore) {
+          const seat = await matchRecovery(state, body?.token);
+          if (!device || !seat) return denied();
+          const devices = state.seatKeys![seat]!.devices;
+          await this.updateSeat(state, seat, { devices: [...devices.slice(-3), device] });
+          return internalJson({ slot: seat });
+        } else if (!reading || requested !== null) {
+          if (!owner || (requested !== null && requested !== owner)) return denied();
         }
+        if (path === '/internal/upload' && owner) return internalJson({ allowed: true });
+        if (request.method === 'POST' && owner) {
+          const seat = state.seatKeys![owner]!;
+          if (path === '/internal/key') {
+            const token = generatePairKey();
+            await this.updateSeat(state, owner, { ...seat, recovery: await hashPairKey('restore/' + token) });
+            return internalJson({ token });
+          }
+          if (path === '/internal/leave') {
+            await this.updateSeat(state, owner, { ...seat, devices: seat.devices.filter(d => d !== device) });
+            return internalJson({ slot: owner });
+          }
+        }
+      }
 
+      // GET /internal/state
+      if (reading) {
         const slotParam = url.searchParams.get('slot');
-        const slot = parseSlot(slotParam);
+        const slot = slotParam === null ? owner : parseSlot(slotParam);
         if (slotParam !== null && slot === null) {
           return internalError(400, 'BAD_REQUEST', 'Invalid Builder slot. Expected "A" or "B".');
         }
@@ -557,6 +606,7 @@ export class PlotRoom implements DurableObject {
           }
         }
         const response: GetPlotResponse = {
+          ...(personal && { personal: true }),
           onlineSlots,
           plotId: state.plotId,
           publicId: state.publicId,
@@ -573,12 +623,7 @@ export class PlotRoom implements DurableObject {
       }
 
       // POST /internal/claim
-      if (request.method === 'POST' && path === '/internal/claim') {
-        const state = await this.loadState();
-        if (!state) {
-          return internalError(404, 'NOT_FOUND', 'Plot not found.');
-        }
-
+      if (claiming) {
         if (!body) {
           return internalError(400, 'BAD_REQUEST', 'Expected JSON body.');
         }
@@ -620,8 +665,10 @@ export class PlotRoom implements DurableObject {
           );
         }
 
-        const nextState = await this.saveState(claimed.value.state);
         const assignedSlot = claimed.value.slot;
+        const nextState = await this.saveState(personal ? {
+          ...claimed.value.state, seatKeys: { ...state.seatKeys, [assignedSlot]: { devices: [device!] } },
+        } : claimed.value.state);
 
         if (nextState.isPublished) {
           await syncPublicHouseFromPlotState(this.env.VILLAGE_DB, nextState);
@@ -662,11 +709,6 @@ export class PlotRoom implements DurableObject {
 
       // POST /internal/publish
       if (request.method === 'POST' && path === '/internal/publish') {
-        const state = await this.loadState();
-        if (!state) {
-          return internalError(404, 'NOT_FOUND', 'Plot not found.');
-        }
-
         if (!body || typeof body.isPublished !== 'boolean') {
           return internalError(400, 'BAD_REQUEST', 'isPublished boolean is required.');
         }
@@ -707,11 +749,6 @@ export class PlotRoom implements DurableObject {
 
       // POST /internal/ack-replay
       if (request.method === 'POST' && path === '/internal/ack-replay') {
-        const state = await this.loadState();
-        if (!state) {
-          return internalError(404, 'NOT_FOUND', 'Plot not found.');
-        }
-
         if (!body) {
           return internalError(400, 'BAD_REQUEST', 'Expected JSON body.');
         }
@@ -741,11 +778,6 @@ export class PlotRoom implements DurableObject {
       // GET /internal/surprises/:surpriseId/photo-auth?slot=A|B
       const photoAuthMatch = path.match(/^\/internal\/surprises\/([^/]+)\/photo-auth$/);
       if (request.method === 'GET' && photoAuthMatch) {
-        const state = await this.loadState();
-        if (!state) {
-          return internalError(404, 'NOT_FOUND', 'Plot not found.');
-        }
-
         const slot = parseSlot(url.searchParams.get('slot'));
         if (!slot || !state.builders[slot]) {
           return internalError(403, 'UNAUTHORIZED', 'A valid claimed Builder slot is required.');
@@ -788,20 +820,16 @@ export class PlotRoom implements DurableObject {
           return internalError(426, 'BAD_REQUEST', 'Expected Upgrade: websocket header.');
         }
 
-        const state = await this.loadState();
-        if (!state) {
-          return internalError(404, 'NOT_FOUND', 'Plot not found.');
-        }
-
         const slotParam = parseSlot(url.searchParams.get('slot'));
         const boundSlot = slotParam && state.builders[slotParam] ? slotParam : null;
+        if (personal && boundSlot !== owner) return denied();
 
         const pair = new WebSocketPair();
         const client = pair[0];
         const server = pair[1];
 
         this.ctx.acceptWebSocket(server);
-        server.serializeAttachment({ slot: boundSlot } satisfies SocketAttachment);
+        server.serializeAttachment({ slot: boundSlot, device: device ?? undefined } satisfies SocketAttachment);
 
         if (boundSlot) {
           this.sendWs(server, {
@@ -871,7 +899,8 @@ export class PlotRoom implements DurableObject {
 
     if (msg.type === 'hello') {
       const slot = parseSlot(msg.slot);
-      if (!slot || !state.builders[slot]) {
+      const { device } = this.getAttachment(ws);
+      if (!slot || !state.builders[slot] || (privateRoom(state.plotId) && matchSeat(state, device ?? null) !== slot)) {
         this.sendWs(ws, {
           type: 'error',
           code: 'UNAUTHORIZED',
@@ -880,7 +909,7 @@ export class PlotRoom implements DurableObject {
         return;
       }
 
-      ws.serializeAttachment({ slot, changes: msg.changes === true } satisfies SocketAttachment);
+      ws.serializeAttachment({ slot, device, changes: msg.changes === true } satisfies SocketAttachment);
 
       let currentState = state;
       if (
@@ -905,7 +934,8 @@ export class PlotRoom implements DurableObject {
 
     const attachment = this.getAttachment(ws);
     const boundSlot = attachment.slot;
-    if (!boundSlot || !state.builders[boundSlot]) {
+    if (!boundSlot || !state.builders[boundSlot] ||
+        (privateRoom(state.plotId) && matchSeat(state, attachment.device ?? null) !== boundSlot)) {
       this.sendWs(ws, {
         type: 'error',
         code: 'UNAUTHORIZED',
