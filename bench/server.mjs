@@ -44,7 +44,9 @@ function api(origin, req) {
       res.on('end', () => {
         const headers = { ...res.headers };
         for (const key of ['transfer-encoding', 'content-length', 'keep-alive', 'connection', 'date']) delete headers[key];
-        resolve({ ...payload(Buffer.concat(parts), headers['content-type']), headers, status: res.statusCode });
+        const storage = headers['x-local-room-meter'] ? JSON.parse(headers['x-local-room-meter']) : undefined;
+        delete headers['x-local-room-meter'];
+        resolve({ storage, ...payload(Buffer.concat(parts), headers['content-type']), headers, status: res.statusCode });
       });
     });
     upstream.on('error', reject);
@@ -61,11 +63,12 @@ function group(path) {
   return path.split('/')[1] || 'index';
 }
 
-export async function serve({ root, socket, rtt }) {
+export async function serve({ root, socket, rtt, meter = false }) {
   const files = bundle(resolve(root, 'apps/web', socket ? 'dist' : 'build'));
   const require = createRequire(resolve(root, 'apps/worker/package.json'));
   const { unstable_startWorker } = require('wrangler');
   const worker = await unstable_startWorker({
+    ...(meter && { entrypoint: resolve(root, 'bench/roomMeter.mjs') }),
     config: resolve(root, 'apps/worker', socket ? 'wrangler.toml' : 'wrangler.site.toml'),
     dev: { server: { hostname: '127.0.0.1', port: 0 }, persist: false, inspector: false },
   });
@@ -97,7 +100,7 @@ export async function serve({ root, socket, rtt }) {
       res.on('finish', () => rows.push({
         phase: label, group: group(path), status: item.status, up,
         down: client.bytesWritten - written, raw: item.raw, body: item.body.length,
-        ms: performance.now() - start, work,
+        ms: performance.now() - start, work, storage: item.storage,
       }));
       res.writeHead(item.status, item.headers);
       res.end(item.body);
