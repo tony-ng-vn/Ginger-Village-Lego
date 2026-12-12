@@ -25,6 +25,12 @@ describe('Public Village, Default Privacy, Surprise Non-Leakage & Guardrails', (
     await srv.stop();
   });
 
+  it('treats a truncated URL escape as an invalid invitation', async () => {
+    const response = await httpJson<ApiErrorResponse>(srv.baseUrl, '/api/plots/missing%');
+    expect(response.status).toBe(401);
+    expect(response.data.error.code).toBe('UNAUTHORIZED');
+  });
+
   it('serves health check, CORS preflight, and seeded sample houses with pagination', async () => {
     const health = await httpJson<{ ok: boolean }>(srv.baseUrl, '/api/health');
     expect(health.status).toBe(200);
