@@ -4,6 +4,9 @@ import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, resolve } from 'node:path';
 import { gzipSync } from 'node:zlib';
+import { chromium } from '@playwright/test';
+import { setTimeout as delay } from 'node:timers/promises';
+import { observe, readPage as readBrowser } from './observe.mjs';
 import { finished, game } from './house.mjs';
 
 // Use the exact site bundle against a fresh local database with the site's schema.
@@ -58,6 +61,63 @@ async function readPage(app, published, limit, offset) {
     rawBytes: Buffer.byteLength(body), gzipBytes: gzipSync(body, { level: 6 }).length };
 }
 
+async function walk(browser, url, published, phone) {
+  const page = await browser.newPage(phone
+    ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 }
+    : { viewport: { width: 1440, height: 900 } });
+  const layout = phone ? 'phone' : 'laptop';
+  const errors = [];
+  page.on('pageerror', err => errors.push(err.name));
+  page.on('console', message => { if (message.type() === 'error') errors.push('console'); });
+  page.on('response', res => { if (!res.ok() && res.status() >= 400) errors.push(res.status()); });
+  await page.addInitScript(observe, { relay: true });
+  const listing = page.waitForResponse(res => res.url().includes('/api/village/houses'));
+  await page.goto(new URL('/village', url).href, { waitUntil: 'domcontentloaded' });
+  assert((await listing).ok());
+  const title = page.getByTestId('focused-house-title');
+  const expected = published ? 'Our house' : game.SEEDED_SAMPLE_HOUSES[0].title;
+  await title.filter({ hasText: expected }).waitFor();
+  await page.waitForFunction(() => window.readTable.frames.length > 10);
+  const start = await page.evaluate(() => performance.now());
+  await delay(1500);
+  const end = await page.evaluate(() => performance.now());
+  const take = async name => {
+    if (process.env.NBR_PICTURES) await page.screenshot({
+      path: resolve(process.env.NBR_PICTURES, layout + published + name + '.png'), scale: 'css',
+    });
+  };
+  await take('day');
+  const times = [];
+  for (let i = 0; i < 5; i++) {
+    const t = performance.now();
+    await page.getByTestId('next-house-btn').click();
+    await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+    times.push(performance.now() - t);
+    await delay(250);
+  }
+  await page.getByTestId('day-night-toggle').click();
+  await delay(1400);
+  const { frames, heap, tasks, lost } = await page.evaluate(readBrowser);
+  await take('night');
+  await page.close();
+  assert.equal(lost, 0);
+  assert.deepEqual(errors, []);
+  const still = frames.filter(([t]) => t > start && t < end);
+  const moving = frames.filter(([t]) => t >= end);
+  assert(still.length && moving.length);
+  const middle = values => values.toSorted((a, b) => a - b)[Math.floor(values.length / 2)];
+  const result = {
+    layout, published, firstMs: frames[0][0], longestTaskMs: Math.max(0, ...tasks.map(t => t[1])),
+    peakHeapBytes: heap.length ? Math.max(...heap.map(a => a[1])) : null, nextMs: middle(times),
+    stillFps: still.length * 1000 / (end - start), draws: middle(still.map(a => a[2])),
+    movingOver20: moving.filter(a => a[1] > 20).length, maxGapMs: Math.max(...moving.map(a => a[1])),
+  };
+  console.log(result);
+  return { ...result, start, end, frames, tasks, times };
+}
+
+const walkMode = process.argv.includes('--walk');
+let browser;
 const app = new Miniflare(convertV4MiniflareOptions({ workers: [{
   name: 'village', modules: true, script, compatibilityDate: '2025-04-01',
   d1Databases: ['VILLAGE_DB'], r2Buckets: ['SURPRISE_PHOTOS'],
@@ -71,17 +131,23 @@ try {
     VALUES (?, ?, 'Our house', 'Ruby', 'Mint', 1, 4, 'free_remix', 1, ?, '2026-12-12', '2026-12-12')`);
   const rows = [];
   let size = 0;
-  console.log('Published houses, limit, offset, median ms');
-  for (const n of [0, 4, 40, 400]) {
+  if (walkMode) browser = await chromium.launch({ channel: 'chrome', args: ['--enable-precise-memory-info'] });
+  else console.log('Published houses, limit, offset, median ms');
+  for (const n of walkMode ? [0, 400] : [0, 4, 40, 400]) {
     for (; size < n; size += 4) {
       await db.batch(Array.from({ length: 4 }, (_, i) => insert.bind(...listing(size + i))));
+    }
+    if (browser) {
+      for (const phone of [false, true]) rows.push(await walk(browser, await app.ready, n, phone));
+      continue;
     }
     for (const [limit, offset] of [[20, 0], [1, 0], [5, Math.max(0, n - 2)], [3, n + 1]]) {
       rows.push(await readPage(app, n, limit, offset));
     }
   }
   mkdirSync(dirname(output), { recursive: true });
-  writeFileSync(output, JSON.stringify({ node: process.version, bundle: hash(script), rows }) + '\n');
+  writeFileSync(output, JSON.stringify({ node: process.version, browser: browser?.version(), bundle: hash(script), rows }) + '\n');
 } finally {
+  await browser?.close();
   await app.dispose();
 }
