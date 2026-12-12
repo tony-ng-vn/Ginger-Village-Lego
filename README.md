@@ -7,7 +7,10 @@ The book turns the page when both builders have finished their part.
 The last two pieces are the lights.
 
 Browse all 21 [house plans](https://gingerbread-village-omega.vercel.app/village?plans) and turn the models with a finger or the arrow keys.
-Finish Hearth Cottage to open Peppermint Point, then keep building together to open each new plan.
+Visit [Our town](https://gingerbread-village-omega.vercel.app/village?town) to grow eight neighborhoods around a Christmas tree.
+Start with Hearth Cottage and finish each neighborhood to open the next.
+Both builders get credit when they see the completed house.
+Each browser keeps its own map.
 The [illustrated catalog](docs/house-plans.md) lists the models, their inspirations, and how to restore your progress.
 
 ## How to play
@@ -57,9 +60,32 @@ If you try your partner's spot, the book gives you a clue.
 You can go first or wait for your partner.
 There is no timer.
 
+Later books sometimes ask you to find a piece by its picture or a clue.
+Tap the help button with your partner's name to show them which piece fits.
+They still get to pick it up and place it.
+After two misses the book shows the answer.
+
 Once the lights come on, you can decorate together.
+Choose **Next house** to visit the town.
+Your first visitor is a rabbit in a red scarf.
+Finishing Midnight Express starts the train and each home adds a note to **Play our tune**.
 Open the menu to lift the roof or put the house on display in the village.
 Only the two builder slots can see private surprises.
+
+## Watch your build
+
+Choose **Watch timelapse** when both lights are on.
+You can come back through the same invitation to see the film again.
+It shows the pieces still in the house in the order the room accepted them.
+Long pauses between turns take no extra time.
+The film leaves out removed bricks and uses the colors you see now.
+It does not record your screens, the camera, the microphone or the path of each hand.
+
+Use the slider to go back to a moment or pause at the heart window.
+With reduced motion turned on, press **Play** to start.
+On browsers with video recording support, **Save video** runs the film again and saves a silent MP4 or WebM.
+Keep that tab visible until the download starts.
+Closing the film or switching tabs cancels a recording without changing the house.
 
 ## Workspace
 

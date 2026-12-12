@@ -1,5 +1,34 @@
 # Ideas for the village
 
+## December 12, 2026
+
+### A present from the rabbit
+
+Try this after the first house.
+The rabbit leaves a mitten on the step.
+Ruby builds the runners of a little sled while Mint builds its seat.
+Both pull the same ribbon to tie it together.
+The rabbit rides the sled to the next house and parks it there for later visits.
+A small build between two long books would give a pair with ten minutes something they can finish tonight.
+
+### A letter with half an address
+
+One person gets a drawing of the right doorstep.
+The other hears a few notes from the town song.
+Work out which home matches both clues and drive the train there to deliver the letter.
+Let the players ring a doorbell to hear its note and give the same clue with a pattern of lit windows for people playing without sound.
+
+### The road home
+
+Build a footbridge across the pond by taking turns placing planks from opposite banks.
+Where the halves meet, the fox crosses first and leaves a double line of tiny prints.
+Move the path later without taking down either house.
+
+### A film for next Christmas
+
+Let each person choose one moment in the timelapse and hide a short note there for the other to find.
+Keep the notes in the private room and leave them out of a shared video unless both people choose to include them.
+
 ## December 11, 2026
 
 These are ideas for later playtests.

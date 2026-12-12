@@ -5,10 +5,32 @@ You can also focus the model and use the left and right arrow keys.
 You can look at every plan on day one.
 
 The first house is Hearth Cottage.
-After you put up the last two lights together, choose **Next house** to open Peppermint Point.
-Each finished house opens the next plan for both builders when they see the finished room.
-You can always join your partner by invitation, even when their plan is still closed in your gallery.
-Finishing a later house this way opens that house and its neighbor without marking the earlier ones as built.
+After you put up the last two lights together, choose **Next house** to see [Our town](https://gingerbread-village-omega.vercel.app/village?town).
+Finish all the different homes in the current neighborhood to open the next.
+You can pick the order within each group.
+An invitation works even if the plan is still closed in your gallery.
+Seeing a completed room adds that house to your browser's map.
+A guest who finishes a later plan still has to build the earlier houses to advance.
+Previously unlocked plans stay open.
+
+## The eight neighborhoods
+
+| Level | Neighborhood | Homes to build | Visitor | Puzzle pages per book |
+| --- | --- | --- | --- | --- |
+| 1 | Hearth Square | 1 | Rabbit | The book gives you each piece. |
+| 2 | Peppermint Point | 1 | Fox | Match pictures on 3 pages. |
+| 3 | Windmill Hill | 2 | Bear | Match pictures on 3 pages. |
+| 4 | Lantern Lane | 2 | Reindeer | Choose among 3 pieces on 6 pages. |
+| 5 | Midnight Station | 3 | Penguin | Choose among 3 pieces on 6 pages. |
+| 6 | Chestnut Wharf | 3 | Owl | Choose among 4 pieces on 9 pages. |
+| 7 | Carousel Court | 4 | Kitten | Choose among 4 pieces on 9 pages. |
+| 8 | Moonrise Ridge | 5 | Mouse | Choose among 4 pieces on 12 pages. |
+
+The book gives each of you a different tray.
+A wrong guess stays on your screen.
+You can ask your partner to tap the help button, or try again until the book shows you the answer.
+There is no time limit.
+The town plays one note per finished home in plan order, so the same collection sounds the same on both devices.
 
 ## What changes as you build
 
