@@ -65,7 +65,8 @@ function Half({ slot, grip, name, clock, hand, joining, lit, still }: {
     const glove = mitt.current;
     if (!piece || !glove) return;
     const { elapsed, lock, seated } = clock.current;
-    const parked = grip === 'ready';
+    const pointer = hand?.current;
+    const parked = grip === 'ready' || pointer?.aligned;
     const blend = still ? 1 : 1 - Math.exp(-dt * 15);
     lift.current = lerp(lift.current, 1, blend);
     rest.current = lerp(rest.current, parked ? 1 : 0, blend);
@@ -78,7 +79,6 @@ function Half({ slot, grip, name, clock, hand, joining, lit, still }: {
     point.set(side * (1 + spread), 6.5 + hover + 0.18 * (fall - press), 3.5 + depth);
     point.y -= (1 - lift.current) * 1.6;
     // Local drags stay under the finger, in front of the house, until they catch the socket.
-    const pointer = hand?.current;
     const dragging = !parked && pointer?.releasedAt === null && !pointer.aligned;
     if (dragging) {
       const depth = point.project(camera).z;
@@ -124,9 +124,9 @@ function Warmth({ clock, still }: { clock: Clock; still: boolean }) {
     const t = clock.current.seated;
     if (!rays.current || !lamp.current) return;
     rays.current.visible = t > 0;
-    const finish = 1 - smoothstep(t, 1180, 1970);
-    lamp.current.position.y = 6.1 - 3 * smoothstep(t, 0, lightAt);
-    lamp.current.intensity = t <= 0 ? 0 : 34 * finish;
+    const finish = still ? 1 : 1 - smoothstep(t, 1180, 1970);
+    lamp.current.position.y = still ? 3.1 : 6.1 - 3 * smoothstep(t, 0, lightAt);
+    lamp.current.intensity = t <= 0 ? 0 : (still ? 13 : 24 - 11 * smoothstep(t, 0, lightAt)) * finish;
     rays.current.children.forEach((child, i) => {
       const spark = child as THREE.Sprite;
       const side = i % 2 ? 1 : -1;
@@ -135,11 +135,11 @@ function Warmth({ clock, still }: { clock: Clock; still: boolean }) {
       if (index === 0) {
         spark.position.set(side * 0.3, 6.2, 4.5);
         spark.scale.setScalar(4.7);
-        spark.material.opacity = (0.74 - smoothstep(t, 0, 500) * 0.43) * finish;
+        spark.material.opacity = (still ? 0.22 : 0.7 - smoothstep(t, 0, 500) * 0.48) * finish;
       } else if (index === 1) {
         spark.position.set(side * 2, 3, 4.65);
         spark.scale.setScalar(5.1);
-        spark.material.opacity = 0.73 * smoothstep(t, 230, lightAt) * finish;
+        spark.material.opacity = 0.43 * (still ? 1 : smoothstep(t, 230, lightAt)) * finish;
       } else {
         const u = smoothstep(t - tail * 17, 0, lightAt);
         spark.visible = !still && u > 0 && u < 1;
@@ -196,12 +196,12 @@ export function HeartWindow({ frame, viewer, hand, names }: {
     if (before === 0 && time.seated > 0 && !still && !cozyAudio.isMuted() && !document.hidden) {
       navigator.vibrate?.(16);
     }
-    if (before < light && time.seated >= light) {
+    if (!frame.lit && time.seated >= light) {
       cozyAudio.playWindowChord();
       frame.onLight();
     }
     const finish = still ? 1200 : 1980;
-    if (before < finish && time.seated >= finish) frame.onFinish();
+    if (time.seated >= finish) frame.onFinish();
   }, -2);
 
   return (

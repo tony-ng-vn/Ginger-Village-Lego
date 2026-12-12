@@ -312,7 +312,7 @@ export function PlotScene({
             rotation={brick.rotation}
             colorVariant={brick.colorVariant}
             layer={brick.layer}
-            isNight={half || pane ? heart.lit || (isNight && !heart.frame) : isNight}
+            isNight={(half || pane) && mode === 'guided' ? heart.lit || (isNight && !heart.frame) : isNight}
             roofLifted={roofLifted}
             justPlacedAt={half && brick.targetId ? undefined : justPlacedMap[brick.brickId]}
             onContact={() => onContact(brick)}
