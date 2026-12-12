@@ -47,7 +47,7 @@ function gather(pc: RTCPeerConnection) {
 }
 
 export function handLink(invitation: string, slot: BuilderSlot, changed: () => void,
-  show: (hand: BuilderCursorState | null) => void) {
+  show: (hand: BuilderCursorState | null) => void, refresh: () => void) {
   if (typeof RTCPeerConnection === 'undefined' || !crypto.subtle || !crypto.randomUUID) return;
   const other = slot === 'A' ? 'B' : 'A';
   let signal: HandSignal = { id: crypto.randomUUID() };
@@ -91,6 +91,16 @@ export function handLink(invitation: string, slot: BuilderSlot, changed: () => v
     }
   }
 
+  // Only a hint to fetch. Neither the action nor private room contents travel here.
+  function notify() {
+    if (channel?.readyState !== 'open' || channel.bufferedAmount >= 2048) return;
+    try {
+      channel.send('refresh');
+    } catch {
+      retry();
+    }
+  }
+
   function listen(connection: RTCPeerConnection, stream: RTCDataChannel) {
     if (connection !== pc || channel || stream.label !== 'hands') return stream.close();
     channel = stream;
@@ -111,6 +121,7 @@ export function handLink(invitation: string, slot: BuilderSlot, changed: () => v
     };
     stream.onmessage = ({ data }) => {
       if (pc !== connection || typeof data !== 'string' || data.length > 2048) return;
+      if (data === 'refresh') return refresh();
       let packet;
       try { packet = JSON.parse(data); } catch { return; }
       if (packet !== null && packet?.type !== 'cursor_move') return;
@@ -177,5 +188,5 @@ export function handLink(invitation: string, slot: BuilderSlot, changed: () => v
     void negotiate(current, remote).catch(() => { if (pc === current) retry(); });
   }
 
-  return { get signal() { return signal; }, get connected() { return connected; }, discover, send, close };
+  return { get signal() { return signal; }, get connected() { return connected; }, discover, send, notify, close };
 }

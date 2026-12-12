@@ -26,7 +26,12 @@ export function browserSync(
   let lastPoll = 0;
   let movingUntil = 0;
   let partnerHolding = false;
-  let releasePending = false;
+  let refreshPending = false;
+
+  function refresh() {
+    refreshPending = true;
+    if (!failures) schedule(Math.max(0, lastPoll + 65 - Date.now()));
+  }
 
   const other = slot === 'A' ? 'B' : 'A';
   const link = handLink(pairKey, slot, () => {
@@ -38,13 +43,10 @@ export function browserSync(
     paired = true;
     // An empty hand can mean either a save or a cancellation. Check the room
     // before changing the house, even if an older request is already on its way.
-    if (partnerHolding && !hand) {
-      releasePending = true;
-      if (!failures) schedule(Math.max(0, lastPoll + 65 - Date.now()));
-    }
+    if (partnerHolding && !hand) refresh();
     partnerHolding = Boolean(hand);
     receive({ type: 'presence_update', onlineSlots: ['A', 'B'], cursors: hand ? { [other]: hand } : {} });
-  });
+  }, refresh);
 
   function schedule(delay: number) {
     // A stream of pointer moves can bring the next send forward, never postpone it.
@@ -58,11 +60,12 @@ export function browserSync(
   async function poll() {
     due = Infinity;
     lastPoll = Date.now();
-    releasePending = false;
+    refreshPending = false;
     const controller = new AbortController();
     active = controller;
     const timeout = setTimeout(() => controller.abort(), 12000);
     const sending = revision;
+    const sentGesture = gesture;
     const heartbeat = sending !== sent || Date.now() >= nextHeartbeat;
     reading = !heartbeat;
     try {
@@ -81,7 +84,8 @@ export function browserSync(
       if (heartbeat) {
         sent = sending;
         nextHeartbeat = Date.now() + 6000;
-        if (sent === revision) gesture = null;
+        if (sentGesture) link?.notify();
+        if (gesture === sentGesture) gesture = null;
       }
       link?.discover(data.signal);
       for (const message of data.messages) {
@@ -114,7 +118,7 @@ export function browserSync(
       clearTimeout(timeout);
       active = null;
       reading = false;
-      const busy = sent !== revision || releasePending;
+      const busy = sent !== revision || refreshPending;
       const fallback = Date.now() < movingUntil ? 65 : paired ? 190 : 460;
       const interval = busy ? 65 : link?.connected ? 1100 : fallback;
       schedule(failures ? Math.min(8000, 500 * 2 ** failures)
@@ -133,6 +137,7 @@ export function browserSync(
   resume();
 
   return {
+    notify: () => link?.notify(),
     send(message: WsClientMessage) {
       if (message.type === 'cursor_move') {
         if (JSON.stringify(cursor) === JSON.stringify(message)) return;
