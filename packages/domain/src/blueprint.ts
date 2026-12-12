@@ -2,7 +2,6 @@ import { CLASSIC_STEPS } from './classicBook.js';
 import { BUILD_STEPS } from './studBook.js';
 import type {
   BlueprintTarget,
-  BrickKind,
   BuilderSlot,
   PlacedBrick,
   PlotMode,
@@ -10,40 +9,6 @@ import type {
   StageProgressSummary,
   SurpriseAnchor,
 } from './types.js';
-
-export interface StageMetadata {
-  readonly stage: StageNumber;
-  readonly title: string;
-  readonly shortTitle: string;
-  readonly subtitle: string;
-}
-
-export const STAGE_METADATA: Readonly<Record<StageNumber, StageMetadata>> = {
-  1: {
-    stage: 1,
-    title: 'Foundation, Floor & Cozy Interior',
-    shortTitle: 'Foundation & Interior',
-    subtitle: 'Lay the gingerbread floor and furnish the warm hearth room together.',
-  },
-  2: {
-    stage: 2,
-    title: 'Gingerbread Walls, Windows & Door',
-    shortTitle: 'Walls & Windows',
-    subtitle: 'Raise spiced walls, glowing sugar-glass windows, and the peppermint door.',
-  },
-  3: {
-    stage: 3,
-    title: 'Roof, Chimney & Piped Icing',
-    shortTitle: 'Roof & Icing',
-    subtitle: 'Snap on the Lift-off Roof, snow-capped chimney, and royal-icing ridges.',
-  },
-  4: {
-    stage: 4,
-    title: 'Candy, Fairy Lights & Snowy Yard',
-    shortTitle: 'Yard & Lights',
-    subtitle: 'String the fairy lights and decorate the snowy yard for the Lights On finale.',
-  },
-};
 
 export const CANONICAL_BLUEPRINT: readonly BlueprintTarget[] = BUILD_STEPS.flatMap((s) => s.targets);
 
@@ -238,35 +203,6 @@ export function getStageProgress(
     totalPlaced: placedTargetIds.size,
     totalTargets: book.length,
   };
-}
-
-export function getRemainingTargetsForKit(
-  placedBricks: readonly PlacedBrick[],
-  stage: StageNumber,
-  kit: BuilderSlot,
-): readonly BlueprintTarget[] {
-  const placedTargetIds = new Set<string>();
-  for (const brick of placedBricks) {
-    if (brick.targetId !== null) {
-      placedTargetIds.add(brick.targetId);
-    }
-  }
-  const book = isClassic(placedBricks) ? CLASSIC_BLUEPRINT : CANONICAL_BLUEPRINT;
-  return book.filter(
-    (target) => target.stage === stage && target.kit === kit && !placedTargetIds.has(target.targetId),
-  );
-}
-
-export function getRemainingKitBrickCounts(
-  placedBricks: readonly PlacedBrick[],
-  stage: StageNumber,
-  kit: BuilderSlot,
-): Partial<Record<BrickKind, number>> {
-  const counts: Partial<Record<BrickKind, number>> = {};
-  for (const target of getRemainingTargetsForKit(placedBricks, stage, kit)) {
-    counts[target.brickKind] = (counts[target.brickKind] ?? 0) + 1;
-  }
-  return counts;
 }
 
 export function getAvailableSurpriseAnchors(
