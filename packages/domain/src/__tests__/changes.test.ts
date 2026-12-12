@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import {
   acknowledgeReplay, applyRoomChanges, CANONICAL_BLUEPRINT, claimBuilderSlot, createInitialPlotState,
-  placeBrick, placeSurprise, projectPlotForBuilder, roomChanges, updateSurprise,
+  placeBrick, placeSurprise, projectPlotForBuilder, readRoomUpdate, roomChanges, updateSurprise,
   type DomainResult,
 } from '../index.js';
 
@@ -61,4 +61,33 @@ it('keeps a sealed note out of updates and handles edits with no new replay even
     const change = roomChanges(edited, slot, placed.latestSeq)!;
     expect(applyRoomChanges(projectPlotForBuilder(placed, slot), change)).toEqual(projectPlotForBuilder(edited, slot));
   }
+});
+
+it('only omits room details for a matching revision made entirely of placements', () => {
+  const before = { ...house(), revision: 12 };
+  const base = projectPlotForBuilder(before, 'B');
+  const t = CANONICAL_BLUEPRINT[0]!;
+  const state = { ...value(placeBrick(before, {
+    brickId: 'first', targetId: t.targetId, brickKind: t.brickKind,
+    rotation: t.requiredRotation, grid: t.grid, actorSlot: t.kit, now,
+  })).state, revision: 13 };
+  const legacy = roomChanges(state, 'B', 0)!;
+  const packet = roomChanges(state, 'B', 0, base.revision)!;
+  const json = JSON.stringify(packet);
+  expect(json.length).toBeLessThan(JSON.stringify(legacy).length / 2);
+  const restored = readRoomUpdate(base, JSON.parse(json))!;
+  expect(restored.plot).toEqual(projectPlotForBuilder(state, 'B'));
+  expect(restored.events).toEqual(state.events);
+  expect(readRoomUpdate({ ...base, revision: 11 }, packet)).toBeNull();
+  expect(readRoomUpdate({ ...base, viewerSlot: 'A' }, packet)).toBeNull();
+  expect(readRoomUpdate({ ...base, plotId: 'another' }, packet)).toBeNull();
+  expect(readRoomUpdate(restored.plot, packet)).toBeNull();
+  const damaged = JSON.parse(json);
+  damaged.rows[0].pop();
+  expect(readRoomUpdate(base, damaged)).toBeNull();
+
+  // A title edit adds a revision without a replay event.
+  const renamed = { ...state, revision: 14, title: 'New name' };
+  const updated = roomChanges(renamed, 'B', 0, base.revision)!;
+  expect(readRoomUpdate(base, updated)?.plot).toEqual(projectPlotForBuilder(renamed, 'B'));
 });
