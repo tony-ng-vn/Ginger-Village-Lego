@@ -20,6 +20,10 @@ export default {
           return value;
         };
         if (method === 'put') return async (key, data, options) => {
+          // Let both builders read the same revision before the first conditional write.
+          if (meter.attempts === 0 && request.headers.get('x-bench-race') === '1') {
+            await new Promise(resolve => setTimeout(resolve, 15));
+          }
           const value = await target.put(key, data, options);
           if (key.startsWith('rooms/')) {
             const bytes = typeof data === 'string' ? encoder.encode(data).byteLength : data.byteLength;
