@@ -1,5 +1,20 @@
 # Changelog
 
+## v0.32.3
+
+2026-12-12
+
+**Building together**
+
+- An interrupted replay keeps your partner's moves available when you come back, even if the connection was still open.
+
+**Performance**
+
+- A move now confirms the pieces you already saw with the same save.
+- If you stop building or leave the tab, the game sends one last confirmation.
+
+---
+
 ## v0.32.2
 
 2026-12-12
