@@ -4,12 +4,18 @@ import { writeFileSync } from 'node:fs';
 import { levels, moves } from './house.mjs';
 import { serve } from './server.mjs';
 
+const collide = process.argv.includes('--collide');
 const table = await serve({ root: process.cwd(), rtt: 0, socket: false, meter: true });
 let path = table.url + '/api/plots';
 
 async function post(route, body) {
   const response = await fetch(path + route, {
-    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      ...(collide && route === '/commands' && { 'x-bench-race': '1' }),
+    },
+    body: JSON.stringify(body),
   });
   assert.ok(response.ok, route + ' returned ' + response.status);
   return response.json();
@@ -47,8 +53,9 @@ try {
   const conflicts = totals.attempts - totals.writes;
   const work = table.rows.filter(row => row.group === 'commands').map(row => row.work).sort((a, b) => a - b);
   console.log({ ...totals, conflicts, p50: work[Math.floor(work.length / 2)], p95: work[Math.floor(work.length * .95)] });
+  if (collide) assert.ok(conflicts >= moves.length / 4, 'Expected overlapping writes on at least half the pages');
   if (!conflicts) console.warn('The worker serialized every page on this run. No retries were exercised.');
-  if (process.argv[2]) writeFileSync(process.argv[2], JSON.stringify(table.rows) + '\n');
+  if (process.argv[2] && process.argv[2] !== '--collide') writeFileSync(process.argv[2], JSON.stringify(table.rows) + '\n');
 } finally {
   await table.close();
 }
