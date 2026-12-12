@@ -249,6 +249,7 @@ export function BuildingBook({
               <button key={t.targetId} type="button" className="piece-choice"
                 disabled={missed.includes(t.targetId)}
                 data-hint={revealed && t === mine}
+                aria-description={revealed && t === mine ? 'Try this piece' : undefined}
                 onPointerDown={t === mine ? event => begin(event) : undefined}
                 onClick={() => {
                   if (t === mine) onPick(mine);
@@ -258,7 +259,7 @@ export function BuildingBook({
                   }
                 }}><Piece target={t} /></button>
             ))}
-            <strong>{hint === mine.targetId ? 'Try the green one' : missed.length ? 'Try again' : 'Pick one'}</strong>
+            <strong>{revealed ? BRICK_CATALOG_BY_KIND[mine.brickKind].label : missed.length ? 'Try again' : 'Pick one'}</strong>
           </div>
         ) : mine ? (
           held ? (
