@@ -1,7 +1,24 @@
 import { describe, expect, it } from 'vitest';
+import { PerspectiveCamera, Vector3 } from 'three';
+import { carryPoint } from '../three/coords';
 import { seatPose, contactSound } from '../lib/brickFeedback';
 
 describe('Seating a brick', () => {
+  it('keeps a brick above the front of the board while dragging it to the back row', () => {
+    const camera = new PerspectiveCamera(40, 480 / 854, 0.4, 180);
+    camera.position.set(3.8, 21, 17);
+    camera.lookAt(0, 0.65, 0);
+    camera.updateMatrixWorld();
+    for (const y of [-0.76, -0.32, 0, 0.4, 0.82]) {
+      const part = new Vector3(-3, 1.22, -3.5);
+      carryPoint(part, camera, 0.4, y);
+      expect(part.y).toBeGreaterThanOrEqual(1.219);
+      part.project(camera);
+      expect(part.x).toBeCloseTo(0.4);
+      expect(part.y).toBeCloseTo(y);
+    }
+  });
+
   it('keeps the brick rigid, locks after first contact and skips travel in reduced motion', () => {
     let previous = Infinity;
     let contacts = 0;
