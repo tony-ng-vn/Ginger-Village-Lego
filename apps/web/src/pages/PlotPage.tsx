@@ -110,17 +110,19 @@ export function PlotPage({
   // A returning phone can receive an entire floor in one update. Start with
   // those bricks seated and give each builder only their latest delivery.
   const delivered = useRef({ A: 0, B: 0 });
+  const deliverBrick = useCallback((brick: PlacedBrick, current: BuilderPlotView) => {
+    // The reply, a recovery read and the room can all report the same placement.
+    if (brick.placedAtSeq <= delivered.current[brick.placedBy]) return;
+    delivered.current[brick.placedBy] = brick.placedAtSeq;
+    if (current.placedBricks.some(b => b.placedAtSeq === brick.placedAtSeq)) animateBrick(brick);
+  }, [animateBrick]);
+
   const deliver = useCallback((events: readonly PlotEvent[], current: BuilderPlotView) => {
     for (let i = events.length - 1; i >= 0; i--) {
       const event = events[i]!;
-      if (event.kind !== 'brick_placed') continue;
-      const { brick } = event;
-      // Both the command reply and the room can report the same placement.
-      if (brick.placedAtSeq <= delivered.current[brick.placedBy]) continue;
-      delivered.current[brick.placedBy] = brick.placedAtSeq;
-      if (current.placedBricks.some(b => b.placedAtSeq === brick.placedAtSeq)) animateBrick(brick);
+      if (event.kind === 'brick_placed') deliverBrick(event.brick, current);
     }
-  }, [animateBrick]);
+  }, [deliverBrick]);
 
   // Privacy hygiene: <meta name="robots" content="noindex, nofollow"> + title
   useEffect(() => {
@@ -470,13 +472,30 @@ export function PlotPage({
         deliver(res.emittedEvents, res.plot);
         return { ok: true };
       } catch (err) {
+        const uncertain = !(err instanceof ApiClientError) || err.status >= 500 || err.status === 408;
+        if (command.type === 'place_brick' && uncertain) {
+          // Never resend a placement when its acknowledgement might be the only thing missing.
+          const matches = (brick: PlacedBrick) => brick.brickId === command.brickId && brick.placedBy === viewerSlot;
+          if (plotRef.current?.placedBricks.some(matches)) return { ok: true };
+          const room = await getPlot(pairKey, viewerSlot).catch(() => null);
+          const saved = room?.plot;
+          const brick = saved?.placedBricks.find(matches);
+          if (saved && brick) {
+            setPlot(prev => prev && prev.latestSeq > saved.latestSeq ? prev : saved);
+            deliverBrick(brick, saved);
+            if (!command.targetId) notifyPeer.current?.();
+            return { ok: true };
+          }
+          if (plotRef.current?.placedBricks.some(matches)) return { ok: true };
+          return { ok: false, errorMessage: 'Could not confirm that piece. Try again.' };
+        }
         return {
           ok: false,
           errorMessage: err instanceof Error ? err.message : 'Action could not be completed.',
         };
       }
     },
-    [pairKey, viewerSlot, deliver],
+    [pairKey, viewerSlot, deliver, deliverBrick],
   );
 
   const handleUploadPhoto = useCallback(
