@@ -2,11 +2,10 @@ import { useSceneFrame } from '../lib/useSceneFrame';
 import type { MovingBricks } from '../lib/brickFeedback';
 import type { PartnerHand } from '../lib/usePartnerHand';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronDown, ChevronUp, Palette, RotateCw, Trash2 } from 'lucide-react';
+import { DecorationBook } from './DecorationBook';
 import { BuildingBook, fittingClue, type TakeBrick } from './BuildingBook';
 import { BuilderPortrait } from './BuilderPortrait';
 import {
-  BRICK_CATALOG,
   BRICK_CATALOG_BY_KIND,
   EMOTE_KINDS,
   BLUEPRINT_BY_TARGET_ID,
@@ -121,7 +120,6 @@ export function PlotWorkspace({
   const [selectedBrickKind, setSelectedBrickKind] = useState<BrickKind | null>(null);
   const [selectedRotation, setSelectedRotation] = useState<RotationDeg>(0);
   const [selectedColorVariant, setSelectedColorVariant] = useState<string>('classic_gingerbread');
-  const [trayExpanded, setTrayExpanded] = useState(true);
   const [menuOpen, setMenuOpen] = useState(false);
   const [heldId, setHeldId] = useState<string | null>(null);
   const hand = useRef<Hand['current']>(null);
@@ -240,7 +238,7 @@ export function PlotWorkspace({
       }
       if (composerAnchor || viewingSurprise) return;
 
-      if (customizing && (e.key === 'r' || e.key === 'R')) {
+      if (customizing && toolMode === 'build' && (e.key === 'r' || e.key === 'R')) {
         e.preventDefault();
         handleRotate();
       } else if (plot.mode === 'free_remix' && (e.key === 'l' || e.key === 'L')) {
@@ -262,6 +260,7 @@ export function PlotWorkspace({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [
     customizing,
+    toolMode,
     plot.mode,
     composerAnchor,
     viewingSurprise,
@@ -535,7 +534,6 @@ export function PlotWorkspace({
     setComposerAnchor(null);
   };
 
-  const activeBrickDef = selectedBrickKind ? BRICK_CATALOG_BY_KIND[selectedBrickKind] : null;
   const nightClass = isNight ? 'night-theme' : '';
   const done = plot.mode === 'free_remix';
   const welcoming = done && !lastDelivery && !isReplaying && !customizing && toolMode === 'build';
@@ -872,154 +870,61 @@ export function PlotWorkspace({
               Decorate together
             </button>
           </section>
-        ) : (
+        ) : toolMode === 'surprise' ? (
           <div className={`cozy-panel kit-tray hud-interactive ${nightClass}`}>
-            {toolMode === 'surprise' ? (
-              <div>
-                <div className="kit-tray-header">
-                  <strong style={{ fontSize: '0.9rem' }}>Pick a hiding spot.</strong>
+            <div className="kit-tray-header">
+              <strong style={{ fontSize: '0.9rem' }}>Pick a hiding spot.</strong>
+              <button
+                type="button"
+                className="btn btn-cream"
+                style={{ minHeight: 34, padding: '4px 10px' }}
+                onClick={() => setToolMode('build')}
+              >
+                Cancel
+              </button>
+            </div>
+            <div className="kit-bricks-scroll" style={{ marginTop: 8 }}>
+              {unoccupiedAnchors.length === 0 ? (
+                <span className="helper-text">All Surprise spots are full for this Stage!</span>
+              ) : (
+                unoccupiedAnchors.map((anchor) => (
                   <button
+                    key={anchor.anchorId}
                     type="button"
-                    className="btn btn-cream"
-                    style={{ minHeight: 34, padding: '4px 10px' }}
-                    onClick={() => setToolMode('build')}
-                  >
-                    Cancel
-                  </button>
-                </div>
-                <div className="kit-bricks-scroll" style={{ marginTop: 8 }}>
-                  {unoccupiedAnchors.length === 0 ? (
-                    <span className="helper-text">All Surprise spots are full for this Stage!</span>
-                  ) : (
-                    unoccupiedAnchors.map((anchor) => (
-                      <button
-                        key={anchor.anchorId}
-                        type="button"
-                        data-testid={`anchor-pick-${anchor.anchorId}`}
-                        className="brick-tile"
-                        onClick={() => {
-                          if (anchor.layer === 'interior' && hasRoof && !roofLifted) {
-                            setRoofLifted(true);
-                          }
-                          setEditingSurprise(null);
-                          setComposerAnchor(anchor);
-                        }}
-                      >
-                        <span className="brick-count-badge">
-                          {anchor.layer === 'interior' ? 'Inside' : 'Yard'}
-                        </span>
-                        <span className="brick-tile-name">{anchor.label}</span>
-                      </button>
-                    ))
-                  )}
-                </div>
-              </div>
-            ) : (
-              <>
-                <div className="kit-tray-header">
-                  <button
-                    className="btn btn-holly"
+                    data-testid={`anchor-pick-${anchor.anchorId}`}
+                    className="brick-tile"
                     onClick={() => {
-                      setCustomizing(false);
-                      setToolMode('build');
+                      if (anchor.layer === 'interior' && hasRoof && !roofLifted) {
+                        setRoofLifted(true);
+                      }
+                      setEditingSurprise(null);
+                      setComposerAnchor(anchor);
                     }}
                   >
-                    Done
-                  </button>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                    {/* Rotate active Brick */}
-                    <button
-                      type="button"
-                      className="btn btn-cream"
-                      data-testid="rotate-brick-btn"
-                      onClick={handleRotate}
-                      title="Rotate 90 degrees with R"
-                    >
-                      <RotateCw size={15} />
-                      <span>Rotate {selectedRotation}</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      className={`btn ${toolMode === 'recolor' ? 'btn-amber' : 'btn-cream'}`}
-                      data-testid="recolor-mode-btn"
-                      onClick={() => setToolMode((m) => (m === 'recolor' ? 'build' : 'recolor'))}
-                    >
-                      <Palette size={15} />
-                      <span>Recolor</span>
-                    </button>
-
-                    {/* Remove Brick toggle */}
-                    <button
-                      type="button"
-                      className={`btn ${toolMode === 'remove' ? 'btn-primary' : 'btn-cream'}`}
-                      data-testid="remove-mode-btn"
-                      onClick={() => setToolMode((m) => (m === 'remove' ? 'build' : 'remove'))}
-                      title="Remove a Brick you placed"
-                    >
-                      <Trash2 size={15} />
-                      <span>{toolMode === 'remove' ? 'Tap Brick' : 'Remove'}</span>
-                    </button>
-
-                    {/* Collapse/Expand Kit Tray for small mobile screens */}
-                    <button
-                      type="button"
-                      className="btn btn-cream btn-icon"
-                      onClick={() => setTrayExpanded((v) => !v)}
-                      aria-label={trayExpanded ? 'Collapse Kit tray' : 'Expand Kit tray'}
-                    >
-                      {trayExpanded ? <ChevronDown size={16} /> : <ChevronUp size={16} />}
-                    </button>
-                  </div>
-                </div>
-
-                {/* Color Swatches in Free Remix */}
-                {trayExpanded && activeBrickDef && (
-                  <div className="color-swatches-row">
-                    <span className="helper-text" style={{ fontWeight: 700 }}>
-                      Color:
+                    <span className="brick-count-badge">
+                      {anchor.layer === 'interior' ? 'Inside' : 'Yard'}
                     </span>
-                    {activeBrickDef.colorVariants.map((variant) => (
-                      <button
-                        key={variant.key}
-                        type="button"
-                        className={`swatch-btn ${selectedColorVariant === variant.key ? 'active' : ''}`}
-                        style={{ backgroundColor: variant.primaryHex }}
-                        title={variant.label}
-                        aria-label={variant.label}
-                        onClick={() => setSelectedColorVariant(variant.key)}
-                      />
-                    ))}
-                  </div>
-                )}
-
-                {/* Scrollable Brick Kit Tray */}
-                {trayExpanded && (
-                  <div className="kit-bricks-scroll">
-                    {BRICK_CATALOG.map((def) => {
-                      const kind = def.brickKind;
-                      const isSelected = selectedBrickKind === kind;
-                      const primarySwatch = def.colorVariants[0]?.primaryHex ?? '#b56b35';
-                      return (
-                        <button
-                          key={kind}
-                          type="button"
-                          data-testid={`kit-brick-${kind}`}
-                          className={`brick-tile ${isSelected ? 'selected' : ''}`}
-                          onClick={() => handleSelectBrickKind(kind)}
-                        >
-                          <div className="brick-tile-top">
-                            <span className="brick-swatch" style={{ backgroundColor: primarySwatch }} />
-                          </div>
-                          <span className="brick-tile-name">{def.label}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-              </>
-            )}
+                    <span className="brick-tile-name">{anchor.label}</span>
+                  </button>
+                ))
+              )}
+            </div>
           </div>
+        ) : selectedBrickKind && (
+          <DecorationBook
+            kind={selectedBrickKind}
+            color={selectedColorVariant}
+            rotation={selectedRotation}
+            tool={toolMode}
+            onChoose={handleSelectBrickKind}
+            onColor={setSelectedColorVariant}
+            onRotate={handleRotate}
+            onTool={setToolMode}
+            onDone={() => {
+              setCustomizing(false);
+              setToolMode('build');
+            }}
+          />
         )}
       </div>
 

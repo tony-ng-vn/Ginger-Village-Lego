@@ -1,0 +1,185 @@
+.book.decoration-book {
+  width: min(100%, 694px);
+  max-width: none;
+  grid-template-columns: 205px minmax(0, 1fr);
+  margin-bottom: max(4px, 1vh);
+}
+
+.decoration-book .leaf {
+  gap: 4px;
+  align-items: stretch;
+  padding: 6px 10px;
+}
+
+.decoration-book .decoration-details {
+  padding-inline: 15px;
+}
+
+.decoration-book h2 {
+  font-size: 1.15rem;
+  line-height: 1.12;
+}
+
+.decoration-details span {
+  color: #6e4837;
+  font-weight: 700;
+  font-size: .85rem;
+}
+
+.decoration-book .decoration-kit {
+  background: linear-gradient(90deg, #ceae87, #f4e3c8 4%, var(--paper) 18% 96%, #f1d8b3);
+  border-radius: 14px 10px 8px 3px;
+}
+
+.decoration-book button {
+  padding: 0;
+  border: 0;
+  font: inherit;
+  background: transparent;
+  cursor: pointer;
+  color: inherit;
+}
+
+.decoration-colors, .decoration-rail, .decoration-tools {
+  display: flex;
+  align-items: center;
+}
+
+.decoration-colors button {
+  display: grid;
+  place-items: center;
+  width: 35px;
+  height: 40px;
+}
+
+.decoration-colors span {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  box-shadow: inset 0 2px 2px #ffffff75, inset 0 -3px 2px #491b1944, 0 1px 2px #653d2855;
+}
+
+.decoration-colors [aria-pressed="true"] span {
+  box-shadow: inset 0 2px 2px #ffffff75, inset 0 -3px 2px #491b1944, 0 0 0 2px var(--paper), 0 0 0 4px var(--ink);
+}
+
+.decoration-rail {
+  gap: 5px;
+  padding: 3px 2px;
+  overflow-x: auto;
+  touch-action: pan-x;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #bf8b58 transparent;
+}
+
+.decoration-rail button {
+  flex: 0 0 66px;
+  display: grid;
+  place-items: center;
+  height: 61px;
+  background: linear-gradient(#f5ddba, #fff4db);
+  border: 1px solid #e8c99e;
+  border-radius: 11px;
+  scroll-margin-inline: 4px;
+}
+
+.decoration-rail button[aria-pressed="true"] {
+  outline: 2px solid var(--jam);
+  outline-offset: -2px;
+  background: #ffedc4;
+}
+
+.decoration-rail span {
+  width: 60px;
+  height: 50px;
+  background: url('../assets/decorations.webp') no-repeat;
+  background-size: 1200% 1700%;
+  filter: drop-shadow(0 2px 1px #5c301b42);
+}
+
+.hud-layer .decoration-rail button:focus-visible {
+  outline: 3px solid #195e83;
+  outline-offset: -3px;
+}
+
+.decoration-tools {
+  gap: 4px;
+}
+
+.decoration-tools button {
+  font-size: .86rem;
+  font-weight: 850;
+  min-height: 40px;
+  flex: 1;
+  border-radius: 11px;
+  color: #74442f;
+  white-space: nowrap;
+}
+
+.decoration-tools [aria-pressed="true"] {
+  background: var(--jam);
+  color: var(--paper);
+}
+
+.decoration-tools .finish {
+  background: linear-gradient(#247463, #135449);
+  box-shadow: inset 0 2px #3e927a, 0 2px #0d3e34;
+  color: var(--paper);
+}
+
+.decoration-tools button:disabled {
+  opacity: .5;
+  cursor: default;
+}
+
+@media (hover: hover) {
+  .decoration-rail button:hover { background: #fffcf4; }
+  .decoration-tools button:enabled:hover { text-decoration: underline; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .decoration-rail span { transition: transform .18s ease-out; }
+  .decoration-rail [aria-pressed="true"] span { transform: translateY(-2px) scale(1.08); }
+  .decoration-rail button:active span { transform: translateY(2px) scale(.94); }
+}
+
+@media (max-width: 539px) {
+  .book.decoration-book { grid-template-columns: minmax(0, 1fr); max-width: 425px; }
+  .decoration-book .decoration-details {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 4px 10px 0;
+    border: 0;
+    border-radius: 9px 9px 0 0;
+    box-shadow: none;
+    background: linear-gradient(#fffcef, var(--paper));
+    min-height: 44px;
+  }
+  .decoration-book h2 { font-size: 1rem; }
+  .decoration-details div > span { display: none; }
+  .decoration-details div[aria-live] { min-width: 0; overflow-wrap: anywhere; }
+  .decoration-colors { flex-shrink: 0; }
+  .decoration-colors button { width: clamp(29px, 9vw, 39px); }
+  .decoration-colors span { width: 21px; height: 21px; }
+  .decoration-book .decoration-kit {
+    border-radius: 0 0 8px 8px;
+    padding: 2px 7px 6px;
+    background: linear-gradient(var(--paper), #ffefd3);
+  }
+  .decoration-rail button { height: 55px; flex-basis: 60px; }
+  .decoration-rail span { width: 54px; height: 45px; }
+}
+
+@media (max-width: 368px) {
+  .decoration-tools button { font-size: .75rem; }
+  .decoration-book h2 { font-size: .9rem; }
+}
+
+@media (max-height: 500px) {
+  .decoration-book .leaf { gap: 0; padding-block: 1px 4px; }
+  .decoration-rail button { height: 46px; flex-basis: 53px; }
+  .decoration-rail span { width: 48px; height: 40px; }
+}
