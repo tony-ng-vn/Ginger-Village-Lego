@@ -1,5 +1,18 @@
 # Changelog
 
+## v0.35.0
+
+2026-12-12
+
+**Building together**
+
+- The room can save the house you designed on the table, including a different brick or a turn of your choice.
+- The picture book can check earlier steps and rewind both kits together without replaying a late tap.
+- You can keep your own design and finish as soon as both people agree, even before the last page.
+- Existing invitations keep their original guided steps.
+
+---
+
 ## v0.34.0
 
 2026-12-12
