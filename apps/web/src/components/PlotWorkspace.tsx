@@ -126,7 +126,7 @@ export function PlotWorkspace({
       targetId: piece.targetId, carry,
     });
   };
-  const pending = useRef(false);
+  const pending = useRef<string | null>(null);
   const [customizing, setCustomizing] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [composerAnchor, setComposerAnchor] = useState<SurpriseAnchor | null>(null);
@@ -263,8 +263,8 @@ export function PlotWorkspace({
   );
   // Both the mesh and the focusable spot can receive a placement.
   const handlePlaceGuidedTarget = async (target: BlueprintTarget) => {
-    if (held?.targetId !== target.targetId || pending.current || menuOpen) return;
-    pending.current = true;
+    if (held?.targetId !== target.targetId || pending.current === target.targetId || menuOpen) return;
+    pending.current = target.targetId;
     try {
       const res = await onExecuteCommand({
         type: 'place_brick',
@@ -284,7 +284,7 @@ export function PlotWorkspace({
       }
       setHeldId((id) => (id === target.targetId ? null : id));
     } finally {
-      pending.current = false;
+      if (pending.current === target.targetId) pending.current = null;
     }
   };
 
@@ -525,6 +525,7 @@ export function PlotWorkspace({
             viewerName={plot.builders[plot.viewerSlot]?.nickname ?? 'You'}
             hand={hand}
             pickup={pickup}
+            pending={pending}
             take={take}
             step={step}
             stage={plot.stage}

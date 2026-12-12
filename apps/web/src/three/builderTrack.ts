@@ -30,6 +30,7 @@ export class BuilderTrack {
   twist = 0;
   scale = 1;
   private carrying = false;
+  private trip?: { id: string; start: number; route: ReturnType<typeof delivery> };
   private home?: { at: number; path: ReturnType<typeof walkHome> };
   private idleAt?: number;
 
@@ -40,6 +41,7 @@ export class BuilderTrack {
 
   moveTo(base: Station) {
     this.base = base;
+    this.trip = undefined;
     this.feet = rest(base);
     this.home = undefined;
     this.idleAt = performance.now() + (base.side < 0 ? 3100 : 5450);
@@ -54,15 +56,32 @@ export class BuilderTrack {
     this.carrying = true;
   }
 
+  // Walk while the room checks the move. Only a saved brick can start the press.
+  approach(id: string, hover: Vector3, now: number) {
+    if (this.trip?.id !== id) {
+      this.trip = { id, start: now, route: delivery(this.base, this, hover) };
+    }
+    return this.trip.route.at(now - this.trip.start);
+  }
+
+  cancelApproach(id: string) {
+    if (this.trip?.id === id) this.trip = undefined;
+  }
+
   send(id: string, destination: Vector3, at: number) {
     const seen = id === this.targetId && at - this.time < 700;
     const start = seen ? this : liftPiece(this.base, 260);
-    const path = delivery(this.base, start, destination);
+    const trip = this.trip?.id === id ? this.trip : undefined;
+    const path = trip?.route ?? delivery(this.base, start, destination);
+    const elapsed = trip ? Math.max(0, at - trip.start) : 0;
+    this.cancelApproach(id);
     const twist = seen ? this.twist : 0;
     const scale = seen ? this.scale : 1;
     if (at >= this.time) this.targetId = id;
     return {
-      ...path, twist, scale,
+      duration: Math.max(0, path.duration - elapsed),
+      at: (ms: number) => path.at(ms + elapsed),
+      twist, scale,
       hold: (load: Load, now: number) => {
         if (this.targetId === id) this.carry(id, load, now);
       },

@@ -90,8 +90,9 @@ export function WaitingBrick({ target, isNight, rear, garden, take }: {
   );
 }
 
-export function CarriedBrick({ hand, target, isNight, onCarry, remote, name, pose }: {
+export function CarriedBrick({ hand, pending, target, isNight, onCarry, remote, name, pose }: {
   hand?: Hand;
+  pending?: React.RefObject<string>;
   target: BlueprintTarget;
   isNight: boolean;
   onCarry?: ShareCarry;
@@ -138,8 +139,14 @@ export function CarriedBrick({ hand, target, isNight, onCarry, remote, name, pos
     let tilt = 0;
     desired.copy(origin);
     desired.y += HOVER_HEIGHT;
+    const walking = pending?.current === target.targetId && !aligned && !still;
+    if (!partner && !walking) pose.cancelApproach(target.targetId);
     if (aligned) {
       yaw = approachYaw(base, desired);
+    } else if (walking) {
+      const step = pose.approach(target.targetId, desired, now);
+      desired.copy(step.position);
+      yaw = step.yaw;
     } else if (moving) {
       desired.copy(group.position);
       motion.follow(desired, remote.points.current, now, still);
@@ -155,7 +162,7 @@ export function CarriedBrick({ hand, target, isNight, onCarry, remote, name, pos
     }
 
     const lag = first ? 0 : MathUtils.clamp(desired.x - group.position.x, -1, 1);
-    const blend = first || still || moving ? 1 : 1 - Math.exp(-delta * (down ? 38 : 23));
+    const blend = first || still || moving || walking ? 1 : 1 - Math.exp(-delta * (down ? 38 : 23));
     group.position.lerp(desired, blend);
     const roll = still ? 0 : tilt * (0.051 * side - 0.09 * lag);
     group.rotation.z += (roll - group.rotation.z) * blend;
@@ -171,7 +178,7 @@ export function CarriedBrick({ hand, target, isNight, onCarry, remote, name, pos
       const feet = builderAt(pose, base);
       label.current.position.set(feet.x, feet.y + base.size * (2.58 - .16 * feet.bend), feet.z);
     }
-    motion.publish(group.position, pointer, now);
+    motion.publish(group.position, pointer, now, walking);
   }, -3);
 
   return (

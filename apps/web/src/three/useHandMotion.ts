@@ -10,9 +10,9 @@ export type ShareCarry = (carry: BrickCarry) => void;
 export function useHandMotion(share?: ShareCarry) {
   const follow = useMemo(followHand, []);
   const sent = useRef<{ time: number; grip: BrickCarry['grip']; point: number[] } | null>(null);
-  function publish(position: Vector3, pointer: Hand['current'], now: number) {
+  function publish(position: Vector3, pointer: Hand['current'], now: number, walking = false) {
     if (!share) return;
-    const grip = pointer?.aligned ? 'aligned' : pointer?.releasedAt === null ? 'drag' : 'held';
+    const grip = pointer?.aligned ? 'aligned' : walking || pointer?.releasedAt === null ? 'drag' : 'held';
     const last = sent.current;
     if (last?.grip === grip && (grip !== 'drag' || now - last.time < 15)) return;
     const rounded = (n: number) => Math.round(n * 100) / 100;

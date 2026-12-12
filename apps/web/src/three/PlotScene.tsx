@@ -51,6 +51,7 @@ export type WorkspaceToolMode = 'build' | 'remove' | 'recolor' | 'surprise' | 'p
 
 export interface PlotSceneProps {
   hand: Hand;
+  pending: React.RefObject<string>;
   step: ReturnType<typeof getBuildStep>;
   take: React.RefObject<TakeBrick>;
   pickup: React.MutableRefObject<((piece: BlueprintTarget) => ReturnType<typeof firstTouch>) | null>;
@@ -196,6 +197,7 @@ export function PlotScene({
   step,
   take,
   pickup,
+  pending,
   heart,
   viewerName,
   stage,
@@ -412,7 +414,7 @@ export function PlotScene({
       )}
       {guidedTarget && !heart.frame && (
         <CarriedBrick key={guidedTarget.targetId + '-in-hand'} hand={hand} target={guidedTarget}
-          pose={grips[viewerSlot]} onCarry={onCarry}
+          pose={grips[viewerSlot]} onCarry={onCarry} pending={pending}
           isNight={isNight} />
       )}
       {partnerPiece && !heart.frame && (
