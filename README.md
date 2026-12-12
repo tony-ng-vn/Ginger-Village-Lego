@@ -14,6 +14,10 @@ The home page starts a new house.
 The invitation opens the house you started together.
 Keep a copy of the link to return to your house.
 Anyone with the link can resume as either builder once both spots are taken.
+Choose the cookie wearing your color.
+The invitation marks your partner's seat with "Here now" when they join.
+Only share the invitation with someone you trust.
+A [direct connection](https://www.w3.org/TR/webrtc/#revealing-ip-addresses) can reveal your network address to the other builder.
 
 Tap a piece in the book and tap its glowing spot, or drag the piece to the ring.
 During a drag the ring turns green when you can let go.
@@ -112,12 +116,17 @@ The build includes the SQL migrations under `dist/.openai/drizzle` for the host 
 Keep both bindings and the same hostname on updates so invitations and photos continue working.
 
 The browser checks for changes while the page is visible and catches up when it regains focus.
-The browser sends short paths in 3D coordinates while a hand is moving.
-The other browser follows the new part of each path at its own frame rate.
-A quick tap can reach the server before the pickup appears on the other screen.
-In that case the mitten makes a short reach into place when the placement arrives.
-The hosted version can lag behind a drag on a slow connection.
-Each hand update overwrites one private row, and the server ignores it after 18 seconds without a heartbeat.
+When both builders join, the hosted game tries to open a [WebRTC data channel](https://developer.mozilla.org/en-US/docs/Web/API/WebRTC_API/Using_data_channels).
+A offers and B answers.
+The invitation key encrypts the connection descriptions for the two current sessions.
+On HTTPS the browser uses [Cloudflare STUN](https://developers.cloudflare.com/realtime/turn/) to discover a network route.
+The game never requests the camera or microphone.
+Only the 3D position and the held piece travel directly.
+The Worker still checks every placement and saves the house.
+
+While the connection opens, or if a network blocks it, the game shares short hand paths through the same room requests that fetch the house.
+The server keeps one private row per seat and ignores it after 18 seconds without a heartbeat.
+A quick tap can arrive as a single reach and snap on this slower path.
 The house history records accepted placements and leaves out the hand paths.
 An unchanged room returns presence information without sending the whole house again.
 If two players move at once, the Worker checks the saved version and retries a conflicting move against the newer house.
