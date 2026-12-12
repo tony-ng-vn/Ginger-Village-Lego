@@ -1,6 +1,7 @@
+import type { TakeBrick } from '../components/BuildingBook';
 import type { PartnerGrip } from '../lib/usePartnerHand';
 import { useEffect, useMemo, useRef, type MutableRefObject } from 'react';
-import { useFrame, type RootState } from '@react-three/fiber';
+import { useFrame, useThree, type RootState } from '@react-three/fiber';
 import { Box3, Group, MathUtils, Vector3 } from 'three';
 import {
   BRICK_CATALOG_BY_KIND, getRotatedFootprint, type BlueprintTarget, type BrickCarry, type BrickKind,
@@ -13,7 +14,7 @@ import { BrickMesh } from './BrickMesh';
 import { carryPoint, gridToWorldCenter } from './coords';
 import { Html } from '@react-three/drei';
 import type { BuilderTrack } from './builderTrack';
-import { approachYaw, builderAt, liftPiece, turnTo } from './builderWalk';
+import { approachYaw, builderAt, liftPiece, station, turnTo, wideTable } from './builderWalk';
 import type { GripPose } from './handMotion';
 import { HandGrip, wool } from './Mitten';
 import { useHandMotion, type ShareCarry } from './useHandMotion';
@@ -44,6 +45,49 @@ export function firstTouch(track: BuilderTrack, target: BlueprintTarget, pointer
   }
   const point = liftPiece(track.base, 0, track.feet).position;
   return { grip: 'drag', points: [point.toArray()] };
+}
+
+function carryScale(size: number, w: number, d: number, h: number) {
+  return Math.min(1, size * 1.14 / Math.max(w, d), 1.25 / h);
+}
+
+export function WaitingBrick({ target, isNight, rear, garden, take }: {
+  target: BlueprintTarget;
+  isNight: boolean;
+  rear: boolean;
+  garden: boolean;
+  take?: React.RefObject<TakeBrick>;
+}) {
+  const wide = useThree(state => wideTable(state.size.width, state.size.height));
+  const base = station(target.kit === 'A' ? -1 : 1, wide, garden, rear);
+  const { footprint } = BRICK_CATALOG_BY_KIND[target.brickKind];
+  const { w, d, h } = getRotatedFootprint(footprint, target.requiredRotation);
+  const origin = gridToWorldCenter(target.grid, footprint, target.requiredRotation);
+  const scale = carryScale(base.size, w, d, h);
+  const { position } = liftPiece(base, 0);
+  const yaw = base.yaw + (d > w ? Math.PI / 2 : 0);
+  position.y = h * scale / 2;
+  return (
+    <group position={position}>
+      <group scale={scale} rotation={[0, yaw, 0]}>
+        <group position={[-origin[0], -origin[1], -origin[2]]}>
+          <BrickMesh brickKind={target.brickKind} layer={target.layer} grid={target.grid}
+            rotation={target.requiredRotation} colorVariant={target.defaultColorVariant} isNight={isNight} />
+        </group>
+      </group>
+      {take && (
+        <Html center zIndexRange={[3, 2]}>
+          <div data-testid="loose-piece" aria-hidden="true"
+            style={{ width: 64, height: 52, touchAction: 'none', cursor: 'grab' }}
+            onPointerDown={event => {
+              // The same gesture must not rotate the camera under a moving brick.
+              event.stopPropagation();
+              take.current?.(event);
+            }} />
+        </Html>
+      )}
+    </group>
+  );
 }
 
 export function CarriedBrick({ hand, target, isNight, onCarry, remote, name, pose }: {
@@ -118,7 +162,7 @@ export function CarriedBrick({ hand, target, isNight, onCarry, remote, name, pos
     const carrying = turnTo(pose.yaw, yaw, blend);
     const facing = d > w ? Math.PI / 2 : 0;
     group.rotation.y = turnTo(group.rotation.y, aligned ? 0 : carrying + facing, blend);
-    const scale = aligned ? 1 : Math.min(1, base.size * 1.14 / Math.max(w, d), 1.25 / h);
+    const scale = aligned ? 1 : carryScale(base.size, w, d, h);
     group.scale.setScalar(MathUtils.lerp(group.scale.x, scale, blend));
     pose.twist = group.rotation.y;
     pose.scale = group.scale.x;

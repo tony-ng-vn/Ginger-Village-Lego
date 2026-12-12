@@ -1,3 +1,4 @@
+import type { TakeBrick } from '../components/BuildingBook';
 import type { PartnerHand } from '../lib/usePartnerHand';
 import { useEffect, useMemo, useState } from 'react';
 import { useBuildView } from './useBuildView';
@@ -14,6 +15,7 @@ import {
   type BlueprintTarget,
   type BrickKind,
   type BuilderSlot,
+  type getBuildStep,
   type GridCoord,
   type PlacedBrick,
   type PlotMode,
@@ -26,7 +28,7 @@ import { Steam } from './Steam';
 import { chimneyVent } from './chimney';
 import { HeartWindow } from './HeartWindow';
 import type { useHeartPage } from '../lib/useHeartPage';
-import { CarriedBrick, DecorationHand, firstTouch, type Hand } from './CarriedBrick';
+import { CarriedBrick, DecorationHand, WaitingBrick, firstTouch, type Hand } from './CarriedBrick';
 import { FloorStuds, SettledStuds } from './StudParts';
 import { groupStuds } from './studGroups';
 import { BrickMesh } from './BrickMesh';
@@ -49,6 +51,8 @@ export type WorkspaceToolMode = 'build' | 'remove' | 'recolor' | 'surprise' | 'p
 
 export interface PlotSceneProps {
   hand: Hand;
+  step: ReturnType<typeof getBuildStep>;
+  take: React.RefObject<TakeBrick>;
   pickup: React.MutableRefObject<((piece: BlueprintTarget) => ReturnType<typeof firstTouch>) | null>;
   heart: ReturnType<typeof useHeartPage>;
   viewerName: string;
@@ -189,6 +193,8 @@ function PlotBaseplate({
 
 export function PlotScene({
   hand,
+  step,
+  take,
   pickup,
   heart,
   viewerName,
@@ -304,6 +310,17 @@ export function PlotScene({
         isNight={isNight || heart.lit}
         finished={view.section === 5}
       />
+
+      {step && !isReplaying && toolMode === 'build' && !heart.frame?.joining &&
+        (['A', 'B'] as const).map(slot => {
+          const local = slot === viewerSlot;
+          const target = step[slot];
+          if (!target || (local ? guidedTarget : !paired || partnerPiece)) return null;
+          return (
+            <WaitingBrick key={target.targetId} target={target} isNight={isNight}
+              garden={view.section > 3} rear={view.rear} take={local ? take : undefined} />
+          );
+        })}
 
       <PlotBaseplate
         slot={viewerSlot}
