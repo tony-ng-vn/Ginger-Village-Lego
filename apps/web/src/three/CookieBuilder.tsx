@@ -19,6 +19,7 @@ const material = new MeshStandardMaterial({
 });
 
 function outfit(side: number, yarn: string) {
+  const stitch = side < 0 ? '#c84652' : '#2f9484';
   const head: Bead[] = [
     ['#e69349', 0, 0, 0, .576, .468, .389],
     [yarn, .032 * side, .307, -.019, .514, .413, .425],
@@ -29,15 +30,21 @@ function outfit(side: number, yarn: string) {
     [dough, 0, .565, 0, .376, .369, .282],
     [yarn, 0, .872, 0, .426, .158, .329],
     [yarn, side * .246, .641, .234, .121, .246, .07, side * .2],
-    [cream, 0, .61, .277, .05, .049], [cream, 0, .458, .264, .045, .046],
+    [stitch, side * .223, .72, .295, .08, .025, .016, side * .26],
+    [cream, side * .269, .52, .289, .068, .026, .017, side * .19],
+    [cream, side * .009, .615, .28, .061, .056, .043, side * .13],
+    [cream, -side * .012, .458, .267, .052, .046, .037, -side * .2],
+    ['#dca477', side * .019, .618, .319, .014, .012, .008],
+    ['#dca477', -side * .007, .461, .301, .012, .011, .007],
   ];
   // Follow the knitted brim around the back so the turntable has no bare side.
   for (let i = 0; i < 36; i++) {
     const a = i * Math.PI / 18;
     const x = Math.sin(a), z = Math.cos(a);
-    head.push([cream, .529 * x, .24 + x * .037 * side, .424 * z, .07, .111, .062, -.17]);
+    const brim = .24 + x * .037 * side + .008 * Math.sin(a * 5 + side);
+    head.push([i % 4 === 1 ? '#f5dfbf' : cream, .529 * x, brim, .424 * z, .07, .111, .062, -.17]);
     const row = .461 + x * .042 * side;
-    head.push([yarn, .428 * x + side * .05, row, .338 * z, .047, .148, .048, x * .54]);
+    head.push([i % 3 === 1 ? stitch : yarn, .428 * x + side * .05, row, .338 * z, .047, .148, .048, x * .54]);
     if (i % 3 === 0) head.push([cream, .444 * x + side * .05, row, .386 * z, .029, .031]);
     const tuft = .14 * Math.cos(a * 5);
     head.push([cream, side * .205 + x * tuft, .718 + Math.sin(a * 5) * .129,

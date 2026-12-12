@@ -1,38 +1,52 @@
 import { useRef, type MutableRefObject } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { Group, MathUtils, Mesh, MeshStandardMaterial, QuadraticBezierCurve3, TubeGeometry, Vector3 } from 'three';
+import {
+  Group, MathUtils, Mesh, MeshStandardMaterial, QuadraticBezierCurve3, SphereGeometry, TubeGeometry, Vector3,
+} from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { clay, paint, type Bead } from './miniatures';
 import { cookieBlink, type builderGesture } from './builderGesture';
 
-const cocoa = '#35161c';
-const chocolate = new MeshStandardMaterial({ vertexColors: true, roughness: .49 });
+const cocoa = '#3f1b20';
+const chocolate = new MeshStandardMaterial({ vertexColors: true, roughness: .73 });
 const eyes: Bead[] = [];
-const cheeks: Bead[] = [];
 
 function curve(x: number, z: number, width: number, bend: number, radius: number) {
-  return paint(new TubeGeometry(new QuadraticBezierCurve3(
+  const line = new TubeGeometry(new QuadraticBezierCurve3(
     new Vector3(x - width, 0, z), new Vector3(x, bend, z + .007), new Vector3(x + width, 0, z),
-  ), 12, radius, 9), cocoa);
+  ), 12, radius, 9);
+  return paint(mergeGeometries([
+    line,
+    new SphereGeometry(radius, 8, 6).translate(x - width, 0, z),
+    new SphereGeometry(radius, 8, 6).translate(x + width, 0, z),
+  ]), cocoa);
 }
 
-for (const side of [-1, 1]) {
-  const x = side * .204;
+for (const eye of [-1, 1]) {
+  const x = eye * .204;
   eyes.push(
-    [cocoa, x, 0, 0, .078, .089, .039],
-    ['#fff8e9', x - .021, .03, .038, .021, .023, .01],
-    ['#eba875', x + .03, -.032, .035, .009, .009, .007],
-  );
-  cheeks.push(
-    ['#ff8572', side * .295, -.138, .311, .091, .047, .029, side * .09],
-    ['#ffdebb', side * .275, -.13, .341, .013, .01, .006],
-    ['#ffdebb', side * .312, -.128, .34, .009, .008, .005],
+    [cocoa, x, 0, 0, .081, .083, .032, eye * .07],
+    ['#fff0cf', x - .022, .027, .03, .022, .018, .009],
   );
 }
+
+function cheeks(builder: number) {
+  const icing: Bead[] = [];
+  for (const cheek of [-1, 1]) {
+    icing.push(
+      [builder < 0 ? '#ed8267' : '#ed9671', cheek * .295, -.138, .31, .088, .043, .029, cheek * .14],
+      ['#ffe0b5', cheek * .269, -.131, .336, .017, .013, .008],
+      ['#ffe0b5', cheek * .309, -.139, .336, .011, .01, .007],
+    );
+  }
+  icing.push(['#ffe0b5', -builder * .337, -.118, .328, .012, .01, .007]);
+  return clay(icing);
+}
+
 const buttons = clay(eyes);
-const blush = clay(cheeks);
-const lids = mergeGeometries([-1, 1].map(side => curve(side * .204, .02, .072, .115, .021)));
-const mouth = curve(0, 0, .055, -.067, .015);
+const blush = [cheeks(-1), cheeks(1)];
+const lids = mergeGeometries([-1, 1].map(side => curve(side * .204, .027, .068, .068, .017)));
+const mouth = curve(0, 0, .062, -.057, .015);
 
 export interface FacePose {
   gesture: ReturnType<typeof builderGesture>;
@@ -68,7 +82,7 @@ export function Expression({ side, still, pose }: {
 
   return (
     <>
-      <mesh geometry={blush} material={chocolate} />
+      <mesh geometry={blush[side < 0 ? 0 : 1]} material={chocolate} />
       <group ref={focus}>
         <mesh ref={open} position={[0, -.048, .365]} geometry={buttons} material={chocolate} />
         <mesh ref={closed} position={[0, -.048, .351]} geometry={lids} material={chocolate} visible={false} />
