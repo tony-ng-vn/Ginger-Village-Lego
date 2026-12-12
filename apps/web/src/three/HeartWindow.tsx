@@ -4,14 +4,14 @@ import { Html, RoundedBox } from '@react-three/drei';
 import * as THREE from 'three';
 import { BRICK_CATALOG_BY_KIND, type BuilderSlot } from '@gingerbread/domain';
 import { cozyAudio } from '../lib/audio';
-import type { HeartFrame } from '../lib/useHeartPage';
+import { pressDelay, type HeartFrame } from '../lib/useHeartPage';
 import { useReducedMotion } from '../lib/useReducedMotion';
 import { glowMap } from './WinterClearing';
 import type { Hand } from './CarriedBrick';
 import { StudBrick } from './StudParts';
 
 const { smoothstep, lerp } = THREE.MathUtils;
-const pressAt = 440;
+const approachMs = 440;
 const lightAt = 385;
 type Clock = MutableRefObject<{ elapsed: number; lock: number; seated: number }>;
 
@@ -38,13 +38,14 @@ function Mitt({ color }: { color: string }) {
   );
 }
 
-function Half({ slot, grip, name, clock, hand, joining, still }: {
+function Half({ slot, grip, name, clock, hand, joining, lit, still }: {
   slot: BuilderSlot;
   grip: HeartFrame[BuilderSlot];
   name: string;
   clock: Clock;
   hand?: Hand;
   joining: boolean;
+  lit: boolean;
   still: boolean;
 }) {
   const side = slot === 'A' ? -1 : 1;
@@ -68,10 +69,10 @@ function Half({ slot, grip, name, clock, hand, joining, still }: {
     const blend = still ? 1 : 1 - Math.exp(-dt * 15);
     lift.current = lerp(lift.current, 1, blend);
     rest.current = lerp(rest.current, parked ? 1 : 0, blend);
-    const drawn = smoothstep(elapsed, 110, pressAt - 55);
-    const fall = smoothstep(elapsed, 225, pressAt);
-    const press = lock ? Math.min(1, (elapsed - pressAt) / lock) ** 2 : 0;
-    const spread = (1 - drawn) * (1.56 - rest.current * 1.21);
+    const drawn = smoothstep(elapsed, 90, approachMs - 40);
+    const fall = smoothstep(elapsed, 215, approachMs);
+    const press = lock ? Math.min(1, (elapsed - approachMs) / lock) ** 2 : 0;
+    const spread = (1 - drawn) * (1.56 - rest.current * 1.21) + drawn * (1 - press) * 0.095;
     const hover = (1 - fall) * (1.49 - rest.current * 0.68);
     const depth = (1 - drawn) * (1.81 - rest.current * 0.94);
     point.set(side * (1 + spread), 6.5 + hover + 0.18 * (fall - press), 3.5 + depth);
@@ -91,7 +92,7 @@ function Half({ slot, grip, name, clock, hand, joining, still }: {
     piece.position.lerp(point, still || elapsed >= 110 ? 1 : 1 - Math.exp(-dt * (dragging ? 42 : 23)));
     piece.rotation.z = still ? 0 : side * spread * 0.065;
     piece.rotation.y = still ? 0 : -side * spread * 0.072;
-    const release = smoothstep(seated, 55, 475);
+    const release = still && lock ? 1 : smoothstep(seated, 55, 475);
     glove.visible = release < 1;
     glove.position.set(side * (1.21 + release * 1.22), -0.18 - release * 0.72, 0.69 + release);
     glove.scale.setScalar(1 - release);
@@ -101,7 +102,7 @@ function Half({ slot, grip, name, clock, hand, joining, still }: {
   return (
     <group ref={body} position={[side * 2.6, 6.7, 5.3]}>
       <StudBrick kind={kind} width={2} variant={BRICK_CATALOG_BY_KIND[kind].colorVariants[0]!}
-        night={joining && clock.current.seated >= lightAt} />
+        night={lit} />
       <group ref={mitt}>
         <group scale={[side, 1, 1]}><Mitt color={color} /></group>
       </group>
@@ -170,19 +171,27 @@ export function HeartWindow({ frame, viewer, hand, names }: {
 }) {
   const clock = useRef({ elapsed: 0, lock: 0, seated: 0 });
   const still = useReducedMotion();
+  const approach = useRef<{ start: number; duration: number } | null>(null);
 
   // Advance both halves on one clock. Start the press on the frame that plays the recording.
   useFrame((_, delta) => {
     if (!frame.joining) return;
     const time = clock.current;
     const before = time.seated;
-    time.elapsed += Math.min(delta * 1000, 80);
-    if (!time.lock && (still || time.elapsed >= pressAt)) {
+    if (!time.lock) {
+      const now = performance.now();
+      approach.current ??= { start: now, duration: pressDelay(frame.savedAt, Date.now()) };
+      const progress = (now - approach.current.start) / approach.current.duration;
+      if (progress < 1) {
+        time.elapsed = still ? 0 : approachMs * progress;
+        return;
+      }
       time.lock = cozyAudio.playContact('join', 4);
-      time.elapsed = pressAt + (still ? time.lock : 0);
+      time.elapsed = approachMs + (still ? time.lock + 1 : 0);
+    } else {
+      time.elapsed += Math.min(delta * 1000, 80);
     }
-    if (!time.lock) return;
-    time.seated = Math.max(0, time.elapsed - pressAt - time.lock);
+    time.seated = Math.max(0, time.elapsed - approachMs - time.lock);
     const light = still ? 1 : lightAt;
     if (before === 0 && time.seated > 0 && !still && !cozyAudio.isMuted() && !document.hidden) {
       navigator.vibrate?.(16);
@@ -191,14 +200,15 @@ export function HeartWindow({ frame, viewer, hand, names }: {
       cozyAudio.playWindowChord();
       frame.onLight();
     }
-    if (time.seated >= (still ? 1200 : 1980)) frame.onFinish();
+    const finish = still ? 1200 : 1980;
+    if (before < finish && time.seated >= finish) frame.onFinish();
   }, -2);
 
   return (
     <>
       {(['A', 'B'] as const).map(slot => frame[slot] !== 'empty' && (
         <Half key={slot} slot={slot} grip={frame[slot]} name={names[slot]} clock={clock}
-          hand={viewer === slot ? hand : undefined} joining={frame.joining} still={still} />
+          hand={viewer === slot ? hand : undefined} joining={frame.joining} lit={frame.lit} still={still} />
       ))}
       {frame.joining && <Warmth clock={clock} still={still} />}
     </>

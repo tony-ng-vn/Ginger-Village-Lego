@@ -6,10 +6,11 @@ const start = CANONICAL_BLUEPRINT.findIndex(t => t.brickKind === 'heart_left');
 const before = CANONICAL_BLUEPRINT.slice(0, start);
 const left = CANONICAL_BLUEPRINT[start]!;
 const right = CANONICAL_BLUEPRINT[start + 1]!;
+const updatedAt = '2026-12-11T00:00:00Z';
 const both = [...before, left, right];
 
 function usePage(pieces: typeof before, replay = false) {
-  return useHeartPage(getBuildStep(pieces, 3), pieces, 'A', true, true, !replay);
+  return useHeartPage(getBuildStep(pieces, 3), pieces, { viewerSlot: 'A', updatedAt }, true, true, !replay);
 }
 
 it.each([left, right])('waits for the other half after saving $brickKind, even with a stale cursor', first => {
@@ -31,7 +32,7 @@ it.each([left, right])('waits for the other half after saving $brickKind, even w
 
 it('restores a parked half without needing a cursor, and never celebrates a completed save again', () => {
   const { result, rerender } = renderHook((pieces: typeof before) =>
-    useHeartPage(getBuildStep(pieces, 3), pieces, 'B', false, false, true), { initialProps: both });
+    useHeartPage(getBuildStep(pieces, 3), pieces, { viewerSlot: 'B', updatedAt }, false, false, true), { initialProps: both });
   expect(result.current.frame).toBeNull();
   expect(result.current.lit).toBe(true);
   rerender([...before, left]);

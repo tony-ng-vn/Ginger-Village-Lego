@@ -1,6 +1,6 @@
 import { useLayoutEffect, useState } from 'react';
 import {
-  CANONICAL_BLUEPRINT, type BuilderSlot, type PlacedBrick, type getBuildStep,
+  CANONICAL_BLUEPRINT, type BuilderSlot, type BuilderPlotView, type PlacedBrick, type getBuildStep,
 } from '@gingerbread/domain';
 
 const left = CANONICAL_BLUEPRINT.find(t => t.brickKind === 'heart_left')!;
@@ -11,6 +11,8 @@ export interface HeartFrame {
   A: Grip;
   B: Grip;
   joining: boolean;
+  savedAt: string;
+  lit: boolean;
   onLight: () => void;
   onFinish: () => void;
 }
@@ -18,7 +20,7 @@ export interface HeartFrame {
 export function useHeartPage(
   step: ReturnType<typeof getBuildStep>,
   pieces: readonly Pick<PlacedBrick, 'targetId'>[],
-  viewer: BuilderSlot,
+  plot: Pick<BuilderPlotView, 'viewerSlot' | 'updatedAt'>,
   holding: boolean,
   partnerHolding: boolean,
   building: boolean,
@@ -38,15 +40,22 @@ export function useHeartPage(
   const lit = complete && (!joining || phase === 'lit');
   function grip(slot: BuilderSlot): Grip {
     if (joining || !step?.[slot]) return 'ready';
-    return (slot === viewer ? holding : partnerHolding) ? 'held' : 'empty';
+    return (slot === plot.viewerSlot ? holding : partnerHolding) ? 'held' : 'empty';
   }
 
   const frame: HeartFrame | null = here || joining ? {
     A: grip('A'),
     B: grip('B'),
-    joining,
+    joining, lit, savedAt: plot.updatedAt,
     onLight: () => setPhase('lit'),
     onFinish: () => setPhase('idle'),
   } : null;
   return { frame, lit };
+}
+
+// Leave enough time for one hosted room poll. Late updates still get a short press.
+export function pressDelay(savedAt: string, now: number) {
+  const age = now - Date.parse(savedAt);
+  if (!Number.isFinite(age) || Math.abs(age) > 1500) return 440;
+  return Math.min(660, Math.max(170, 650 - age));
 }

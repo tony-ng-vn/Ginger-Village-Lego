@@ -504,7 +504,7 @@ export function PlotWorkspace({
     partnerCursor?.targetId && partnerCursor.targetId === step?.[partnerSlot]?.targetId,
   );
 
-  const heart = useHeartPage(step, displayedBricks, plot.viewerSlot, Boolean(held),
+  const heart = useHeartPage(step, displayedBricks, plot, Boolean(held),
     partnerHolding && partnerOnline, !isReplaying && toolMode === 'build');
 
   return (
