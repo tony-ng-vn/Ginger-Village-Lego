@@ -126,6 +126,9 @@
 }
 @media (max-height: 690px) and (max-width: 780px) {
   .town-snow { height: 33svh; }
+  .town .town-page small { font-size: .77rem; }
+  .town-page h1 { font-size: 1.52rem; }
+  .town-song { padding-inline: 9px; gap: 3px; font-size: .78rem; }
   .town-page { padding: 9px 12px; }
   .town-page p, .town-page .town-clue { font-size: .84rem; }
   .town-page header { padding-bottom: 4px; }

@@ -20,12 +20,13 @@ function Home({ index, lit, sketch }: { index: number; lit: boolean; sketch: boo
   map.colorSpace = SRGBColorSpace;
   return (
     <group position={[x, .31, z]}>
-      <sprite scale={[7.5, 6.14, 1]} center-y={.135} renderOrder={1}>
+      {/* Offset toward the camera so the snow cannot cut through the illustrated porches. */}
+      <sprite position={[0, .86, 1.15]} scale={[7.5, 6.14, 1]} center-y={.226} renderOrder={1}>
         <spriteMaterial map={map} toneMapped={false} transparent opacity={sketch ? .47 : 1} depthWrite={false} />
       </sprite>
       {lit && [-1, 1].map(side => (
-        <group position={[side * .69, 1.22, .68]} key={side}>
-          <Halo size={3.4} />
+        <group position={[side * .69, .83, .68]} key={side}>
+          <Halo size={2.53} />
         </group>
       ))}
     </group>
@@ -69,7 +70,7 @@ function Island({ homes, next, level, playing }: TownProps) {
   }, [camera, size, radius]);
   return (
     <>
-      <hemisphereLight args={['#ffefd7', '#e3bcff', 1.62]} />
+      <hemisphereLight args={['#f2f2ff', '#e3bcff', 1.69]} />
       <directionalLight position={[-10, 20, 8]} intensity={2.1} color="#fff5ec" castShadow
         shadow-camera-left={-23} shadow-camera-right={23} shadow-camera-top={23} shadow-camera-bottom={-23}
         shadow-normalBias={.045} shadow-mapSize-width={1024} shadow-mapSize-height={1024} />

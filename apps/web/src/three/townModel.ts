@@ -58,9 +58,10 @@ export function townModel(radius: number, occupied: readonly number[], train: bo
   for (const side of [-1, 1]) {
     for (let i = 0; i < 9; i++) {
       const a = .112 + i * .212;
-      const x = side * (radius - 2.05) * Math.sin(a);
-      const z = -(radius - 2.05) * Math.cos(a);
-      if (occupied.some(n => Math.hypot(x - lots[n]![0], z - lots[n]![1]) < 2.65)) continue;
+      const forest = radius - (train ? 3.53 : 2.04);
+      const x = side * forest * Math.sin(a);
+      const z = -forest * Math.cos(a);
+      if (occupied.some(n => Math.hypot(x - lots[n]![0], z - lots[n]![1]) < 2.98)) continue;
       pine(p, x, z, .54 + .23 * (i % 3));
     }
     const x = side * 2.07;
@@ -70,10 +71,36 @@ export function townModel(radius: number, occupied: readonly number[], train: bo
     p.drum(ink, x, 2.79, 4.1, .467, .34, .052, 6);
     p.ball(snow, x, 2.938, 4.1, .15);
   }
+  if (!occupied.includes(1)) {
+    // The frozen pond becomes the lighthouse site when the first book closes.
+    p.ball('#accae1', 4.93, 0, 1.54, 2.26, .106, 1.77);
+    p.ball('#7cd2ed', 4.93, .072, 1.54, 2.05, .083, 1.5);
+    p.ball(snow, 4.45, .163, 1.97, .82, .012, .058);
+    p.ball(snow, 4.1, .164, 1.68, .42, .012, .049);
+  }
+  if (!occupied.includes(11) && radius > 12) {
+    p.ball('#8bcbeb', 0, .01, 8.46, 3.52, .16, 1.61);
+    for (const x of [-1.7, 1.66]) p.ball(snow, x, .16, 8.4, .82, .026, .071);
+  }
+  if (!occupied.includes(11)) {
+    const sx = occupied.includes(1) ? -radius * .47 : 5.6;
+    const sz = occupied.includes(1) ? radius * .545 : 2.66;
+    p.ball(snow, sx, .61, sz, .697);
+    p.ball(snow, sx, 1.56, sz, .53);
+    p.ring(red, sx, 1.175, sz, .43, .117);
+    p.drum(ink, sx, 2.04, sz, .58, .102);
+    p.drum(ink, sx, 2.28, sz, .353, .46);
+    p.drum(red, sx, 2.16, sz, .365, .128);
+    p.rod('#f78929', [sx, 1.57, sz + .503], [sx - .24, 1.53, sz + .875], .117, .025);
+    for (const side of [-1, 1]) {
+      p.ball(ink, sx + side * .2, 1.731, sz + .47, .067);
+      p.rod(wood, [sx + side * .54, .87, sz], [sx + side * 1.037, 1.44, sz], .048);
+    }
+  }
   for (const n of occupied) {
     const [x, z] = lots[n]!;
     p.drum('#b6cde6', x, .028, z, 2.36, .06, 2.36, 24);
-    p.drum(cream, x, .068, z, 2.15, .08, 2.15, 24);
+    p.drum('#e1e6ef', x, .068, z, 2.16, .08, 2.16, 24);
     for (let i = 0; i < 6; i++) {
       const t = i / 6;
       p.drum('#dab18e', x * (1 - t), .04, z + 1.93 + .17 * Math.sin(t * Math.PI),

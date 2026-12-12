@@ -450,7 +450,7 @@ export function PlotScene({
       {plan === cottage && hearthLit && vent && !roofLifted && (
         <group position={vent} key={mode}><Steam /></group>
       )}
-      <group position={[-6.1, .1, 3.1]} rotation={[0, .49, 0]} scale={.73}>
+      <group position={[-4.33, .08, 4.76]} rotation={[0, .49, 0]} scale={.73}>
         <WinterVisitor index={districts.indexOf(districtFor(plan))} />
       </group>
       <SettledStuds groups={groups} lifted={roofLifted} />
