@@ -48,6 +48,18 @@ it('keeps both simultaneous placements and lets a browser catch up after reconne
       brickKind: 'butter_brick', targetId: 'piece_4_0_4', rotation: 0, grid: { x: 4, y: 0, z: 4 },
       carry: { grip: 'drag', points: [[-2.5, 1.25, 3], [0, 2, 4]] },
     };
+    // Both phones already see the pose. The clue still travels through the room.
+    const ping = { type: 'spot_ping', pingId: 'clue', grid: cursor.grid, targetId: cursor.targetId };
+    await sync({ slot: 'A', after: 0, heartbeat: true, hand: { cursor, signal: { id: a }, gesture: ping } });
+    const direct = { slot: 'B', after: 0, version: idle.data.version, direct: a };
+    const checking = await sync(direct);
+    expect(checking.data.messages).toEqual([expect.objectContaining(ping)]);
+    expect(checking.data.signal).toBeUndefined();
+    const replacement = await sync({ ...direct, direct: crypto.randomUUID() });
+    expect(replacement.data.signal).toEqual({ id: a });
+    expect(replacement.data.messages[0]).toMatchObject({ type: 'presence_update', cursors: { A: cursor } });
+    expect((await sync(request)).data.messages[0]).toMatchObject({ type: 'presence_update', cursors: { A: cursor } });
+
     const share = async (carry: unknown) => {
       await sync({ slot: 'A', after: 0, heartbeat: true, hand: { cursor: { ...cursor, carry } } });
       const peer = await sync({ slot: 'B', after: 0, version: initial.data.version });
