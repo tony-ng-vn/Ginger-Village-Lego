@@ -199,6 +199,10 @@ export interface BrickCarry {
   readonly points: readonly (readonly [number, number, number])[];
 }
 
+// Session ids change on reload. The opaque offer or answer is for one peer only.
+export type HandSignal = { id: string; to?: undefined; data?: undefined } |
+  { id: string; to: string; data: string };
+
 export interface BuilderCursorState {
   readonly carry?: BrickCarry;
   readonly colorVariant?: string;

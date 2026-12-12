@@ -1,6 +1,6 @@
 import {
   isValidEmoteKind, projectPlotForBuilder,
-  type BuilderCursorState, type BuilderSlot, type PlotState, type WsServerMessage,
+  type BuilderCursorState, type BuilderSlot, type HandSignal, type PlotState, type WsServerMessage,
 } from '@gingerbread/domain';
 import type { Env } from './env.js';
 import { errorResponse, jsonResponse } from './errors.js';
@@ -49,7 +49,17 @@ export function hostedRoom(env: Env, id: string) {
 }
 
 type Gesture = Extract<WsServerMessage, { type: 'emote' | 'spot_ping' }>;
+function readSignal(signal?: HandSignal): HandSignal | undefined {
+  const valid = (id: unknown) => typeof id === 'string' && /^[a-f0-9-]{36}$/.test(id);
+  if (!signal || !valid(signal.id)) return;
+  const { id, to, data } = signal;
+  if (to && valid(to) && typeof data === 'string' && data.length <= 16384 &&
+      /^[A-Za-z0-9+/]+=*$/.test(data)) return { id, to, data };
+  return { id };
+}
+
 interface Hand {
+  signal?: HandSignal;
   cursor: BuilderCursorState | null;
   gesture: Gesture | null;
 }
@@ -57,7 +67,8 @@ interface Hand {
 function readHand(slot: BuilderSlot, value: unknown): Hand {
   const hand: Hand = { cursor: null, gesture: null };
   if (!value || typeof value !== 'object') return hand;
-  const { cursor, gesture } = value as Hand;
+  const { cursor, gesture, signal } = value as Hand;
+  hand.signal = readSignal(signal);
   const now = new Date().toISOString();
   if (cursor && isValidGridCoord(cursor.grid)) {
     hand.cursor = readCursor(slot, cursor);
@@ -80,7 +91,7 @@ function readHand(slot: BuilderSlot, value: unknown): Hand {
 }
 
 export async function syncBrowser(request: Request, env: Env, id: string) {
-  const body = await request.json<{ slot: BuilderSlot; after: number; version?: string; heartbeat?: boolean; hand?: unknown }>()
+  const body = await request.json<{ slot: BuilderSlot; after: number; session?: string; version?: string; heartbeat?: boolean; hand?: unknown }>()
     .catch(() => null);
   const slot = body?.slot;
   const privacy = { isPrivate: true };
@@ -128,5 +139,7 @@ export async function syncBrowser(request: Request, env: Env, id: string) {
       ? { type: 'event_applied', plot, events }
       : { type: 'snapshot', plot, onlineSlots });
   }
-  return jsonResponse(request, env, { version: room.etag, messages }, privacy);
+  const offer = partner?.signal;
+  const signal = offer && offer.to !== body.session ? { id: offer.id } : offer;
+  return jsonResponse(request, env, { version: room.etag, messages, signal }, privacy);
 }
