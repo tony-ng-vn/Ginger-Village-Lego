@@ -686,7 +686,7 @@ export function PlotWorkspace({
                         setMenuOpen(false);
                         try {
                           postcard?.save(plot.builders.A?.nickname ?? 'Ruby', plot.builders.B?.nickname ?? 'Mint',
-                            plot.stageProgress.totalTargets / 2);
+                            plot.stageProgress.totalTargets / 2, displayedBricks);
                         } catch {
                           showToast('Could not save the postcard. Try again.');
                         }
