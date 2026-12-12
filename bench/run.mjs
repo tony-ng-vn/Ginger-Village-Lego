@@ -12,6 +12,7 @@ const [, , output, mode = 'hosted', scenario = 'build', count = '115', engine = 
 const root = process.cwd();
 const socket = mode === 'socket';
 const relay = mode === 'relay';
+const meter = process.env.NBR_STORAGE === '1';
 const steps = Number(count);
 const rtt = Number(latency);
 assert(output && ['hosted', 'socket', 'relay'].includes(mode) && ['build', 'idle', 'scenes'].includes(scenario));
@@ -25,7 +26,8 @@ const errors = [];
 const pages = {};
 const settings = { mode, scenario, steps, engine, rtt, platform: platform(), arch: arch(), cpu: cpus()[0]?.model,
   loadStart: loadavg(), node: process.version, commit: execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim() };
-const table = await serve({ root, socket, rtt });
+if (meter) assert(!socket && scenario !== 'scenes', 'Choose a hosted or relay room for the storage meter');
+const table = await serve({ root, socket, rtt, meter });
 let browser;
 
 async function open(layout, url) {
@@ -132,6 +134,13 @@ try {
   assert.deepEqual(errors, []);
   const rows = table.rows.filter(row => row.phase !== 'verify');
   settings.loadEnd = loadavg();
+  if (meter) {
+    assert(rows.some(row => row.storage?.bodies), 'Missing storage counters');
+    if (scenario === 'build') {
+      const saved = rows.reduce((sum, row) => sum + (row.storage?.writes ?? 0), 0);
+      assert(saved >= 2 + 2 * steps, 'Missing successful room writes');
+    }
+  }
   const out = { settings, rows, pages };
   mkdirSync(dirname(output), { recursive: true });
   writeFileSync(output, JSON.stringify(out) + '\n');
