@@ -1,5 +1,6 @@
 import {
-  BRICK_CATALOG_BY_KIND, CANONICAL_BLUEPRINT, type BlueprintTarget, type BrickKind, type PlacedBrick,
+  BLUEPRINT_BY_TARGET_ID, BRICK_CATALOG_BY_KIND, CANONICAL_BLUEPRINT, getBuildStep, type StageNumber,
+  type BlueprintTarget, type BrickKind, type PlacedBrick,
 } from '@gingerbread/domain';
 
 const biscuit = ['classic_gingerbread', 'frosted_cocoa', 'golden_caramel', 'sugarplum_spice'];
@@ -155,7 +156,7 @@ export function planBook(p: HousePlan) {
 
 const slots = new Map(CANONICAL_BLUEPRINT.map((t, i) => [t.targetId, i]));
 
-export function planTarget(p: HousePlan, target: BlueprintTarget) {
+function planTarget(p: HousePlan, target: BlueprintTarget) {
   const i = slots.get(target.targetId);
   return i === undefined ? target : planBook(p)[i]!;
 }
@@ -172,6 +173,47 @@ export function planForRoom(bricks: readonly PlacedBrick[], invited?: string | n
   return housePlans.find(p => p.id === id) ?? cottage;
 }
 
+export function planStep(p: HousePlan, bricks: readonly PlacedBrick[], stage: StageNumber) {
+  const step = getBuildStep(bricks, stage);
+  if (!step || p === cottage) return step;
+  const A = step.A && planTarget(p, step.A);
+  const B = step.B && planTarget(p, step.B);
+  const piece = A ?? B;
+  let title = step.title;
+  if (piece?.layer === 'roof' && piece.grid.y >= 5 && piece.brickKind !== 'rooftop_gumdrop'
+      && !piece.brickKind.startsWith('heart_')) {
+    title = piece.grid.y >= 7 ? p.style : piece.grid.y === 5 ? 'The attic' : 'Roof trim';
+  }
+  return { ...step, A, B, title };
+}
+
+// One stored slot per hand per page keeps existing rooms and the shared clock compatible.
+// The published snapshot and both players interpret that slot with the same book.
+export function roomPlacement(p: HousePlan, piece: BlueprintTarget, id: string) {
+  const target = BLUEPRINT_BY_TARGET_ID[piece.targetId] ?? piece;
+  return {
+    brickId: planStamp(p) + id, targetId: target.targetId,
+    brickKind: target.brickKind, grid: target.grid, rotation: target.requiredRotation,
+    colorVariant: target.defaultColorVariant, layer: target.layer,
+  };
+}
+
+// Rotate the palette so the original default means the new plan's default in either direction.
+function convertColor(color: string, from: BlueprintTarget, to: BlueprintTarget) {
+  const source = BRICK_CATALOG_BY_KIND[from.brickKind].colorVariants;
+  const dest = BRICK_CATALOG_BY_KIND[to.brickKind].colorVariants;
+  const offset = source.findIndex(c => c.key === color) - source.findIndex(c => c.key === from.defaultColorVariant);
+  const index = dest.findIndex(c => c.key === to.defaultColorVariant);
+  const size = Math.min(source.length, dest.length);
+  return dest[(index + offset + size) % size]!.key;
+}
+
+export function roomColor(p: HousePlan, id: string | null, color: string) {
+  const i = id ? slots.get(id) : undefined;
+  if (i === undefined || p === cottage) return color;
+  return convertColor(color, planBook(p)[i]!, CANONICAL_BLUEPRINT[i]!);
+}
+
 export function displayBricks(p: HousePlan, bricks: readonly PlacedBrick[]): readonly PlacedBrick[] {
   if (p === cottage) return bricks;
   const book = planBook(p);
@@ -179,9 +221,7 @@ export function displayBricks(p: HousePlan, bricks: readonly PlacedBrick[]): rea
     const i = b.targetId ? slots.get(b.targetId) : undefined;
     if (i === undefined) return b;
     const t = book[i]!;
-    const saved = CANONICAL_BLUEPRINT[i]!;
     return { ...b, brickKind: t.brickKind, grid: t.grid, rotation: t.requiredRotation,
-      colorVariant: saved.brickKind === t.brickKind && b.colorVariant !== saved.defaultColorVariant
-        ? b.colorVariant : t.defaultColorVariant };
+      colorVariant: convertColor(b.colorVariant, CANONICAL_BLUEPRINT[i]!, t) };
   });
 }
