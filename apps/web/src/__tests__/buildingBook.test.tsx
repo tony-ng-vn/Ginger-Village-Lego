@@ -4,14 +4,18 @@ import '@testing-library/jest-dom';
 import { createInitialPlotState, projectPlotForBuilder, type BlueprintTarget } from '@gingerbread/domain';
 import { BuildingBook } from '../components/BuildingBook';
 import { getBuildStep } from '@gingerbread/domain';
+import { cozyAudio } from '../lib/audio';
 import { PlotWorkspace } from '../components/PlotWorkspace';
 
 vi.mock('../three/PlotScene', () => ({
-  PlotScene: ({ guidedTarget, onPlaceGuidedTarget }: {
+  PlotScene: ({ guidedTarget, onPlaceGuidedTarget, isNight }: {
+    isNight: boolean;
     guidedTarget?: BlueprintTarget;
     onPlaceGuidedTarget: (target: BlueprintTarget) => void;
-  }) => guidedTarget && (
-    <button onClick={() => onPlaceGuidedTarget(guidedTarget)}>Target</button>
+  }) => (
+    <div data-testid="cottage" data-lit={isNight}>
+      {guidedTarget && <button onClick={() => onPlaceGuidedTarget(guidedTarget)}>Target</button>}
+    </div>
   ),
 }));
 
@@ -56,5 +60,48 @@ describe('Building book', () => {
     await screen.findByText('Try again.');
     fireEvent.click(screen.getByText('Target'));
     await waitFor(() => expect(execute).toHaveBeenCalledTimes(2));
+  });
+
+  it('waits for the last snap before welcoming the pair, without replaying it for decorations', () => {
+    const plot = projectPlotForBuilder(createInitialPlotState({
+      plotId: 'home', publicId: 'public', pairKeyHash: 'hash',
+      creatorNickname: 'Olive', now: new Date().toISOString(),
+    }), 'A');
+    vi.stubGlobal('ResizeObserver', class {
+      observe() {}
+      disconnect() {}
+    });
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    const song = vi.spyOn(cozyAudio, 'playLightsOnFinale');
+    const night = vi.fn();
+    const show = (done: boolean, moving: string[]) => (
+      <PlotWorkspace plot={{ ...plot, mode: done ? 'free_remix' : 'guided', lightsOnFinaleTriggered: done }}
+        displayedBricks={[]} isNight={false} isMuted={false} onToggleNight={night}
+        onToggleMute={vi.fn()} onNavigateVillage={vi.fn()} onExecuteCommand={vi.fn()}
+        justPlacedMap={Object.fromEntries(moving.map(id => [id, 1]))} bursts={[]} onTriggerBurst={vi.fn()} />
+    );
+    const view = render(show(false, []));
+    try {
+      view.rerender(show(true, ['ruby', 'mint']));
+      view.rerender(show(true, ['mint']));
+      expect(screen.getByTestId('cottage')).toHaveAttribute('data-lit', 'true');
+      expect(song).not.toHaveBeenCalled();
+      expect(night).not.toHaveBeenCalled();
+      expect(screen.queryByTestId('lights-on-finale-banner')).toBeNull();
+      view.rerender(show(true, []));
+      expect(screen.getByTestId('lights-on-finale-banner')).toBeVisible();
+      view.rerender(show(true, ['gift']));
+      expect(screen.getByTestId('lights-on-finale-banner')).toBeVisible();
+      view.rerender(show(true, []));
+      expect(song).toHaveBeenCalledTimes(1);
+      expect(night).toHaveBeenCalledTimes(1);
+      expect(vi.getTimerCount()).toBeGreaterThan(0);
+      view.unmount();
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      song.mockRestore();
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    }
   });
 });

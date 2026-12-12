@@ -52,6 +52,28 @@ describe('pixelTextures, audio, and 3D coordinates', () => {
     expect(cozyAudio.setMuted(true)).toBe(true);
   });
 
+  it('ends the walk with the heart chord once and skips it if a builder mutes the song', () => {
+    vi.useFakeTimers();
+    const chord = vi.spyOn(cozyAudio, 'playWindowChord');
+    try {
+      cozyAudio.playLightsOnFinale();
+      vi.advanceTimersByTime(5200);
+      expect(chord).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1700);
+      expect(chord).toHaveBeenCalledTimes(1);
+      expect(vi.getTimerCount()).toBe(0);
+      cozyAudio.playLightsOnFinale();
+      vi.advanceTimersByTime(1000);
+      cozyAudio.setMuted(true);
+      vi.advanceTimersByTime(8000);
+      expect(chord).toHaveBeenCalledTimes(1);
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      cozyAudio.setMuted(true);
+      vi.useRealTimers();
+    }
+  });
+
   it('maps 16x16 Plot stud grid to centered Three.js world coordinates cleanly', () => {
     expect(gridToWorldCenter({ x: 4, y: 0, z: 4 }, { w: 8, h: 1, d: 4 }, 0)).toEqual([0, 0.5, -2]);
     expect(gridToWorldCenter({ x: 11, y: 1, z: 5 }, { w: 6, h: 3, d: 1 }, 90)).toEqual([3.5, 2.5, 0]);

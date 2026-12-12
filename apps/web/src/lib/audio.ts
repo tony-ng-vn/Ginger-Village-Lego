@@ -13,13 +13,10 @@ type WebAudioWindow = Window & {
   webkitAudioContext?: typeof AudioContext;
 };
 
-// Gentle winter music-box melody (MIDI notes -> Hz)
-const MUSIC_BOX_NOTES: readonly (number | null)[] = [
-  76, 79, 84, null, 83, 79, 76, null,
-  74, 79, 83, null, 81, 79, 74, null,
-  72, 76, 79, 84, 86, 84, 79, null,
-  77, 81, 84, 79, 76, null, 72, null,
-];
+// A rest at each end leaves room for the last two snaps and the window chord.
+const MUSIC_BOX_NOTES = [null, 76, 79, 84, null, 79, 76, 74, 69, 72, 74, null] as const;
+const beatMs = 460;
+export const homeChordMs = beatMs * (MUSIC_BOX_NOTES.length + 1);
 
 function midiToHz(midi: number): number {
   return 440 * Math.pow(2, (midi - 69) / 12);
@@ -32,7 +29,6 @@ class CozyAudioEngine {
   private recordings: AudioBuffer | null = null;
   private loading = false;
   private musicTimer: ReturnType<typeof setInterval> | null = null;
-  private stepIndex = 0;
 
   private ensureContext(): AudioContext | null {
     if (this.muted || typeof window === 'undefined') return null;
@@ -215,30 +211,29 @@ class CozyAudioEngine {
     });
   }
 
-  /** Grand Cozy Night Lights On finale fanfare */
   public playLightsOnFinale(): void {
-    if (!this.muted) this.startMusicBox();
-    const notes = [60, 64, 67, 72, 76, 79, 84, 88];
-    notes.forEach((midi, i) => {
-      this.playTone(midiToHz(midi), 0.55, 'sine', 0.075, i * 0.075);
-      this.playTone(midiToHz(midi + 12), 0.35, 'triangle', 0.025, i * 0.075 + 0.02);
+    if (this.muted || this.musicTimer !== null || typeof document === 'undefined' || document.hidden) return;
+    [60, 67, 76, 79].forEach((midi, i) => {
+      this.playTone(midiToHz(midi), .86, 'sine', .054, i * .14);
+      this.playTone(midiToHz(midi + 12), .32, 'triangle', .012, i * .14 + .02);
     });
-  }
-
-  private startMusicBox(): void {
-    if (this.musicTimer !== null || typeof window === 'undefined') return;
+    let beat = 0;
     this.musicTimer = setInterval(() => {
-      if (this.muted) return;
-      const note = MUSIC_BOX_NOTES[this.stepIndex % MUSIC_BOX_NOTES.length];
-      this.stepIndex = (this.stepIndex + 1) % MUSIC_BOX_NOTES.length;
-      if (note !== null && note !== undefined) {
-        this.playTone(midiToHz(note), 0.42, 'sine', 0.028, 0);
-        this.playTone(midiToHz(note + 12), 0.22, 'triangle', 0.009, 0.01);
+      if (this.muted || document.hidden) return this.stopMusicBox();
+      if (beat === MUSIC_BOX_NOTES.length) {
+        this.stopMusicBox();
+        this.playWindowChord();
+        return;
       }
-    }, 460);
+      const note = MUSIC_BOX_NOTES[beat++];
+      if (note != null) {
+        this.playTone(midiToHz(note), .63, 'sine', .036);
+        this.playTone(midiToHz(note + 12), .25, 'triangle', .008, .01);
+      }
+    }, beatMs);
   }
 
-  private stopMusicBox(): void {
+  public stopMusicBox(): void {
     if (this.musicTimer !== null) {
       clearInterval(this.musicTimer);
       this.musicTimer = null;

@@ -4,7 +4,7 @@ import { Group, MathUtils, Mesh, MeshStandardMaterial } from 'three';
 import { useReducedMotion } from '../lib/useReducedMotion';
 import { BootMarks } from './BootMarks';
 import { SnowTrail } from './snowTrail';
-import { station, wideTable } from './builderWalk';
+import { station, walkHome, wideTable } from './builderWalk';
 import type { BuilderTrack } from './builderTrack';
 import { homecomingPose } from './coords';
 import { builderGesture, type LastPress } from './builderGesture';
@@ -103,6 +103,7 @@ export function CookieBuilder({
   const right = useRef<Mesh>(null!);
   const platform = useRef<Mesh>(null!);
   const elapsed = useRef(0);
+  const returning = useRef<ReturnType<typeof walkHome>>();
   const trail = useMemo(() => new SnowTrail(), []);
   const gait = useRef({ phase: 0, speed: 0, forward: 0, across: 0, grip: 0 });
   const reduced = useReducedMotion();
@@ -112,11 +113,19 @@ export function CookieBuilder({
   const tilt = portrait ? -.11 : beforeGarden ? -.55 : -.24;
 
   useLayoutEffect(() => {
+    const base = station(side, wide, !beforeGarden, rear);
+    if (finished) {
+      // Keep the last stance through the camera turn, even for the rear light.
+      if (!track.base.garden) track.moveTo(base);
+      returning.current ??= walkHome(base, track.feet);
+      return;
+    }
+    returning.current = undefined;
     trail.reset();
-    track.moveTo(station(side, wide, !beforeGarden, rear));
+    track.moveTo(base);
     body.current.position.set(track.base.x, .02, track.base.z);
     body.current.rotation.y = track.base.yaw;
-  }, [track, side, wide, beforeGarden, rear, trail]);
+  }, [track, side, wide, beforeGarden, rear, trail, finished]);
 
   useFrame(({ gl, clock }, delta) => {
     const dt = Math.min(.08, delta);
@@ -128,7 +137,10 @@ export function CookieBuilder({
     const { turn, cheer, nod } = pose.current.gesture;
     const damp = (a: number, b: number, rate = 13) => reduced ? b : MathUtils.damp(a, b, rate, dt);
     const breath = reduced ? 0 : Math.sin(t * 2.68 + side) * .021;
-    const { feet, holding } = track.sample(now, reduced);
+    elapsed.current = finished ? (reduced ? 6.65 : Math.min(6.65, elapsed.current + dt)) : 0;
+    const { feet, holding } = finished
+      ? { feet: homecomingPose(elapsed.current, side, returning.current), holding: false }
+      : track.sample(now, reduced);
     const walk = gait.current;
     const root = body.current;
     const { bend, yaw } = feet;
@@ -137,8 +149,7 @@ export function CookieBuilder({
     const distance = Math.hypot(dx, dz);
     const moved = distance > .0001 || Math.abs(root.position.y - feet.y - .02) > .002;
     const riding = MathUtils.smoothstep(feet.y, .22, .87);
-    const active = holding && !finished;
-    walk.grip = damp(walk.grip, active ? 1 : 0, 31);
+    walk.grip = damp(walk.grip, holding ? 1 : 0, 31);
     // Accumulate stride by distance travelled, so still hands never make boots march.
     if (distance > .0001 && !reduced) {
       walk.forward = damp(walk.forward, (dz * Math.cos(yaw) + dx * Math.sin(yaw)) / distance);
@@ -147,35 +158,25 @@ export function CookieBuilder({
     }
     const speed = Math.min(1, distance / Math.max(.001, dt * 1.4));
     walk.speed = reduced ? 0 : damp(walk.speed, speed * (1 - riding), 21);
-    let stride = Math.sin(walk.phase) * walk.speed;
-    let lean = 0;
-    if (finished) {
-      elapsed.current = reduced ? 6.65 : Math.min(6.65, elapsed.current + dt);
-      const path = homecomingPose(elapsed.current, side);
-      root.position.set(path.x, .02, path.z);
-      root.rotation.y = path.yaw;
-      stride = path.stride;
-      lean = MathUtils.smoothstep(elapsed.current, 5.4, 6.6);
-    } else {
-      elapsed.current = 0;
-      root.position.set(feet.x, feet.y + .02, feet.z);
-      root.rotation.y = yaw;
-    }
+    const stride = Math.sin(walk.phase) * walk.speed;
+    const lean = MathUtils.smoothstep(elapsed.current, 5.4, 6.6);
+    root.position.set(feet.x, feet.y + .02, feet.z);
+    root.rotation.y = yaw;
+    if (finished) root.scale.setScalar(MathUtils.lerp(1.12, .88, MathUtils.smoothstep(elapsed.current, .1, 2)));
     if (!portrait && !reduced) {
       trail.step(root.position, root.rotation.y, root.scale.x, stride, t);
     }
-    platform.current.visible = !finished && riding > .01;
+    platform.current.visible = riding > .01;
     platform.current.scale.setScalar(riding);
-    const step = stride * (finished ? 1 : walk.forward);
-    const shuffle = finished ? 0 : stride * walk.across;
-    const bendDown = finished ? 0 : bend;
+    const step = stride * walk.forward;
+    const shuffle = stride * walk.across;
     const hop = .084 * Math.abs(stride) + .115 * cheer * (1 - walk.grip);
-    coat.current.position.set(.042 * stride, hop - .17 * bendDown, .11 * bendDown);
-    coat.current.rotation.set(.18 * bendDown + Math.abs(step) * .064, 0, -.046 * stride);
+    coat.current.position.set(.042 * stride, hop - .17 * bend, .11 * bend);
+    coat.current.rotation.set(.18 * bend + Math.abs(step) * .064, 0, -.046 * stride);
     pose.current.lean = lean;
-    const look = portrait ? -.34 : active ? .03 : partnerHolding ? .52 : .07;
+    const look = portrait ? -.34 : holding ? .03 : partnerHolding ? .52 : .07;
     head.current.rotation.y = damp(head.current.rotation.y, -side * (look + turn * .72 + lean * .12), 9);
-    head.current.rotation.x = tilt + nod * .34 - cheer * .11 + breath + .13 * lean + .38 * bendDown;
+    head.current.rotation.x = tilt + nod * .34 - cheer * .11 + breath + .13 * lean + .38 * bend;
     head.current.rotation.z = -side * (.09 + cheer * .17 - lean * .33) + breath + stride * .079;
     head.current.position.x = -side * .035 * lean;
     head.current.position.y = 1.235 + breath + cheer * .063 - nod * .081;
@@ -186,7 +187,7 @@ export function CookieBuilder({
       boot.rotation.z = -sign * shuffle * .42;
       boot.position.y = .4 + Math.max(0, sign * Math.cos(walk.phase)) * walk.speed * .116;
       const wave = sign === side ? .51 + cheer * .56 + breath * 2 : .43 + cheer * 1.57 + lean * .24;
-      arm.rotation.x = MathUtils.lerp(-.64 - sign * step * .79, -1.63 + bendDown * .56, walk.grip);
+      arm.rotation.x = MathUtils.lerp(-.64 - sign * step * .79, -1.63 + bend * .56, walk.grip);
       arm.rotation.z = sign * MathUtils.lerp(wave, .37, walk.grip);
       arm.scale.y = 1 + .53 * walk.grip;
     }
@@ -198,7 +199,7 @@ export function CookieBuilder({
   return (
     <>
       {!portrait && !reduced && <BootMarks trail={trail} />}
-      <group ref={body} scale={beforeGarden ? 1.38 : finished ? .88 : 1.12}>
+      <group ref={body} scale={beforeGarden ? 1.38 : 1.12}>
         <mesh ref={platform} geometry={steps[side < 0 ? 0 : 1]} material={material} castShadow visible={false} />
         <group ref={coat}>
           <mesh geometry={suit.coat} material={material} castShadow />

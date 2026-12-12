@@ -1,4 +1,4 @@
-import { liftPiece, returnCorner, station, wideTable } from './builderWalk';
+import { liftPiece, returnCorner, station, wideTable, type walkHome } from './builderWalk';
 import { Box3, MathUtils, Vector3, type Camera, type PerspectiveCamera } from 'three';
 import {
   PLOT_GRID_SIZE,
@@ -98,17 +98,20 @@ export function getVillageHousePlacement(
 }
 
 // Meet outside the gate before turning up the narrow path between the candy canes.
-export function homecomingPose(t: number, side: number) {
-  const across = MathUtils.smoothstep(t, 0.45, 3.15);
-  const towardDoor = MathUtils.smoothstep(t, 2.9, 4.95);
-  const turn = MathUtils.smoothstep(t, 2.65, 3.4);
-  const faceOut = MathUtils.smoothstep(t, 4.85, 5.9);
+export function homecomingPose(t: number, side: number, returning?: ReturnType<typeof walkHome>) {
+  const gate = 1.25;
+  if (returning && t < gate) return returning.at(returning.duration * t / gate);
+  const across = MathUtils.smoothstep(t, gate, 3.35);
+  const towardDoor = MathUtils.smoothstep(t, 3.15, 5.05);
+  const turn = MathUtils.smoothstep(t, 2.9, 3.6);
+  const faceOut = MathUtils.smoothstep(t, 4.95, 5.9);
   return {
     x: side * MathUtils.lerp(4.7, 0.46, across),
-    z: MathUtils.lerp(6.95, 4.8, towardDoor),
-    yaw: -side * (MathUtils.lerp(0.55, Math.PI / 2, MathUtils.smoothstep(t, 0, 0.5)) +
+    y: 0,
+    z: MathUtils.lerp(7.15, 4.8, towardDoor),
+    yaw: -side * (MathUtils.lerp(.48, Math.PI / 2, MathUtils.smoothstep(t, gate, 1.65)) +
       Math.PI / 2 * turn - (Math.PI - 0.18) * faceOut),
-    stride: Math.sin(t * 12) * Math.sin((across + towardDoor) * Math.PI / 2),
+    bend: 0,
   };
 }
 
@@ -127,10 +130,26 @@ export function frameVillage(
   camera.lookAt(target);
 }
 
-// A short screen needs more headroom for the chimney and the invitation to decorate.
-export function porchFrame(start: number, width: number, height: number) {
-  const floor = height < 570 ? 30 : width <= height ? 26 : 28;
-  return { distance: Math.min(start, Math.max(floor, start * .79)), pitch: .226, yaw: .086 };
+export interface SceneFrame {
+  top: number;
+  bottom: number;
+}
+
+// At the gate the boots are closest to the camera. At the door the chimney
+// occupies more of the shot. Ease between the two fits instead of chasing each step.
+export function porchFrame(start: number, width: number, height: number, frame: SceneFrame, seconds: number) {
+  const t = MathUtils.smoothstep(seconds, 2.1, 7);
+  const focal = height / (2 * Math.tan(MathUtils.degToRad(20)));
+  const space = Math.max(96, frame.bottom - frame.top - 22);
+  const center = (height - frame.top - frame.bottom) / 2;
+  const approach = Math.max(start, 7 + 14 * focal / space, 7 + 14.8 * focal / width);
+  const doorstep = Math.max(start * .79, 24, 2 + 12.8 * focal / space);
+  return {
+    distance: MathUtils.lerp(approach, doorstep, t),
+    pitch: MathUtils.lerp(.375, .226, t),
+    yaw: MathUtils.lerp(.313, .086, t),
+    offset: center - MathUtils.lerp(.04, .1, t) * space,
+  };
 }
 
 // Fit the handoff at the near edge as well as the uppermost far corner.

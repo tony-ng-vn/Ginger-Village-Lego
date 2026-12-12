@@ -1,3 +1,4 @@
+import { useSceneFrame } from '../lib/useSceneFrame';
 import type { PartnerHand } from '../lib/usePartnerHand';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, ChevronUp, Palette, RotateCw, Trash2 } from 'lucide-react';
@@ -134,7 +135,10 @@ export function PlotWorkspace({
   const [viewingSurprise, setViewingSurprise] = useState<ProjectedSurprise | null>(null);
   const [publishingBusy, setPublishingBusy] = useState(false);
 
-  const prevLightsOnRef = useRef(plot.lightsOnFinaleTriggered);
+  const [welcomed, setWelcomed] = useState(plot.lightsOnFinaleTriggered);
+  // The room can finish before the builders press the last two lights into place.
+  const homecoming = plot.lightsOnFinaleTriggered && !welcomed;
+  const lastDelivery = homecoming && Object.keys(justPlacedMap).length > 0;
   const prevStageRef = useRef(plot.stage);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -144,15 +148,22 @@ export function PlotWorkspace({
     toastTimerRef.current = setTimeout(() => setToast(null), 2600);
   }, []);
 
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    const pause = () => {
+      if (document.hidden) cozyAudio.stopMusicBox();
+    };
+    document.addEventListener('visibilitychange', pause);
+    return () => {
+      document.removeEventListener('visibilitychange', pause);
+      cozyAudio.stopMusicBox();
       if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-    },
-    [],
-  );
+    };
+  }, []);
 
   useEffect(() => {
-    if (plot.lightsOnFinaleTriggered && !prevLightsOnRef.current) {
+    if (lastDelivery) return;
+    if (homecoming) {
+      setWelcomed(true);
       setRoofLifted(false);
       if (!isNight) {
         onToggleNight();
@@ -165,9 +176,8 @@ export function PlotWorkspace({
       cozyAudio.playStageComplete();
       onTriggerBurst({ kind: 'sparkle', position: [0, 4.2, 0] });
     }
-    prevLightsOnRef.current = plot.lightsOnFinaleTriggered;
     prevStageRef.current = plot.stage;
-  }, [plot.lightsOnFinaleTriggered, plot.stage, isNight, onToggleNight, onTriggerBurst]);
+  }, [lastDelivery, homecoming, plot.stage, isNight, onToggleNight, onTriggerBurst]);
 
   const step = plot.mode === 'guided' ? getBuildStep(plot.placedBricks, plot.stage) : null;
   const partnerSlot: BuilderSlot = plot.viewerSlot === 'A' ? 'B' : 'A';
@@ -507,6 +517,8 @@ export function PlotWorkspace({
   const activeBrickDef = selectedBrickKind ? BRICK_CATALOG_BY_KIND[selectedBrickKind] : null;
   const nightClass = isNight ? 'night-theme' : '';
   const done = plot.mode === 'free_remix';
+  const welcoming = done && !lastDelivery && !isReplaying && !customizing && toolMode === 'build';
+  const { view, frame } = useSceneFrame(welcoming);
   const other = step?.[partnerSlot];
   const partnerPiece = partnerOnline && !isReplaying && other && other.targetId === partnerCursor?.targetId
     ? other : null;
@@ -521,6 +533,7 @@ export function PlotWorkspace({
       <div className="canvas-layer">
         <CanvasErrorBoundary fallbackTitle="Plot 3D Diorama Unavailable">
           <PlotScene
+            porch={welcoming ? frame : undefined}
             heart={heart}
             viewerName={plot.builders[plot.viewerSlot]?.nickname ?? 'You'}
             hand={hand}
@@ -547,7 +560,7 @@ export function PlotWorkspace({
             selectedRotation={selectedRotation}
             selectedColorVariant={selectedColorVariant}
             toolMode={toolMode}
-            isNight={isNight}
+            isNight={isNight || homecoming}
             roofLifted={roofLifted}
             isReplaying={isReplaying}
             justPlacedMap={justPlacedMap}
@@ -763,6 +776,7 @@ export function PlotWorkspace({
           </div>
         </header>
 
+        {welcoming && <div ref={view} className="scene-space" />}
         {isReplaying ? (
           <div className="note hud-interactive" data-testid="replay-banner">
             {partnerName} built while you were away. {replayStepIndex}/{replayTotalSteps}
@@ -810,16 +824,15 @@ export function PlotWorkspace({
               cozyAudio.playContact('pickup', w * d);
             }}
           />
-        ) : done && !customizing && toolMode === 'build' ? (
-          <section className="home-note hud-interactive" data-testid="lights-on-finale-banner">
+        ) : lastDelivery ? null : welcoming ? (
+          <section className="home-note hud-interactive" data-testid="lights-on-finale-banner" aria-labelledby="welcome-home">
             <span className="step" data-testid="stage-badge">
               Lights on
             </span>
-            <h2>
+            <h2 id="welcome-home" aria-live="polite">
               Welcome home, {plot.builders.A?.nickname} and {plot.builders.B?.nickname}.
             </h2>
-            <p>You each placed {plot.stageProgress.totalTargets / 2} pieces.
-              The last two lit up the house.</p>
+            <p>You each placed {plot.stageProgress.totalTargets / 2} pieces.</p>
             <button
               className="invite"
               onClick={() => {

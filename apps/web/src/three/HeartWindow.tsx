@@ -4,7 +4,7 @@ import { useFrame } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import * as THREE from 'three';
 import { BRICK_CATALOG_BY_KIND, type BuilderSlot } from '@gingerbread/domain';
-import { cozyAudio } from '../lib/audio';
+import { cozyAudio, homeChordMs } from '../lib/audio';
 import { pressDelay, type HeartFrame } from '../lib/useHeartPage';
 import { useReducedMotion } from '../lib/useReducedMotion';
 import { glowMap } from './Lanterns';
@@ -116,17 +116,32 @@ function Half({ slot, track, grip, name, clock, hand, onCarry, remote, joining, 
   );
 }
 
-// Each half sends a small trail of light into its own window.
-function Warmth({ clock, still }: { clock: Clock; still: boolean }) {
+// When the builders lean together, the two trails travel back to the heart.
+export function WindowGlow({ clock }: { clock: Clock | 'doorstep' }) {
+  const still = useReducedMotion();
+  const elapsed = useRef(0);
+  const home = clock === 'doorstep';
   const rays = useRef<THREE.Group>(null);
   const lamp = useRef<THREE.PointLight>(null);
-  useFrame(() => {
-    const t = clock.current.seated;
+  useFrame((_, delta) => {
     if (!rays.current || !lamp.current) return;
-    rays.current.visible = t > 0;
-    const finish = still ? 1 : 1 - smoothstep(t, 1180, 1970);
-    lamp.current.position.y = still ? 3.1 : 6.1 - 3 * smoothstep(t, 0, lightAt);
-    lamp.current.intensity = t <= 0 ? 0 : (still ? 13 : 24 - 11 * smoothstep(t, 0, lightAt)) * finish;
+    if (home) {
+      if (elapsed.current >= 7400) return;
+      elapsed.current = still ? 7400 : elapsed.current + Math.min(delta * 1000, 80);
+    }
+    const age = elapsed.current;
+    const t = home ? Math.max(0, (homeChordMs - age) * .48) : clock.current.seated;
+    const finish = home
+      ? smoothstep(age, 4620, 5020) * (1 - smoothstep(age, homeChordMs, 7400))
+      : still ? 1 : 1 - smoothstep(t, 1180, 1970);
+    rays.current.visible = home ? finish > 0 : t > 0;
+    if (home) {
+      lamp.current.intensity = 26 + 30 * finish;
+    } else {
+      lamp.current.position.y = still ? 3.1 : 6.1 - 3 * smoothstep(t, 0, lightAt);
+      lamp.current.intensity = t <= 0 ? 0 : (still ? 13 : 24 - 11 * smoothstep(t, 0, lightAt)) * finish;
+    }
+    if (!rays.current.visible) return;
     rays.current.children.forEach((child, i) => {
       const spark = child as THREE.Sprite;
       const side = i % 2 ? 1 : -1;
@@ -150,7 +165,11 @@ function Warmth({ clock, still }: { clock: Clock; still: boolean }) {
   });
   return (
     <>
-      <pointLight ref={lamp} position={[0, 6.1, 5.9]} distance={8} color="#ffaf51" intensity={0} />
+      {home ? (
+        <pointLight ref={lamp} position={[0, 5.4, 7.2]} color="#ffbd75" intensity={26} distance={11} />
+      ) : (
+        <pointLight ref={lamp} position={[0, 6.1, 5.9]} distance={8} color="#ffaf51" intensity={0} />
+      )}
       <group ref={rays} visible={false}>
         {Array.from({ length: 20 }, (_, i) => (
           <sprite key={i} raycast={() => null}>
@@ -221,7 +240,7 @@ export function HeartWindow({ frame, tracks, viewer, hand, names, onCarry, remot
           onCarry={viewer === slot ? onCarry : undefined} remote={viewer === slot ? undefined : remote}
           hand={viewer === slot ? hand : undefined} joining={frame.joining} lit={frame.lit} still={still} />
       ))}
-      {frame.joining && <Warmth clock={clock} still={still} />}
+      {frame.joining && <WindowGlow clock={clock} />}
     </>
   );
 }
