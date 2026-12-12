@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Canvas, type ThreeEvent } from '@react-three/fiber';
 import {
   BRICK_CATALOG_BY_KIND,
-  CANONICAL_BLUEPRINT,
+  BLUEPRINT_BY_TARGET_ID,
   PLOT_GRID_SIZE,
   cellKey,
   getAvailableSurpriseAnchors,
@@ -19,6 +19,7 @@ import {
   type SurpriseAnchor,
 } from '@gingerbread/domain';
 import { getPixelTexture } from '../lib/pixelTextures';
+import { FloorStuds } from './StudParts';
 import { BrickMesh } from './BrickMesh';
 import { Html } from '@react-three/drei';
 import { BookCamera, WinterClearing } from './WinterClearing';
@@ -132,6 +133,8 @@ function PlotBaseplate({
         <meshStandardMaterial color="#7a411e" roughness={0.82} />
       </mesh>
 
+      {showGrid && <FloorStuds />}
+
       {/* Subtle 16x16 stud grid guide lines */}
       {showGrid && (
         <gridHelper
@@ -224,7 +227,7 @@ export function PlotScene({
       return brick.targetId === null;
     }
     if (!brick.targetId) return false;
-    const target = CANONICAL_BLUEPRINT.find((t) => t.targetId === brick.targetId);
+    const target = BLUEPRINT_BY_TARGET_ID[brick.targetId];
     return Boolean(target && target.stage === stage && brick.placedBy === viewerSlot);
   };
 

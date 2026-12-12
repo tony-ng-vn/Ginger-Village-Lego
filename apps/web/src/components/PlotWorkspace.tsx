@@ -531,7 +531,7 @@ export function PlotWorkspace({
             guidedTarget={held}
             partnerFit={held && clue && step ? step[partnerSlot] : null}
             onWrongFit={() => showToast(`That space fits ${partnerName}'s piece. ${clue}`)}
-            rear={mine?.targetId === 's4_eaves_lights_back' || mine?.targetId === 's3_gable_back'}
+            rear={mine?.grid.z === 3 || mine?.targetId === 's3_gable_back'}
             paired={Boolean(partner)}
             selectedBrickKind={customizing ? selectedBrickKind : null}
             selectedRotation={selectedRotation}
@@ -777,7 +777,7 @@ export function PlotWorkspace({
             <h2>
               Welcome home, {plot.builders.A?.nickname} and {plot.builders.B?.nickname}.
             </h2>
-            <p>You each placed 22 pieces.
+            <p>You each placed {plot.stageProgress.totalTargets / 2} pieces.
               The last two lit up the house.</p>
             <button
               className="invite"

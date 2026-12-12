@@ -9,6 +9,7 @@ import {
   type GridCoord,
   type RotationDeg,
 } from '@gingerbread/domain';
+import { StudBrick, LightStrip } from './StudParts';
 import { getPixelTexture } from '../lib/pixelTextures';
 import { gridToWorldCenter, rotationToRadians } from './coords';
 
@@ -120,8 +121,10 @@ export function BrickMesh({
   const emissive = variant.emissiveHex ?? '#FFBE55';
 
   // Crisp procedural pixel-art textures (memoized & cached globally)
+  const studded = ['butter_brick', 'biscuit_square', 'icing_square', 'icing_brick', 'candy_square',
+    'roof_beam', 'sugar_pane', 'door_panel', 'door_latch'].includes(brickKind);
   const textures = useMemo(() => {
-    if (isGhost) return null;
+    if (isGhost || studded || brickKind === 'light_strip') return null;
     return {
       gingerbread: getPixelTexture('gingerbread', primary, accent, icing, Math.max(1, Math.round(def.footprint.w / 2)), Math.max(1, def.footprint.h)),
       icing: getPixelTexture('icing', icing, accent, '#FFFFFF', Math.max(1, Math.round(def.footprint.w / 2)), 1),
@@ -133,7 +136,7 @@ export function BrickMesh({
       pine: getPixelTexture('pine_foliage', primary, accent, icing, 1, 1),
       gift: getPixelTexture('gift_wrap', primary, accent, icing, 1, 1),
     };
-  }, [isGhost, primary, accent, icing, isNight, def.footprint.w, def.footprint.h, def.footprint.d]);
+  }, [brickKind, studded, isGhost, primary, accent, icing, isNight, def.footprint.w, def.footprint.h, def.footprint.d]);
 
   // Smooth Lift-off Roof cutaway + bouncy ~180ms squash-and-stretch settle + Cozy Night fairy-light twinkle
   useFrame(({ clock }, rawDelta) => {
@@ -251,7 +254,10 @@ export function BrickMesh({
   const hoverTint = highlightRemovable ? '#ff6b6b' : highlightRecolor ? '#66e0a3' : undefined;
 
   const renderDetailGeometry = () => {
+    if (studded) return <StudBrick kind={brickKind} width={w} variant={variant} night={isNight} />;
     switch (brickKind) {
+      case 'light_strip':
+        return <LightStrip variant={variant} night={isNight} />;
       case 'gingerbread_base_slab':
         return (
           <>
