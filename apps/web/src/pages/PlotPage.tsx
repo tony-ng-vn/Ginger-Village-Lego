@@ -21,6 +21,7 @@ import {
   executePlotCommand,
   fetchSurprisePhotoObjectUrl,
   getPlot,
+  forgetBuilderSlot,
   getPlotWebSocketUrl,
   loadBuilderSlot,
   publishPlot,
@@ -57,6 +58,7 @@ interface PlotPageProps {
   onToggleMute: () => void;
   onNavigateVillage: () => void;
   onLeaveHouse: () => void;
+  onReopen: () => void;
 }
 
 export function PlotPage({
@@ -67,6 +69,7 @@ export function PlotPage({
   onToggleMute,
   onNavigateVillage,
   onLeaveHouse,
+  onReopen,
   onOpenTown,
 }: PlotPageProps) {
   // A returning player can tap a piece immediately, with no cover gesture.
@@ -699,6 +702,13 @@ export function PlotPage({
           sendLive({ type: 'emote', slot: viewerSlot, emote });
         }}
         onCursorMove={handleCursorMove}
+        onBuilderOptions={personal ? undefined : {
+          label: 'Change builder',
+          open() {
+            forgetBuilderSlot(plot.plotId);
+            onReopen();
+          },
+        }}
         onNavigateVillage={onLeaveHouse}
         justPlacedMap={justPlacedMap}
         bursts={bursts}

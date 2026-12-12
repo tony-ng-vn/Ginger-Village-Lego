@@ -34,6 +34,7 @@ function parsePathname(pathname: string): RouteState {
 
 export function App() {
   const [route, setRoute] = useState<RouteState>(() => parsePathname(window.location.pathname));
+  const [visit, setVisit] = useState(0);
   const [isNight, setIsNight] = useState(false);
   const [isMuted, setIsMuted] = useState(() => cozyAudio.isMuted());
 
@@ -93,7 +94,11 @@ export function App() {
   if (route.kind === 'plot') {
     return (
       <PlotPage
-        key={route.pairKey}
+        key={route.pairKey + ':' + visit}
+        onReopen={() => {
+          setVisit(v => v + 1);
+          setRoute({ kind: 'plot', pairKey: route.pairKey });
+        }}
         onOpenTown={path => navigate(path, { kind: 'town' })}
         pairKey={route.pairKey}
         initialPlot={route.initialPlot}

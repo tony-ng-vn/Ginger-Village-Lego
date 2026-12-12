@@ -257,6 +257,14 @@ export function saveBuilderSlot(plotId: string, slot: BuilderSlot): void {
   }
 }
 
+export function forgetBuilderSlot(plotId: string) {
+  try {
+    localStorage.removeItem(SLOT_STORAGE_PREFIX + plotId);
+  } catch {
+    // This browser never saved a seat.
+  }
+}
+
 export function loadBuilderSlot(plotId: string): BuilderSlot | null {
   try {
     const raw = localStorage.getItem(`${SLOT_STORAGE_PREFIX}${plotId}`);
