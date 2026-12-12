@@ -13,8 +13,9 @@ test('a finished cottage opens a new plan and a guest can build it on a fresh ph
   await page.getByTestId('pick-builder-a-btn').click();
   await page.getByRole('link', { name: 'Next house' }).click();
   await page.reload();
-  await expect(beacon).toHaveAttribute('aria-pressed', 'true');
-  await page.getByRole('button', { name: 'Build together' }).click();
+  await expect(page).toHaveURL(/village\?town$/);
+  await expect(page.getByText('1 of 21 homes')).toBeVisible();
+  await page.getByRole('button', { name: 'Build Peppermint Point' }).click();
   await page.getByTestId('create-nickname-input').fill('Ivy');
   await page.getByTestId('create-plot-submit').click();
   const link = await page.getByTestId('pair-link-input').inputValue();
