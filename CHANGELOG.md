@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.32.1
+
+2026-12-12
+
+**Performance**
+
+- You can now measure every page of a two-player build, including what each builder sees when the other picks up a piece.
+- You can compare the bytes, loading times, and frame intervals of the same session across network modes.
+
+---
+
 ## v0.32.0
 
 2026-12-12
