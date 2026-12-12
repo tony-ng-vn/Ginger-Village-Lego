@@ -2,6 +2,7 @@ import type { EmoteKind } from '@gingerbread/domain';
 import bankUrl from '../assets/brick-foley.wav?url';
 import { recordedTake, type Contact } from './brickFeedback';
 import { shapeBrickFoley } from './brickFoley';
+import { createFirstFireBuffer } from './firstFire';
 
 function savedMute() {
   try {
@@ -241,6 +242,18 @@ class CozyAudioEngine {
       duration = Math.max(duration, delay + decay);
     }
     this.reactionUntil[actorSlot] = start + duration;
+  }
+
+  public playFirstFire(): void {
+    // The snaps already opened the context. Skip the cue if that beat has passed.
+    if (this.ctx?.state !== 'running') return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+
+    const source = ctx.createBufferSource();
+    source.buffer = createFirstFireBuffer(ctx);
+    source.connect(this.output(ctx));
+    source.start();
   }
 
   public playWindowNote(left: boolean): void {
