@@ -135,7 +135,8 @@ it.each([
       expect.soft(feet(tracks.A).distanceTo(previousFeet), `builder at ${ms} ms`).toBeLessThan(1.45);
       expect.soft(clipsHouse(left, -1) || clipsHouse(right, 1), `eave clearance at ${ms} ms`).toBe(false);
       for (const track of Object.values(tracks)) {
-        expect.soft(house.some(box => box.containsPoint(feet(track))), `boot clearance at ${ms} ms`).toBe(false);
+        const boots = feet(track);
+        expect.soft(house.some(box => box.containsPoint(boots)), `boot clearance at ${ms} ms`).toBe(false);
       }
     }
     expect(cozyAudio.playContact).not.toHaveBeenCalled();
@@ -179,6 +180,31 @@ it.each(['local', 'partner'] as const)('keeps the %s half in hand when a quick d
     expect.soft(track.handsFree).toBeUndefined();
     expect.soft(half.position.y).toBeGreaterThan(before.y - .25);
     if (!partner) expect(onCarry).toHaveBeenLastCalledWith({ grip: 'aligned', points: [] });
+  } finally {
+    close();
+  }
+});
+
+it('restores a parked half and seats both on contact with reduced motion', async () => {
+  const { draw, step, close } = heartScene(false, true);
+  const frame = { ...pickupFrame('empty'), A: 'ready' } as const;
+
+  try {
+    const [saved] = await draw(frame);
+    step(16);
+    expect(saved.position.distanceTo(new THREE.Vector3(-1.35, 7.31, 4.37))).toBeLessThan(.001);
+    expect(saved.scale.x).toBe(1);
+
+    const [left, right] = await draw({ ...frame, B: 'ready', joining: true });
+    vi.mocked(cozyAudio.playContact).mockClear();
+    step(16);
+    const delay = pressDelay(frame.savedAt, Date.now());
+    step(delay - 1);
+    expect(cozyAudio.playContact).not.toHaveBeenCalled();
+    step(1);
+    expect(cozyAudio.playContact).toHaveBeenCalledExactlyOnceWith('join', 4);
+    expect(left.position.toArray()).toEqual([-1, 6.5, 3.5]);
+    expect(right.position.toArray()).toEqual([1, 6.5, 3.5]);
   } finally {
     close();
   }
