@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { catalogMold } from './catalogMold';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -36,21 +36,23 @@ const handle = paint(new THREE.LatheGeometry([
   new THREE.Vector2(0, .166),
 ], 16).rotateX(Math.PI / 2).translate(.39, 0, .548), '#ffc24d');
 
+const useDoor = catalogMold((color: string, latch: boolean) => {
+  const tube = twist(post, .153, 2, color, 24);
+  const parts = [-.802, .802].flatMap(x => [
+    tube.clone().translate(x, 0, .501),
+    postCap.clone().translate(x, 0, .501),
+    postCap.clone().rotateZ(Math.PI).translate(x, 0, .501),
+  ]);
+  const tone = new THREE.Color(color);
+  const seat = '#' + tone.clone().multiplyScalar(.57).getHexString();
+  const tile = '#' + tone.lerp(new THREE.Color('#fff3da'), .025).getHexString();
+  parts.push(paint(doorSeat.clone(), seat), paint(doorTile.clone(), tile));
+  if (latch) parts.push(escutcheon, handle);
+  return mergeGeometries(parts);
+});
+
 export function DoorTrim({ color, latch }: { color: string; latch: boolean }) {
-  const geometry = useMemo(() => {
-    const tube = twist(post, .153, 2, color, 24);
-    const parts = [-.802, .802].flatMap(x => [
-      tube.clone().translate(x, 0, .501),
-      postCap.clone().translate(x, 0, .501),
-      postCap.clone().rotateZ(Math.PI).translate(x, 0, .501),
-    ]);
-    const tone = new THREE.Color(color);
-    const seat = '#' + tone.clone().multiplyScalar(.57).getHexString();
-    const tile = '#' + tone.lerp(new THREE.Color('#fff3da'), .025).getHexString();
-    parts.push(paint(doorSeat.clone(), seat), paint(doorTile.clone(), tile));
-    if (latch) parts.push(escutcheon, handle);
-    return mergeGeometries(parts);
-  }, [color, latch]);
+  const geometry = useDoor(color, latch);
   return (
     <mesh geometry={geometry} castShadow>
       <meshStandardMaterial vertexColors roughness={.3} />
@@ -65,11 +67,14 @@ curve.add(new THREE.CubicBezierCurve3(
   new THREE.Vector3(.63, 1.43, 0), new THREE.Vector3(.63, .92, 0),
 ));
 curve.add(new THREE.LineCurve3(new THREE.Vector3(.63, .92, 0), new THREE.Vector3(.63, .82, 0)));
+
+const useCane = catalogMold((color: string) => mergeGeometries([
+  twist(curve, .177, 6, color),
+  paint(new THREE.SphereGeometry(.177, 14, 8).translate(.63, .82, 0), '#fff3da'),
+]));
+
 export function CandyCane({ color }: { color: string }) {
-  const cane = useMemo(() => mergeGeometries([
-    twist(curve, .177, 6, color),
-    paint(new THREE.SphereGeometry(.177, 14, 8).translate(.63, .82, 0), '#fff3da'),
-  ]), [color]);
+  const cane = useCane(color);
   return (
     <mesh geometry={cane} castShadow>
       <meshStandardMaterial vertexColors roughness={.23} />
@@ -101,8 +106,10 @@ function greenery(ring: boolean, color: string) {
   return clay(parts);
 }
 
+const useHolly = catalogMold(greenery);
+
 export function Holly({ wreath = false, color }: { wreath?: boolean; color: string }) {
-  const geometry = useMemo(() => greenery(wreath, color), [wreath, color]);
+  const geometry = useHolly(wreath, color);
   return (
     <mesh geometry={geometry} position={[0, wreath ? -.063 : .335, -.157]} castShadow>
       <meshStandardMaterial vertexColors roughness={.39} />
@@ -128,8 +135,10 @@ function snowman(scarf: string) {
   ]);
 }
 
+const useFriend = catalogMold(snowman);
+
 export function SnowFriend({ color }: { color: string }) {
-  const friend = useMemo(() => snowman(color), [color]);
+  const friend = useFriend(color);
   return (
     <mesh geometry={friend} castShadow receiveShadow>
       <meshStandardMaterial vertexColors bumpMap={biscuit} bumpScale={.009} roughness={.69} />

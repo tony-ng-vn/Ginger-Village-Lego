@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react';
+import { catalogMold } from './catalogMold';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -25,16 +25,6 @@ function softBox(w: number, h: number, d: number, radius: number, segments = 1) 
 
 function turn(profile: [number, number][], segments = 20) {
   return new THREE.LatheGeometry(profile.map(([r, y]) => new THREE.Vector2(r, y)), segments);
-}
-
-function useModel<T extends Record<string, { dispose(): void }>>(
-  build: (variant: ColorVariantSpec) => T, variant: ColorVariantSpec,
-) {
-  const model = useMemo(() => build(variant), [build, variant]);
-  useEffect(() => () => {
-    Object.values(model).forEach(resource => resource.dispose());
-  }, [model]);
-  return model;
 }
 
 // Keep the yarn in the texture so the weave softens as the camera pulls back.
@@ -96,8 +86,10 @@ function rugModel(variant: ColorVariantSpec) {
   return { backing, top, weave };
 }
 
+const useRug = catalogMold(rugModel);
+
 export function Rug({ variant, raycast }: FiresideProps) {
-  const { backing, top, weave } = useModel(rugModel, variant);
+  const { backing, top, weave } = useRug(variant);
   return (
     <>
       <mesh geometry={backing} receiveShadow raycast={raycast}>
@@ -175,8 +167,10 @@ function chairModel(variant: ColorVariantSpec) {
   return { chair: mergeGeometries(parts)!, pillow, print };
 }
 
+const useArmchair = catalogMold(chairModel);
+
 export function Armchair({ variant, raycast }: FiresideProps) {
-  const { chair, pillow, print } = useModel(chairModel, variant);
+  const { chair, pillow, print } = useArmchair(variant);
   return (
     <>
       <mesh geometry={chair} castShadow receiveShadow raycast={raycast}>
@@ -242,8 +236,10 @@ function cocoaModel(variant: ColorVariantSpec) {
   return { table: mergeGeometries(wafer)!, mugs: mergeGeometries(mugs)! };
 }
 
+const useCocoaTable = catalogMold(cocoaModel);
+
 export function CocoaTable({ variant, raycast }: FiresideProps) {
-  const { table, mugs } = useModel(cocoaModel, variant);
+  const { table, mugs } = useCocoaTable(variant);
   return (
     <>
       <mesh geometry={table} castShadow receiveShadow raycast={raycast}>
@@ -304,8 +300,10 @@ function candleModel(variant: ColorVariantSpec) {
   return { brass, wax };
 }
 
+const useCandlestick = catalogMold(candleModel);
+
 export function Candlestick({ variant, night, raycast }: FiresideProps) {
-  const { brass, wax } = useModel(candleModel, variant);
+  const { brass, wax } = useCandlestick(variant);
   return (
     <>
       <mesh geometry={brass} castShadow receiveShadow raycast={raycast}>
