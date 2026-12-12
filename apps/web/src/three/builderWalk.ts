@@ -103,17 +103,22 @@ export function carryScale(size: number, w: number, d: number, h: number) {
 // The tip of the frame extends below its one-stud brick.
 export const halfHeight = 1.4;
 
-export function liftHalf(base: Station, ms: number, hover: Vector3, start?: Stance) {
+export function liftHalf(base: Station, ms: number, hover: Vector3, start?: Stance, approach = 0) {
   const small = carryScale(base.size, 2, 1, 1);
-  const load = liftPiece(base, ms, start, halfHeight * small);
+  const ground = halfHeight * small;
+  const pickup = liftPiece(base, ms, start, ground);
+  // For a fast join the half can rise to meet a builder who is still up high.
+  const raisedAt = 940;
+  const catchUp = approach * raisedAt;
+  const load = catchUp > pickup.age ? liftPiece(base, catchUp, undefined, ground) : pickup;
   const { age, position } = load;
-  const rise = smoothstep(age, 220, 940);
+  const rise = smoothstep(age, 220, raisedAt);
   const unfold = smoothstep(age, 220, 620);
   const scale = lerp(small, 1, unfold);
   if (base.beside) {
     // Carry around the corner before turning in toward the shared socket.
     const origin = base.x + Math.sin(base.yaw) * base.size * .88;
-    position.x = lerp(origin, hover.x, smoothstep(age, 525, 940));
+    position.x = lerp(origin, hover.x, smoothstep(age, 525, raisedAt));
     position.z = lerp(base.z + Math.cos(base.yaw) * base.size * .88, hover.z, smoothstep(age, 100, 540));
   } else {
     position.x = lerp(position.x, hover.x, rise);
