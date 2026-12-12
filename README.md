@@ -29,11 +29,15 @@ One builder wears red mittens and the other wears teal.
 Your partner's name follows their builder while they carry a piece.
 A builder can start walking while the room checks a placement.
 If it fails, the brick stays in hand for another try.
-You hear their pickup and snap a little more quietly than your own.
+You hear your partner's pickup and snap a little more quietly than your own.
+Both of you hear the same recording for a given piece.
+With stereo sound, the pickup comes from the builder's side and the snap comes from the spot where the brick lands.
 If you miss, drag again from the book or tap the glowing spot.
 The piece settles on the loudest click.
 Use the menu or press M to mute sounds.
 Your browser saves that setting if it allows local storage.
+Muting fades out a ringing note, even if you turn sound back on immediately.
+If a phone call interrupts the sound, the next tap can restart it without playing a backlog of clicks.
 Reduced motion skips the walk and the press.
 On page 91, each builder brings half a heart to the window.
 The first half waits for the second, even if you come back later.
@@ -146,6 +150,8 @@ It sends the pause over the direct channel and leaves a temporary away marker in
 If the phone loses its connection before it can send that marker, the room stops showing the hand after 18 seconds without an update.
 Returning to the same tab restores the selected piece if it still fits the current step.
 An interrupted drag needs a fresh tap or drag to place the piece.
+If you keep building on another device, the returning tab shows all saved bricks and animates only the latest delivery by each builder.
+The stop-motion replay still plays each recorded change in order.
 When a partner lets go, the browser requests the latest room state and holds their last pose for up to 550 milliseconds.
 A new pickup takes over immediately.
 The Worker still checks every placement and saves the house.
