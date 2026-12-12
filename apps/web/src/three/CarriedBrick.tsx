@@ -9,7 +9,9 @@ import { carryPoint, gridToWorldCenter } from './coords';
 export type Hand = MutableRefObject<{
   x: number;
   y: number;
-  dragging: boolean;
+  bookTop: number;
+  pickedAt: number;
+  releasedAt: number | null;
   aligned: boolean;
 } | null>;
 
@@ -21,7 +23,7 @@ export function CarriedBrick({ hand, target, puzzle, isNight, onPlace }: {
   onPlace: (target: BlueprintTarget) => void;
 }) {
   const ref = useRef<Group>(null);
-  const elapsed = useRef(0);
+  const lastHand = useRef<Hand['current']>(null);
   const still = useMemo(() => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches, []);
   const { footprint } = BRICK_CATALOG_BY_KIND[target.brickKind];
   const origin = useMemo(() => new Vector3(...gridToWorldCenter(
@@ -34,31 +36,42 @@ export function CarriedBrick({ hand, target, puzzle, isNight, onPlace }: {
     const group = ref.current;
     if (!group) return;
     const pointer = hand.current;
-    const free = pointer?.dragging && !pointer.aligned;
-    // In a puzzle both sockets stay empty until the player chooses one.
-    group.visible = !puzzle || Boolean(pointer?.dragging);
+    const down = pointer?.releasedAt === null;
+    // A tap in a puzzle must not give away which socket fits.
+    group.visible = !puzzle || down;
     if (!group.visible) return;
-    const first = elapsed.current === 0;
-    elapsed.current += Math.min(delta, 0.05);
-    const travel = still || pointer?.dragging ? 1 : 1 - (1 - Math.min(1, elapsed.current / 0.26)) ** 3;
+
+    const now = performance.now();
+    const first = lastHand.current !== pointer;
+    lastHand.current = pointer;
     desired.copy(origin);
     desired.y += HOVER_HEIGHT;
-    if (pointer && (free || travel < 1)) {
-      carryPoint(
-        desired, camera,
-        (pointer.x - size.left) * 2 / size.width - 1,
-        1 - (pointer.y - size.top - 32) * 2 / size.height,
-      );
-      if (!free) {
+    let tilt = 0;
+    if (pointer && !pointer.aligned && (down || !still)) {
+      // Keep the piece clear of the page even when the player holds still.
+      const lift = still ? 1 : 1 - (1 - Math.min(1, (now - pointer.pickedAt) / 115)) ** 3;
+      const y = Math.min(pointer.y - 42, pointer.bookTop - 46 * lift);
+      const t = pointer.releasedAt === null ? 0 : Math.min(1, (now - pointer.releasedAt) / 260);
+      const travel = t * t * (3 - 2 * t);
+      if (travel < 1) {
+        carryPoint(desired, camera,
+          (pointer.x - size.left) * 2 / size.width - 1,
+          1 - (y - size.top) * 2 / size.height,
+        );
         desired.lerp(origin, travel);
-        desired.y += travel * HOVER_HEIGHT + Math.sin(travel * Math.PI) * 0.95;
+        desired.y += travel * HOVER_HEIGHT + Math.sin(travel * Math.PI) * 0.82;
+        tilt = (1 - travel) * lift;
       }
     }
-    const blend = first || still || !pointer?.dragging ? 1 : 1 - Math.exp(-delta * 38);
+
+    // Let the trailing edge tip slightly as the hand changes direction.
+    const lag = first ? 0 : Math.max(-1, Math.min(1, desired.x - group.position.x));
+    const blend = first || still || !down ? 1 : 1 - Math.exp(-delta * 38);
     group.position.lerp(desired, blend);
-    const tilt = still ? 0 : free ? 1 : 1 - travel;
-    group.rotation.z += (tilt * 0.12 - group.rotation.z) * blend;
-    group.rotation.y += (tilt * -0.18 - group.rotation.y) * blend;
+    const roll = still ? 0 : tilt * (0.08 - 0.12 * lag);
+    const yaw = still ? 0 : tilt * -0.14;
+    group.rotation.z += (roll - group.rotation.z) * blend;
+    group.rotation.y += (yaw - group.rotation.y) * blend;
   });
 
   return (
