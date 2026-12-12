@@ -10,7 +10,7 @@
       ]
     },
     {
-      "source": "/plot/:key",
+      "source": "/plot/:key*",
       "headers": [
         { "key": "X-Robots-Tag", "value": "noindex, nofollow" },
         { "key": "Cache-Control", "value": "private, no-store" }
@@ -32,6 +32,6 @@
   "rewrites": [
     { "source": "/api/:path*", "destination": "https://gingerbread-village.arcane-aphid-8889.chatgpt.site/api/:path*" },
     { "source": "/village", "destination": "/index.html" },
-    { "source": "/plot/:key", "destination": "/index.html" }
+    { "source": "/plot/:key*", "destination": "/index.html" }
   ]
 }

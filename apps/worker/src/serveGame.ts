@@ -1,5 +1,3 @@
-import { readPairKey } from '@gingerbread/domain';
-
 export type GameAssets = Readonly<Record<string, readonly [string, string]>>;
 
 export function serveGame(request: Request, assets: GameAssets): Response | null {
@@ -8,7 +6,8 @@ export function serveGame(request: Request, assets: GameAssets): Response | null
   if (request.method !== 'GET' && request.method !== 'HEAD') return new Response(null, { status: 405 });
 
   const route = path.replace(/\/+$/, '');
-  const invite = route.startsWith('/plot/') && readPairKey(route.slice(6)) !== null;
+  // The game can help someone with a partial link before it asks for a room.
+  const invite = route === '/plot' || route.startsWith('/plot/');
   const home = route === '' || route === '/village' || invite;
   const entry = assets[home ? '/index.html' : path];
   if (!entry) return new Response('Not found', { status: 404 });
