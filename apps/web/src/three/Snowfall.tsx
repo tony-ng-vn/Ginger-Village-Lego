@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef } from 'react';
+import { useReducedMotion } from '../lib/useReducedMotion';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 
@@ -30,17 +31,7 @@ export function Snowfall({
   isNight = false,
 }: SnowfallProps) {
   const meshRef = useRef<THREE.InstancedMesh>(null);
-  const [reducedMotion, setReducedMotion] = useState(false);
-
-  useEffect(() => {
-    if (typeof window === 'undefined' || !window.matchMedia) return;
-    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
-    setReducedMotion(mq.matches);
-    const onChange = (e: MediaQueryListEvent) => setReducedMotion(e.matches);
-    mq.addEventListener?.('change', onChange);
-    return () => mq.removeEventListener?.('change', onChange);
-  }, []);
-
+  const reducedMotion = useReducedMotion();
   const activeCount = reducedMotion ? Math.min(60, count) : count;
 
   const flakes = useMemo<FlakeData[]>(() => {

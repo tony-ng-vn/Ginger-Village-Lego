@@ -1,8 +1,9 @@
-import { useRef } from 'react';
+import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import * as THREE from 'three';
 import type { BuilderCursorState, EmoteKind, GridCoord } from '@gingerbread/domain';
+import { useReducedMotion } from '../lib/useReducedMotion';
 import { studToWorldCenter } from './coords';
 
 export interface ActiveSpotPing {
@@ -35,31 +36,28 @@ interface PartnerMittensProps {
 
 export function PartnerMittens({ cursor, partnerName, activeEmotes }: PartnerMittensProps) {
   const groupRef = useRef<THREE.Group>(null);
-  const targetPos = useRef(new THREE.Vector3(0, 3.2, 0));
+  const reducedMotion = useReducedMotion();
+  const targetPos = useMemo(() => new THREE.Vector3(0, 3.2, 0), []);
+  const desired = useMemo(() => new THREE.Vector3(), []);
 
   if (cursor.grid) {
     const [wx, wy, wz] = studToWorldCenter(cursor.grid);
-    targetPos.current.set(wx, wy + 1.9, wz);
+    targetPos.set(wx, wy + 1.9, wz);
   }
 
   useFrame(({ clock }, rawDelta) => {
     if (!groupRef.current) return;
     const delta = Math.min(rawDelta, 0.08);
-    const t = clock.getElapsedTime();
-    const bob = Math.sin(t * 3.5) * 0.18;
-    const desired = new THREE.Vector3(
-      targetPos.current.x,
-      targetPos.current.y + bob,
-      targetPos.current.z,
-    );
-    groupRef.current.position.lerp(desired, 1 - Math.exp(-delta * 10));
+    const t = reducedMotion ? 0 : clock.getElapsedTime();
+    desired.copy(targetPos).y += Math.sin(t * 3.5) * 0.18;
+    groupRef.current.position.lerp(desired, reducedMotion ? 1 : 1 - Math.exp(-delta * 10));
     groupRef.current.rotation.y = Math.sin(t * 1.8) * 0.25;
   });
 
   if (!cursor.grid && !activeEmotes.length) return null;
 
   return (
-    <group ref={groupRef} position={[targetPos.current.x, targetPos.current.y, targetPos.current.z]} raycast={() => null}>
+    <group ref={groupRef} position={[targetPos.x, targetPos.y, targetPos.z]} raycast={() => null}>
       {/* Left cozy knitted pixel mitten */}
       <group position={[-0.45, 0, 0]} rotation={[0.25, 0.2, 0.18]}>
         <mesh castShadow>
@@ -114,12 +112,13 @@ export function PartnerMittens({ cursor, partnerName, activeEmotes }: PartnerMit
 }
 
 export function SpotPingBeacon({ ping }: { ping: ActiveSpotPing }) {
+  const reducedMotion = useReducedMotion();
   const [wx, wy, wz] = studToWorldCenter(ping.grid);
   const ringRef = useRef<THREE.Mesh>(null);
   const poleRef = useRef<THREE.Group>(null);
 
   useFrame(({ clock }) => {
-    const t = clock.getElapsedTime();
+    const t = reducedMotion ? 0 : clock.getElapsedTime();
     if (ringRef.current) {
       const s = 0.9 + Math.sin(t * 6) * 0.25;
       ringRef.current.scale.set(s, s, 1);
