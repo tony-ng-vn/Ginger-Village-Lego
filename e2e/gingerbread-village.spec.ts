@@ -212,6 +212,8 @@ test.describe('Gingerbread Village End-to-End Journeys', () => {
     await page.goto('/');
     await page.getByTestId('start-house-btn').click();
     await page.getByTestId('create-nickname-input').fill('Tim');
+    // Let the book accept a tap before the first layout of the 3D table.
+    const pendingLayout = await page.addStyleTag({ content: 'div:has(> canvas) { display: none !important }' });
     await page.getByTestId('create-plot-submit').click();
     await page.getByRole('button', { name: 'Close' }).click();
     await page.route('**/commands', async (route) => {
@@ -220,10 +222,12 @@ test.describe('Gingerbread Village End-to-End Journeys', () => {
       await new Promise((resolve) => setTimeout(resolve, 900));
       await route.fulfill({ response });
     });
+    const clicks = () => page.evaluate(() => window.tableSounds.bricks);
     await page.getByTestId('pick-brick').click();
+    await expect.poll(clicks, { timeout: 1500 }).toHaveLength(1);
+    await pendingLayout.evaluate(style => style.remove());
     const response = page.waitForResponse((res) => res.url().endsWith('/commands'));
     await page.getByTestId('place-brick').click();
-    const clicks = () => page.evaluate(() => window.tableSounds.bricks);
     await expect.poll(clicks).toHaveLength(2);
     await response;
     const cuts = await clicks();
