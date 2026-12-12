@@ -9,6 +9,7 @@ const contentTypes = {
   '.css': 'text/css; charset=utf-8',
   '.jpg': 'image/jpeg',
   '.webp': 'image/webp',
+  '.flac': 'audio/flac',
   '.wav': 'audio/wav',
   '.woff2': 'font/woff2',
 };
