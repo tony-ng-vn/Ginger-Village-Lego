@@ -142,6 +142,39 @@ test.describe('Gingerbread Village End-to-End Journeys', () => {
     await context.close();
   });
 
+  test('Each click plays once even when the live update beats the command response', async ({ page }) => {
+    await page.addInitScript(() => {
+      const start = AudioBufferSourceNode.prototype.start;
+      AudioBufferSourceNode.prototype.start = function (...args) {
+        document.body.dataset.played = String(Number(document.body.dataset.played ?? 0) + 1);
+        return start.apply(this, args);
+      };
+    });
+    await page.goto('/');
+    await page.getByTestId('start-house-btn').click();
+    await page.getByTestId('create-nickname-input').fill('Tim');
+    await page.getByTestId('create-plot-submit').click();
+    await page.getByRole('button', { name: 'Close' }).click();
+    await page.route('**/commands', async (route) => {
+      const response = await route.fetch();
+      // Hold the HTTP echo past the end of the seating animation.
+      await new Promise((resolve) => setTimeout(resolve, 900));
+      await route.fulfill({ response });
+    });
+    await page.getByTestId('pick-brick').click();
+    const response = page.waitForResponse((res) => res.url().endsWith('/commands'));
+    await page.getByTestId('place-brick').click();
+    await expect(page.locator('body')).toHaveAttribute('data-played', '2');
+    await response;
+    await page.waitForTimeout(400);
+    await expect(page.locator('body')).toHaveAttribute('data-played', '2', { timeout: 800 });
+    await openMenu(page);
+    await page.getByRole('button', { name: 'Mute sound' }).click();
+    await page.reload();
+    await openMenu(page);
+    await expect(page.getByRole('button', { name: 'Turn sound on' })).toBeVisible();
+  });
+
   test('A piece can travel from the book to its spot in one drag', async ({ page }) => {
     await page.goto('/');
     await page.getByTestId('start-house-btn').click();
