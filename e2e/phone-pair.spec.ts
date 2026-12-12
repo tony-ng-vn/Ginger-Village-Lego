@@ -212,7 +212,26 @@ if (process.env.GINGER_HOSTED === '1') {
       const mobile = await browser.newPage(phone);
       const pages = [laptop, mobile];
       try {
-        if (!direct) {
+        if (direct) {
+          // Deliver the save just before the canvas draws the last frame of the held brick.
+          for (const page of pages) await page.addInitScript(() => {
+            const read = Response.prototype.json;
+            let release: (() => void) | undefined;
+            function frame() {
+              if (release) release();
+              else requestAnimationFrame(frame);
+            }
+            requestAnimationFrame(frame);
+            Response.prototype.json = async function () {
+              const body = await read.call(this);
+              if (this.url.endsWith('/commands')) {
+                Response.prototype.json = read;
+                await new Promise<void>(done => { release = done; });
+              }
+              return body;
+            };
+          });
+        } else {
           // The laptop's first placement lets it measure its clock before hearing the phone.
           await laptop.addInitScript(() => {
             const now = Date.now;
