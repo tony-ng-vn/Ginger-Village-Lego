@@ -4,7 +4,7 @@ import { Group, Vector3 } from 'three';
 import { BRICK_CATALOG_BY_KIND, type BlueprintTarget } from '@gingerbread/domain';
 import { HOVER_HEIGHT } from '../lib/brickFeedback';
 import { BrickMesh } from './BrickMesh';
-import { gridToWorldCenter } from './coords';
+import { carryPoint, gridToWorldCenter } from './coords';
 
 export type Hand = MutableRefObject<{
   x: number;
@@ -44,13 +44,11 @@ export function CarriedBrick({ hand, target, puzzle, isNight, onPlace }: {
     desired.copy(origin);
     desired.y += HOVER_HEIGHT;
     if (pointer && (free || travel < 1)) {
-      // Project onto a plane facing the camera so the brick stays above the fingertip at any zoom.
-      const depth = desired.project(camera).z;
-      desired.set(
+      carryPoint(
+        desired, camera,
         (pointer.x - size.left) * 2 / size.width - 1,
         1 - (pointer.y - size.top - 32) * 2 / size.height,
-        depth,
-      ).unproject(camera);
+      );
       if (!free) {
         desired.lerp(origin, travel);
         desired.y += travel * HOVER_HEIGHT + Math.sin(travel * Math.PI) * 0.95;

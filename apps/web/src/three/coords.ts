@@ -1,4 +1,4 @@
-import { MathUtils } from 'three';
+import { MathUtils, type Camera, type Vector3 } from 'three';
 import {
   PLOT_GRID_SIZE,
   getRotatedFootprint,
@@ -6,6 +6,17 @@ import {
   type GridSize,
   type RotationDeg,
 } from '@gingerbread/domain';
+
+// Follow the view ray toward the player until the entire brick clears the board.
+// Moving on that ray preserves the fingertip position even when the camera is tilted.
+export function carryPoint(point: Vector3, camera: Camera, x: number, y: number) {
+  const clearance = point.y;
+  const depth = point.project(camera).z;
+  point.set(x, y, depth).unproject(camera);
+  if (point.y < clearance && camera.position.y > clearance) {
+    point.lerp(camera.position, (clearance - point.y) / (camera.position.y - point.y));
+  }
+}
 
 const HALF_GRID = PLOT_GRID_SIZE / 2; // 8
 

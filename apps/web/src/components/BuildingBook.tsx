@@ -5,7 +5,6 @@ import {
   type BuilderSlot,
   type getBuildStep,
 } from '@gingerbread/domain';
-
 import type { Hand } from '../three/CarriedBrick';
 import { cozyAudio } from '../lib/audio';
 
@@ -89,7 +88,7 @@ export function BuildingBook({
   function fitAt(x: number, y: number) {
     const hit = document.elementFromPoint(x, y)?.closest<HTMLButtonElement>('button[data-fit]');
     if (hit) return hit;
-    const spot = document.querySelector<HTMLButtonElement>('button[data-fit][data-testid="place-brick"]');
+    const spot = document.querySelector<HTMLButtonElement>(`button[data-fit="${mine?.targetId}"]`);
     if (!spot) return null;
     const rect = spot.getBoundingClientRect();
     const distance = Math.hypot(x - rect.x - rect.width / 2, y - rect.y - rect.height / 2);
