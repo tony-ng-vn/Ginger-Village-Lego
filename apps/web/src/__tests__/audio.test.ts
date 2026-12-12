@@ -429,11 +429,15 @@ describe('brick cue playback', () => {
   });
 
   it('uses the live decoder if the phone has no offline decoder', async () => {
+    // Module loading and WAV parsing on a busy test host can take longer than
+    // a real tap's 70 ms deadline. The next test checks both sides of it.
+    vi.useFakeTimers();
     vi.stubGlobal('OfflineAudioContext', undefined);
     cozyAudio.unlock();
     cozyAudio.playContact('pickup');
     const ctx = TestAudioContext.latest;
-    await vi.waitFor(() => expect(ctx.createBufferSource).toHaveBeenCalledOnce());
+    await vi.advanceTimersByTimeAsync(0);
+    expect(ctx.createBufferSource).toHaveBeenCalledOnce();
     expect(ctx.decodeAudioData).toHaveBeenCalledOnce();
   });
 
