@@ -27,6 +27,8 @@ export class BuilderTrack {
   targetId = '';
   time = -Infinity;
   yaw = 0;
+  twist = 0;
+  scale = 1;
   private carrying = false;
   private home?: { at: number; path: ReturnType<typeof walkHome> };
   private idleAt?: number;
@@ -56,9 +58,11 @@ export class BuilderTrack {
     const seen = id === this.targetId && at - this.time < 700;
     const start = seen ? this : liftPiece(this.base, 260);
     const path = delivery(this.base, start, destination);
+    const twist = seen ? this.twist : 0;
+    const scale = seen ? this.scale : 1;
     if (at >= this.time) this.targetId = id;
     return {
-      ...path,
+      ...path, twist, scale,
       hold: (load: Load, now: number) => {
         if (this.targetId === id) this.carry(id, load, now);
       },

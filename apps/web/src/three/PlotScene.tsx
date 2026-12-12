@@ -347,7 +347,7 @@ export function PlotScene({
             justPlacedAt={half && brick.targetId ? undefined : justPlacedMap[brick.brickId]}
             grip={!isReplaying && !(half && brick.targetId) && justPlacedMap[brick.brickId] !== undefined
               ? { pose: grips[brick.placedBy], slot: brick.placedBy, targetId: brick.targetId ?? brick.brickKind,
-                  partner: brick.placedBy !== viewerSlot }
+                  guided: Boolean(brick.targetId), partner: brick.placedBy !== viewerSlot }
               : undefined}
             onContact={() => onContact(brick)}
             onSeat={(still) => {

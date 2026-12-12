@@ -13,7 +13,7 @@ import { BrickMesh } from './BrickMesh';
 import { carryPoint, gridToWorldCenter } from './coords';
 import { Html } from '@react-three/drei';
 import type { BuilderTrack } from './builderTrack';
-import { liftPiece, turnTo } from './builderWalk';
+import { builderAt, liftPiece, turnTo } from './builderWalk';
 import type { GripPose } from './handMotion';
 import { HandGrip, wool } from './Mitten';
 import { useHandMotion, type ShareCarry } from './useHandMotion';
@@ -22,7 +22,6 @@ export type Hand = MutableRefObject<{
   x: number;
   y: number;
   bookTop: number;
-  pickedAt: number;
   releasedAt: number | null;
   aligned: boolean;
   dragged: boolean;
@@ -71,6 +70,7 @@ export function CarriedBrick({ hand, target, isNight, onCarry, remote, name, pos
   const desired = useMemo(() => new Vector3(), []);
   const inverted = useMemo(() => origin.clone().negate(), [origin]);
   const partner = !hand;
+  const label = useRef<Group>(null);
   const side = target.kit === 'A' ? -1 : 1;
 
   useEffect(() => {
@@ -118,27 +118,36 @@ export function CarriedBrick({ hand, target, isNight, onCarry, remote, name, pos
     const carrying = turnTo(pose.yaw, yaw, blend);
     const facing = d > w ? Math.PI / 2 : 0;
     group.rotation.y = turnTo(group.rotation.y, aligned ? 0 : carrying + facing, blend);
-    const scale = aligned ? 1 : Math.min(1, 2 / Math.max(w, d), 1.25 / h);
+    const scale = aligned ? 1 : Math.min(1, base.size * 1.14 / Math.max(w, d), 1.25 / h);
     group.scale.setScalar(MathUtils.lerp(group.scale.x, scale, blend));
+    pose.twist = group.rotation.y;
+    pose.scale = group.scale.x;
     pose.carry(target.targetId, { position: group.position, yaw: carrying }, now);
+    if (label.current) {
+      const feet = builderAt(pose, base);
+      label.current.position.set(feet.x, feet.y + base.size * (2.58 - .16 * feet.bend), feet.z);
+    }
     motion.publish(group.position, pointer, now);
   }, -3);
 
   return (
-    <group ref={ref} position={origin}>
-      <group ref={model} position={inverted}>
-        <BrickMesh brickKind={target.brickKind} layer={target.layer} grid={target.grid}
-          rotation={target.requiredRotation} colorVariant={target.defaultColorVariant}
-          isNight={isNight} />
+    <>
+      <group ref={ref} position={origin}>
+        <group ref={model} position={inverted}>
+          <BrickMesh brickKind={target.brickKind} layer={target.layer} grid={target.grid}
+            rotation={target.requiredRotation} colorVariant={target.defaultColorVariant}
+            isNight={isNight} />
+        </group>
       </group>
       {name && (
-        <Html center position={[side * .73, 2.34, -.8]} zIndexRange={[4, 3]}
-          pointerEvents="none" style={{ pointerEvents: 'none' }}>
-          <span className="heart-name hand-name" data-grip={remote?.grip ?? 'held'}
-            style={{ backgroundColor: wool[target.kit] }}>{name}</span>
-        </Html>
+        <group ref={label}>
+          <Html center zIndexRange={[4, 3]} pointerEvents="none" style={{ pointerEvents: 'none' }}>
+            <span className="heart-name hand-name" data-grip={remote?.grip ?? 'held'}
+              style={{ backgroundColor: wool[target.kit] }}>{name}</span>
+          </Html>
+        </group>
       )}
-    </group>
+    </>
   );
 }
 

@@ -132,7 +132,7 @@ export function BuildingBook({
           const { clientX: x, clientY: y, pointerId } = event;
           press.current = { x, y, pointerId };
           hand.current = {
-            x, y, dragged: false, aligned: false, pickedAt: performance.now(), releasedAt: null,
+            x, y, dragged: false, aligned: false, releasedAt: null,
             bookTop: event.currentTarget.getBoundingClientRect().top,
           };
           // The page owns the pointer while the pickup button turns into an illustration.
