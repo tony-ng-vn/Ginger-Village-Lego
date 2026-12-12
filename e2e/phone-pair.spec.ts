@@ -1,3 +1,4 @@
+import { listenToTable } from './tableSounds';
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { buildTogether } from './helpers';
 
@@ -139,6 +140,30 @@ if (process.env.GINGER_HOSTED === '1') {
       await expect(right.getByText('The fire is lit.')).toHaveCount(0);
     } finally {
       await Promise.all([left.context().close(), right.context().close()]);
+    }
+  });
+
+  test('boots sound on the snowy walk to the house and stay quiet in still mode', async ({ browser, request }) => {
+    const left = await browser.newPage(phone);
+    const right = await browser.newPage({ ...phone, reducedMotion: 'reduce' });
+    const pages = [left, right];
+    try {
+      await joinPair(request, left, right, true);
+      await Promise.all(pages.map(page => page.evaluate(listenToTable)));
+      await left.getByTestId('pick-brick').tap();
+      await expect.poll(() => left.evaluate(() => window.tableSounds.steps.length), { timeout: 2400 })
+        .toBeGreaterThan(0);
+      const { bricks, steps } = await left.evaluate(() => window.tableSounds);
+      expect(bricks).toHaveLength(1);
+      expect(steps[0]!.at).toBeGreaterThan(bricks[0]!.at);
+      expect(steps[0]!.pan).toBeLessThan(0);
+      await left.getByTestId('place-brick').tap();
+      for (const p of pages) {
+        await expect.poll(() => p.evaluate(() => window.tableSounds.bricks.length)).toBe(2);
+      }
+      expect(await right.evaluate(() => window.tableSounds.steps)).toEqual([]);
+    } finally {
+      await Promise.all(pages.map(p => p.context().close()));
     }
   });
 
