@@ -10,6 +10,7 @@ import { cozyAudio } from './lib/audio';
 
 // A phone may need another gesture to restart audio after an interruption.
 void cozyAudio.preload();
+document.addEventListener('visibilitychange', () => cozyAudio.onVisibilityChange());
 for (const gesture of ['pointerdown', 'keydown', 'click']) {
   window.addEventListener(gesture, () => cozyAudio.unlock(), { capture: true, passive: true });
 }

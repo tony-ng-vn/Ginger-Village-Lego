@@ -24,6 +24,7 @@ function midiToHz(midi: number): number {
 
 class CozyAudioEngine {
   private ctx: AudioContext | null = null;
+  private mix?: GainNode;
   private muted = savedMute();
   private readonly variations = new Map<Contact, number>();
   private recordings: AudioBuffer | null = null;
@@ -41,7 +42,8 @@ class CozyAudioEngine {
         const ctx = new Ctor({ latencyHint: 'interactive' });
         this.ctx = ctx;
         ctx.onstatechange = () => {
-          if (ctx !== this.ctx || ctx.state !== 'running') return;
+          if (ctx !== this.ctx) return;
+          if (ctx.state !== 'running') return this.silence();
           const touch = this.waitingPickup;
           this.waitingPickup = undefined;
           if (touch && performance.now() - touch.at < 70) {
@@ -53,6 +55,31 @@ class CozyAudioEngine {
       }
     }
     return this.ctx;
+  }
+
+  private output(ctx: AudioContext) {
+    if (this.mix?.context !== ctx) {
+      this.mix = ctx.createGain();
+      this.mix.connect(ctx.destination);
+    }
+    return this.mix;
+  }
+
+  public silence(): void {
+    this.waitingPickup = undefined;
+    this.stopMusicBox();
+    if (!this.mix) return;
+    // Fade notes already in flight. New sounds get a fresh mix so unmuting
+    // never brings back the second half of a chime.
+    const { context, gain } = this.mix;
+    if (context.state === 'running') gain.setTargetAtTime(0, context.currentTime, .002);
+    else this.mix.disconnect();
+    this.mix = undefined;
+  }
+
+  public onVisibilityChange(): void {
+    if (document.hidden) this.silence();
+    else if (this.ctx) this.unlock();
   }
 
   public async preload(): Promise<void> {
@@ -83,12 +110,8 @@ class CozyAudioEngine {
 
   public setMuted(nextMuted: boolean): boolean {
     this.muted = nextMuted;
-    if (this.muted) {
-      this.waitingPickup = undefined;
-      this.stopMusicBox();
-    } else {
-      this.unlock();
-    }
+    if (this.muted) this.silence();
+    else this.unlock();
     return this.muted;
   }
 
@@ -124,7 +147,7 @@ class CozyAudioEngine {
     gain.gain.exponentialRampToValueAtTime(0.0001, start + durationSec);
 
     osc.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(this.output(ctx));
 
     osc.start(start);
     osc.stop(start + durationSec + 0.02);
@@ -154,9 +177,9 @@ class CozyAudioEngine {
       const pan = ctx.createStereoPanner();
       // A piece at the screen edge should still be audible in both ears.
       pan.pan.value = Math.max(-1, Math.min(1, screenX)) * .72;
-      gain.connect(pan).connect(ctx.destination);
+      gain.connect(pan).connect(this.output(ctx));
     } else {
-      gain.connect(ctx.destination);
+      gain.connect(this.output(ctx));
     }
     source.start(0, take.offset, take.duration);
     return take.lockMs;
@@ -251,7 +274,7 @@ class CozyAudioEngine {
     }, beatMs);
   }
 
-  public stopMusicBox(): void {
+  private stopMusicBox(): void {
     if (this.musicTimer !== null) {
       clearInterval(this.musicTimer);
       this.musicTimer = null;
@@ -259,8 +282,7 @@ class CozyAudioEngine {
   }
 
   public dispose(): void {
-    this.stopMusicBox();
-    this.waitingPickup = undefined;
+    this.silence();
     this.recordings = null;
     if (this.ctx) {
       void this.ctx.close().catch(() => {});
