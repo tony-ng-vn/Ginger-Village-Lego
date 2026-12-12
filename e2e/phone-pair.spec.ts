@@ -72,6 +72,32 @@ if (process.env.GINGER_HOSTED === '1') {
     }
   });
 
+  test('a phone sees the new placement while an older room read is stalled', async ({ browser, request }) => {
+    const left = await browser.newPage(phone);
+    const right = await browser.newPage(phone);
+    let release!: () => void;
+    const blocked = new Promise<void>(resolve => { release = resolve; });
+    try {
+      await joinPair(request, left, right, true);
+      await left.getByTestId('pick-brick').tap();
+      await expect(right.getByText('Lena has a piece in hand.')).toBeVisible();
+      let waiting = true;
+      await right.route('**/sync', async route => {
+        if (waiting && !route.request().postDataJSON().heartbeat) {
+          waiting = false;
+          await blocked;
+        }
+        await route.continue();
+      });
+      await expect.poll(() => waiting, { timeout: 5000 }).toBe(false);
+      await left.getByTestId('place-brick').tap();
+      await expect(right.getByText('Lena is ready.')).toBeVisible({ timeout: 1050 });
+    } finally {
+      release();
+      await Promise.all([left.context().close(), right.context().close()]);
+    }
+  });
+
   test('a phone losing its connection keeps the piece without saying the other player left', async ({ browser, request }) => {
     const left = await browser.newPage({ ...phone, viewport: { width: 320, height: 568 } });
     const right = await browser.newPage({ hasTouch: true });

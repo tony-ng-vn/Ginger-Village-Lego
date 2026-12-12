@@ -4,6 +4,7 @@ import '@testing-library/jest-dom';
 import { createInitialPlotState, projectPlotForBuilder, type BlueprintTarget } from '@gingerbread/domain';
 import { BuildingBook } from '../components/BuildingBook';
 import { getBuildStep } from '@gingerbread/domain';
+import { RoomClock } from '../lib/roomClock';
 import { cozyAudio } from '../lib/audio';
 import { PlotWorkspace } from '../components/PlotWorkspace';
 
@@ -38,7 +39,7 @@ describe('Building book', () => {
     const share = vi.fn();
     const execute = vi.fn().mockResolvedValue({ ok: false, errorMessage: 'Try again.' });
     render(
-      <PlotWorkspace plot={plot} displayedBricks={[]} isNight={false} isMuted
+      <PlotWorkspace plot={plot} roomClock={new RoomClock()} displayedBricks={[]} isNight={false} isMuted
         onToggleNight={vi.fn()} onToggleMute={vi.fn()} onNavigateVillage={vi.fn()}
         onCursorMove={share} onExecuteCommand={execute} justPlacedMap={{}} bursts={[]} onTriggerBurst={vi.fn()} />,
     );
@@ -76,7 +77,7 @@ describe('Building book', () => {
     const night = vi.fn();
     const show = (done: boolean, moving: string[]) => (
       <PlotWorkspace plot={{ ...plot, mode: done ? 'free_remix' : 'guided', lightsOnFinaleTriggered: done }}
-        displayedBricks={[]} isNight={false} isMuted={false} onToggleNight={night}
+        roomClock={new RoomClock()} displayedBricks={[]} isNight={false} isMuted={false} onToggleNight={night}
         onToggleMute={vi.fn()} onNavigateVillage={vi.fn()} onExecuteCommand={vi.fn()}
         justPlacedMap={Object.fromEntries(moving.map(id => [id, 1]))} bursts={[]} onTriggerBurst={vi.fn()} />
     );

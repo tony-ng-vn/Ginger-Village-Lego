@@ -434,6 +434,11 @@ test.describe('Gingerbread Village End-to-End Journeys', () => {
     await expect(noahPage.getByTestId('keepsake-modal')).toHaveCount(0);
 
     await placePiece(noahPage);
+    // A phone with a fast clock should still hear the same click as the laptop.
+    await noahPage.evaluate(() => {
+      const now = Date.now;
+      Date.now = () => now() + 600;
+    });
     await buildTogether(miaPage, noahPage, 21, 90);
     const pair = [miaPage, noahPage];
     for (const page of pair) {
@@ -470,8 +475,18 @@ test.describe('Gingerbread Village End-to-End Journeys', () => {
     await expect(miaPage.getByTestId('heart-B')).toHaveAttribute('data-grip', 'ready');
     await expect(miaPage.getByTestId('heart-A')).toHaveAttribute('data-grip', 'held');
     await expect(noahPage.getByTestId('pick-brick')).toHaveCount(0);
+    await Promise.all(pair.map(page => page.evaluate(() => {
+      const start = AudioBufferSourceNode.prototype.start;
+      AudioBufferSourceNode.prototype.start = function (...args) {
+        document.body.dataset.windowClick = String(performance.timeOrigin + performance.now());
+        AudioBufferSourceNode.prototype.start = start;
+        return start.apply(this, args);
+      };
+    })));
     await miaPage.getByTestId('place-brick').press('Enter');
     await Promise.all(pair.map(page => expect(page.getByTestId('heart-lit')).toBeVisible()));
+    const clicks = await Promise.all(pair.map(page => page.evaluate(() => Number(document.body.dataset.windowClick))));
+    expect(Math.abs(clicks[0]! - clicks[1]!)).toBeLessThan(140);
     await buildTogether(miaPage, noahPage, 92, 114);
     await placePiece(noahPage);
     await expect(noahPage.getByTestId('waiting')).toBeVisible();

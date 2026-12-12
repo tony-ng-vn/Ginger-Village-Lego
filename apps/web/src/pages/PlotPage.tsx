@@ -9,12 +9,12 @@ import {
   type EmoteKind,
   type GetPlotResponse,
   type PlacedBrick,
-  type PlotCommand,
   type PlotEvent,
   type WsClientMessage,
   type WsServerMessage,
 } from '@gingerbread/domain';
 import {
+  type BrowserCommand,
   ackReplay,
   ApiClientError,
   claimPlotSlot,
@@ -27,6 +27,7 @@ import {
   saveBuilderSlot,
   uploadSurprisePhoto,
 } from '../lib/api';
+import { RoomClock } from '../lib/roomClock';
 import { usePartnerHand } from '../lib/usePartnerHand';
 import { browserSync } from '../lib/browserSync';
 import { cozyAudio } from '../lib/audio';
@@ -109,6 +110,7 @@ export function PlotPage({
 
   // A returning phone can receive an entire floor in one update. Start with
   // those bricks seated and give each builder only their latest delivery.
+  const [roomClock] = useState(() => new RoomClock());
   const delivered = useRef({ A: 0, B: 0 });
   const deliverBrick = useCallback((brick: PlacedBrick, current: BuilderPlotView) => {
     // The reply, a recovery read and the room can all report the same placement.
@@ -117,12 +119,14 @@ export function PlotPage({
     if (current.placedBricks.some(b => b.placedAtSeq === brick.placedAtSeq)) animateBrick(brick);
   }, [animateBrick]);
 
-  const deliver = useCallback((events: readonly PlotEvent[], current: BuilderPlotView) => {
+  const deliver = useCallback((events: readonly PlotEvent[], current: BuilderPlotView, sent?: number) => {
     for (let i = events.length - 1; i >= 0; i--) {
       const event = events[i]!;
-      if (event.kind === 'brick_placed') deliverBrick(event.brick, current);
+      if (event.kind !== 'brick_placed') continue;
+      roomClock.record(event.brick, event.createdAt, sent);
+      deliverBrick(event.brick, current);
     }
-  }, [deliverBrick]);
+  }, [deliverBrick, roomClock]);
 
   // Privacy hygiene: <meta name="robots" content="noindex, nofollow"> + title
   useEffect(() => {
@@ -462,14 +466,15 @@ export function PlotPage({
   );
 
   const handleExecuteCommand = useCallback(
-    async (command: PlotCommand): Promise<{ ok: boolean; errorMessage?: string }> => {
+    async (command: BrowserCommand): Promise<{ ok: boolean; errorMessage?: string }> => {
       if (!viewerSlot) return { ok: false, errorMessage: 'Select a Builder slot first.' };
       try {
+        const sent = Date.now();
         const res = await executePlotCommand(pairKey, viewerSlot, command);
         // A guided placement already sends an empty hand on success.
         if (command.type !== 'place_brick' || !command.targetId) notifyPeer.current?.();
         setPlot((prev) => prev && prev.latestSeq > res.plot.latestSeq ? prev : res.plot);
-        deliver(res.emittedEvents, res.plot);
+        deliver(res.emittedEvents, res.plot, sent);
         return { ok: true };
       } catch (err) {
         const uncertain = !(err instanceof ApiClientError) || err.status >= 500 || err.status === 408;
@@ -573,6 +578,7 @@ export function PlotPage({
       <PlotWorkspace
         plot={plot}
         displayedBricks={displayedBricks}
+        roomClock={roomClock}
         isNight={isNight}
         onToggleNight={onToggleNight}
         isMuted={isMuted}

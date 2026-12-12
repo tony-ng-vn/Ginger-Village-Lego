@@ -83,7 +83,11 @@ export function browserSync(
     // An empty hand can mean either a save or a cancellation. Check the room
     // before changing the house, even if an older request is already on its way.
     cancelRelease();
-    if (partnerHolding && !hand) refresh();
+    if (partnerHolding && !hand) {
+      // A read started before the release may not include the saved brick.
+      if (reading) active?.abort('superseded');
+      refresh();
+    }
     partnerHolding = Boolean(hand);
     if (inTransit && !hand) {
       // Hold the last pose across the read so the loose brick cannot flash back
@@ -92,7 +96,8 @@ export function browserSync(
       release = setTimeout(finishRelease, 550);
       return;
     }
-    inTransit = Boolean(hand?.targetId && (hand.carry?.grip === 'aligned' || hand.carry?.grip === 'drag'));
+    // A tap can save before the builder has taken the first step of a drag.
+    inTransit = Boolean(hand?.targetId && hand.carry);
     receive({ type: 'presence_update', onlineSlots: ['A', 'B'], cursors: hand ? { [other]: hand } : {} });
   }, refresh);
 
@@ -176,7 +181,7 @@ export function browserSync(
       failures = 0;
       reportConnection(false);
     } catch {
-      if (stopped || ['pickup', 'pause', 'offline'].includes(controller.signal.reason)) return;
+      if (stopped || ['superseded', 'pause', 'offline'].includes(controller.signal.reason)) return;
       // The room may be unreachable while the two hands still have a direct link.
       failures++;
       if (failures >= 2 || controller.signal.aborted) reportConnection(true);
@@ -250,7 +255,7 @@ export function browserSync(
         }
         // A read has no side effects. Interrupt it once at pickup, never during a write or a drag.
         if (reading && message.grid && (!cursor?.grid || message.targetId !== cursor.targetId)) {
-          active?.abort('pickup');
+          active?.abort('superseded');
         }
         if (message.carry?.grip === 'drag' && cursor?.targetId === message.targetId &&
             cursor.carry?.grip === 'drag') {

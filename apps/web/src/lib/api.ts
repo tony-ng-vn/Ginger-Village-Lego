@@ -148,10 +148,14 @@ export function claimPlotSlot(
   });
 }
 
+// Both builders use the time assigned by the room when a brick is saved.
+type Placement = Extract<PlotCommand, { type: 'place_brick' }>;
+export type BrowserCommand = Exclude<PlotCommand, Placement> | Omit<Placement, 'now'>;
+
 export function executePlotCommand(
   pairKey: string,
   slot: BuilderSlot,
-  command: PlotCommand,
+  command: BrowserCommand,
 ): Promise<ExecutePlotCommandResponse> {
   return roomRequest(`/api/plots/${encodeURIComponent(pairKey)}/commands`, {
     method: 'POST',
