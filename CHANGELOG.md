@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.32.17
+
+2026-12-12
+
+**Performance**
+
+- The book finds the next page faster even when you and your partner take turns going first or remove an earlier brick.
+
+---
+
 ## v0.32.16
 
 2026-12-12
