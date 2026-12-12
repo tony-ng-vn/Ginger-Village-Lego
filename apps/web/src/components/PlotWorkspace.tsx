@@ -137,7 +137,8 @@ export function PlotWorkspace({
 
   const [welcomed, setWelcomed] = useState(plot.lightsOnFinaleTriggered);
   // The room can finish before the builders press the last two lights into place.
-  const lastDelivery = plot.lightsOnFinaleTriggered && !welcomed && Object.keys(justPlacedMap).length > 0;
+  const homecoming = plot.lightsOnFinaleTriggered && !welcomed;
+  const lastDelivery = homecoming && Object.keys(justPlacedMap).length > 0;
   const prevStageRef = useRef(plot.stage);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -161,7 +162,7 @@ export function PlotWorkspace({
 
   useEffect(() => {
     if (lastDelivery) return;
-    if (plot.lightsOnFinaleTriggered && !welcomed) {
+    if (homecoming) {
       setWelcomed(true);
       setRoofLifted(false);
       if (!isNight) {
@@ -176,7 +177,7 @@ export function PlotWorkspace({
       onTriggerBurst({ kind: 'sparkle', position: [0, 4.2, 0] });
     }
     prevStageRef.current = plot.stage;
-  }, [lastDelivery, welcomed, plot.lightsOnFinaleTriggered, plot.stage, isNight, onToggleNight, onTriggerBurst]);
+  }, [lastDelivery, homecoming, plot.stage, isNight, onToggleNight, onTriggerBurst]);
 
   const step = plot.mode === 'guided' ? getBuildStep(plot.placedBricks, plot.stage) : null;
   const partnerSlot: BuilderSlot = plot.viewerSlot === 'A' ? 'B' : 'A';
@@ -559,7 +560,7 @@ export function PlotWorkspace({
             selectedRotation={selectedRotation}
             selectedColorVariant={selectedColorVariant}
             toolMode={toolMode}
-            isNight={isNight}
+            isNight={isNight || homecoming}
             roofLifted={roofLifted}
             isReplaying={isReplaying}
             justPlacedMap={justPlacedMap}
