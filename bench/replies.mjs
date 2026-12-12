@@ -8,12 +8,13 @@ import { game, levels, now } from './house.mjs';
 // The full response remains available for clients that did not request changes.
 const samples = levels.slice(1).map((room, i) => {
   const prior = game.acknowledgeReplay(levels[i], 'A', levels[i].latestSeq, now);
-  const base = game.projectPlotForBuilder(prior, 'A');
+  // Room creation and joining each consumed a revision before the first move.
+  const base = game.projectPlotForBuilder({ ...prior, revision: i + 2 }, 'A');
   const events = room.events.slice(prior.events.length);
-  const state = game.acknowledgeReplay(room, 'A', events[0].actorSlot === 'A' ? room.latestSeq : prior.latestSeq, now);
+  const state = game.acknowledgeReplay({ ...room, revision: i + 3 }, 'A', events[0].actorSlot === 'A' ? room.latestSeq : prior.latestSeq, now);
   const full = () => JSON.stringify({ plot: game.projectPlotForBuilder(state, 'A'), emittedEvents: events });
-  const compact = () => JSON.stringify({ changes: game.roomChanges(state, 'A', prior.latestSeq), emitted: events.length });
-  const unpack = msg => game.applyRoomChanges(base, JSON.parse(msg).changes);
+  const compact = () => JSON.stringify({ changes: game.roomChanges(state, 'A', prior.latestSeq, base.revision), emitted: events.length });
+  const unpack = msg => game.readRoomUpdate(base, JSON.parse(msg).changes).plot;
   const fullText = full();
   const smallText = compact();
   assert.deepStrictEqual(unpack(smallText), JSON.parse(fullText).plot);

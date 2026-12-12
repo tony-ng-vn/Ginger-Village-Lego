@@ -29,15 +29,16 @@ it('reconstructs both views through missed pages, replay receipts, stage changes
       rotation: t.requiredRotation, grid: t.grid, actorSlot: t.kit, now,
     })).state;
     if (state.latestSeq % 5 === 0) state = acknowledgeReplay(state, 'A', state.latestSeq, now);
-    const update = roomChanges(state, 'A', a.latestSeq)!;
-    a = applyRoomChanges(a, JSON.parse(JSON.stringify(update)))!;
+    state = { ...state, revision: (state.revision ?? 0) + 1 };
+    const update = roomChanges(state, 'A', a.latestSeq, a.revision)!;
+    a = readRoomUpdate(a, JSON.parse(JSON.stringify(update)))!.plot;
     if (state.placedBricks.length % 11 !== 0 && !state.lightsOnFinaleTriggered) continue;
-    const catchup = roomChanges(state, 'B', b.latestSeq)!;
-    b = applyRoomChanges(b, catchup)!;
+    const catchup = roomChanges(state, 'B', b.latestSeq, b.revision)!;
+    b = readRoomUpdate(b, catchup)!.plot;
     expect(a).toEqual(projectPlotForBuilder(state, 'A'));
     expect(b).toEqual(projectPlotForBuilder(state, 'B'));
-    expect(applyRoomChanges(b, catchup)).toBeNull();
-    expect(applyRoomChanges(b, update)).toBeNull();
+    expect(readRoomUpdate(b, catchup)).toBeNull();
+    expect(readRoomUpdate(b, update)).toBeNull();
   }
   expect(b.lightsOnFinaleTriggered).toBe(true);
   expect(roomChanges(state, 'B', 0)).toBeNull();
