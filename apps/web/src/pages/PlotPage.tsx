@@ -31,6 +31,7 @@ import { clueSignal } from '../lib/puzzles';
 import { recordFinish } from '../lib/album';
 import { cottage, planForRoom } from '../lib/housePlans';
 import type { MovingBricks } from '../lib/brickFeedback';
+import { RoomUpdates } from '../lib/roomUpdates';
 import { RoomClock } from '../lib/roomClock';
 import { usePartnerHand } from '../lib/usePartnerHand';
 import { browserSync } from '../lib/browserSync';
@@ -422,6 +423,7 @@ export function PlotPage({
         return;
       }
       socket = ws;
+      const updates = new RoomUpdates();
       sendRef.current = msg => {
         if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg));
       };
@@ -431,7 +433,7 @@ export function PlotPage({
         const currentPlot = plotRef.current;
         const acknowledgedSeq = currentPlot?.builders[viewerSlot]?.lastSeenSeq ?? 0;
         const hello: WsClientMessage = {
-          type: 'hello',
+          type: 'hello', changes: true,
           slot: viewerSlot,
           lastSeenSeq: acknowledgedSeq,
         };
@@ -442,8 +444,10 @@ export function PlotPage({
 
       ws.onmessage = (event) => {
         try {
-          const msg = JSON.parse(String(event.data)) as WsServerMessage;
-          receive(msg);
+          if (disposed) return;
+          const msg = updates.read(JSON.parse(String(event.data)) as WsServerMessage);
+          if (msg) receive(msg);
+          else sendRef.current?.({ type: 'hello', slot: viewerSlot, changes: true });
         } catch {
           // Ignore malformed WS message
         }
@@ -489,7 +493,7 @@ export function PlotPage({
       if (!viewerSlot) return { ok: false, errorMessage: 'Select a Builder slot first.' };
       try {
         const sent = Date.now();
-        const res = await executePlotCommand(pairKey, viewerSlot, command);
+        const res = await executePlotCommand(pairKey, viewerSlot, command, plotRef.current);
         // A guided placement already sends an empty hand on success.
         if (command.type !== 'place_brick' || !command.targetId) notifyPeer.current?.();
         setPlot((prev) => prev && prev.latestSeq > res.plot.latestSeq ? prev : res.plot);

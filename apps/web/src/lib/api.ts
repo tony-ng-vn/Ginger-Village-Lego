@@ -1,5 +1,8 @@
 import {
   SEEDED_SAMPLE_HOUSES,
+  applyRoomChanges,
+  type BuilderPlotView,
+  type CommandChanges,
   type AckReplayResponse,
   type ApiErrorResponse,
   type BuilderSlot,
@@ -152,19 +155,25 @@ export function claimPlotSlot(
 type Placement = Extract<PlotCommand, { type: 'place_brick' }>;
 export type BrowserCommand = Exclude<PlotCommand, Placement> | Omit<Placement, 'now'>;
 
-export function executePlotCommand(
+export async function executePlotCommand(
   pairKey: string,
   slot: BuilderSlot,
   command: BrowserCommand,
+  base?: BuilderPlotView | null,
 ): Promise<ExecutePlotCommandResponse> {
-  return roomRequest(`/api/plots/${encodeURIComponent(pairKey)}/commands`, {
+  const reply = await roomRequest<ExecutePlotCommandResponse | CommandChanges>(`/api/plots/${encodeURIComponent(pairKey)}/commands`, {
     method: 'POST',
     headers: pairHeaders(pairKey, {
       'Content-Type': 'application/json',
       Accept: 'application/json',
     }),
-    body: JSON.stringify({ slot, command }),
+    body: JSON.stringify({ slot, command, after: base?.latestSeq }),
   }, command.type === 'place_brick' ? 5000 : undefined);
+  if ('plot' in reply) return reply;
+  const plot = base && applyRoomChanges(base, reply.changes);
+  if (!plot) throw new Error('Could not confirm the room update.');
+  const { events } = reply.changes;
+  return { plot, emittedEvents: events.slice(events.length - reply.emitted) };
 }
 
 export async function publishPlot(
