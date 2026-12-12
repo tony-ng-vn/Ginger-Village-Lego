@@ -5,6 +5,7 @@ export interface JuiceBurst {
   readonly kind: 'snap' | 'sparkle' | 'doorbell';
   readonly position: [number, number, number];
   readonly createdAt: number;
+  readonly base?: { w: number; d: number };
   readonly color?: string;
 }
 

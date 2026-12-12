@@ -235,6 +235,32 @@
   padding: 6px;
 }
 
+.book[data-seat] {
+  --page-edges: 0 1px #fff0d1, 0 2px #dfc09a, 0 3px #9e6849;
+  border-color: #a5543e #913e2d #753126;
+  background: linear-gradient(90deg, #9b4733 45%, #603023 50%, #a45139 55%);
+  box-shadow: inset 0 1px #efb286b3, 0 3px #9a4a34, 0 7px 0 -1px #7f382a,
+    0 9px 0 -1px #602620, 0 16px 27px #2b1f2e61;
+}
+
+.book[data-seat] .leaf {
+  --page-light: radial-gradient(ellipse at 40% 12%, #fffef6b3, #fffef600 75%);
+  border-bottom-color: #d0b088;
+  box-shadow: inset 0 -1px #8e613522, var(--page-edges);
+}
+
+.book[data-seat] .leaf:first-child {
+  background: var(--page-light),
+    linear-gradient(90deg, #f0dfc4, var(--paper) 7px, var(--paper) calc(100% - 30px),
+      #f3e4ca calc(100% - 7px), #dfbf98);
+}
+
+.book[data-seat] .action {
+  background: var(--page-light),
+    linear-gradient(90deg, #cba77e, #eedab9 7px, var(--paper) 30px,
+      var(--paper) calc(100% - 7px), #f0dfc4);
+}
+
 .step {
   font-weight: 850;
   color: var(--jam);
@@ -424,11 +450,19 @@
   to { transform: perspective(620px) rotateY(0); }
 }
 
+@keyframes settle-instructions-paper {
+  from { box-shadow: inset 3px -6px 8px -4px #91613d55, var(--page-edges); }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .home-note { animation: set-down-card 480ms ease-out; }
   .book .leaf:first-child {
     transform-origin: right center;
     animation: settle-page 330ms cubic-bezier(.22, 1, .36, 1);
+  }
+  .book[data-seat] .leaf:first-child {
+    /* The page is keyed by step, so the shadow settles once as the book advances. */
+    animation: settle-instructions-paper 220ms ease-out;
   }
 
   .book-edge div { transition: width 210ms ease-out; }
