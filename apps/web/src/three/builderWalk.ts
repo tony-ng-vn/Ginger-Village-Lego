@@ -25,8 +25,9 @@ export function station(side: number, wide: boolean, garden: boolean, rear: bool
   const face = rear ? pi : 0;
   const direction = rear ? -1 : 1;
   const beside = wide && !garden;
-  const x = beside ? 5.74 : garden ? 4.7 : 3.14;
-  const z = beside ? 1.67 - side * 1.54 : garden ? 7.15 : 6.44;
+  // The camera looks across the left eaves. Give that builder the near corner.
+  const x = beside ? 6.34 : garden ? 4.7 : 3.14;
+  const z = beside ? 2.35 - side * 1.52 : garden ? 7.15 : 6.44;
   return {
     side, face, direction, beside, garden,
     x: direction * side * x, z: direction * z,
@@ -67,7 +68,7 @@ export function liftPiece(base: Station, ms: number, start?: Stance, ground = .4
   const carry = smoothstep(age, 220, 1000);
   const step = Math.sin(carry * pi);
   const x = base.x - direction * side * (beside ? .26 : garden ? .48 : .78);
-  const z = base.z - direction * (beside ? 2.18 : garden ? .84 : 1.51);
+  const z = base.z - direction * (beside ? 1.38 : garden ? .84 : 1.51);
   const yaw = base.yaw - side * .52 * step;
   const height = lerp(ground, size * .79, lift);
   const load: Load & { age: number } = {
