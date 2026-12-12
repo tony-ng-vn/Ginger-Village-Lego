@@ -179,6 +179,30 @@ if (process.env.GINGER_HOSTED === '1') {
     }
   });
 
+  test('a laptop pickup stays by the boots on a phone until the finger moves', async ({ browser, request }) => {
+    const left = await browser.newPage(phone);
+    const right = await browser.newPage({ hasTouch: true, viewport: { width: 1280, height: 800 } });
+    try {
+      await joinPair(request, left, right, true);
+      const piece = right.getByTestId('loose-piece');
+      await expect(piece).toBeVisible();
+      const box = (await piece.boundingBox())!;
+      await right.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await right.mouse.down();
+      const name = left.getByText('Milo', { exact: true });
+      await expect(name).toHaveAttribute('data-grip', 'held', { timeout: 1400 });
+      await right.mouse.move(box.x + box.width / 2 + 3, box.y + box.height / 2);
+      await expect(name).toHaveAttribute('data-grip', 'held');
+      await right.mouse.move(620, 380, { steps: 6 });
+      await expect(name).toHaveAttribute('data-grip', 'drag');
+      await right.mouse.up();
+      await expect(name).toHaveAttribute('data-grip', 'held');
+      await expect(left.getByTestId('book-step')).toHaveText('Step 1 of 115');
+    } finally {
+      await Promise.all([left.context().close(), right.context().close()]);
+    }
+  });
+
   // Emulate the browser lifecycle, keeping the real room and data channel in use.
   async function switchApps(page: Page, hidden: boolean) {
     await page.evaluate(paused => {
