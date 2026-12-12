@@ -1,0 +1,44 @@
+import { expect, it } from 'vitest';
+import { Vector3 } from 'three';
+import { BuilderTrack } from '../three/builderTrack';
+import { liftPiece, station } from '../three/builderWalk';
+
+it('keeps a delivery in the mittens through contact, then walks back after release', () => {
+  const track = new BuilderTrack(-1);
+  const hand = liftPiece(track.base, 600);
+  track.carry('first', hand, 1200);
+  const run = track.send('first', new Vector3(-3, 1.22, -3.5), 1201);
+  const before = track.sample(1201, false);
+  expect(before.holding).toBe(true);
+  const end = run.at(run.duration);
+  run.hold(end, 1201 + run.duration);
+  const placing = track.sample(1201 + run.duration, false);
+  expect(placing.holding).toBe(true);
+  expect(placing.feet.z).toBeLessThan(0);
+  expect(track.sample(1225 + run.duration, false).holding).toBe(false);
+  expect(track.sample(3000 + run.duration, false).feet.z).toBeCloseTo(track.base.z);
+});
+
+it('never takes the next piece away to finish a previous snap', () => {
+  const track = new BuilderTrack(1);
+  const run = track.send('first', new Vector3(1, 8.22, 0), 400);
+  const next = liftPiece(track.base, 400);
+  track.carry('next', next, 500);
+  run.hold(run.at(110), 510);
+  expect(track.targetId).toBe('next');
+  expect(track.position.toArray()).toEqual(next.position.toArray());
+});
+
+it('does not skate across the house on a camera change or leave a cancelled pickup suspended', () => {
+  const track = new BuilderTrack(-1);
+  track.carry('first', { position: new Vector3(-2, 8, 4), yaw: 0 }, 80);
+  expect(track.sample(80, false).feet.y).toBeGreaterThan(6);
+  track.moveTo(station(-1, false, false, true));
+  const next = track.sample(110, false);
+  expect(next.holding).toBe(false);
+  expect(next.feet.z).toBeLessThan(-4);
+  expect(next.feet.y).toBe(0);
+  track.carry('second', liftPiece(track.base, 240), 120);
+  track.sample(120, true);
+  expect(track.sample(140, true).feet.x).toBe(track.base.x);
+});
