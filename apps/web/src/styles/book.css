@@ -366,11 +366,26 @@
   justify-content: space-between;
 }
 
+.home-note {
+  max-width: 460px;
+  background: linear-gradient(168deg, #fffef2, #fff4dd);
+  box-shadow: inset 0 0 0 4px #fff9eb, inset 0 0 0 5px #debd8d,
+    0 3px #b9906e, 0 8px 20px #37223429;
+}
+
 .home-note h2 { margin: 6px 0; }
+.home-note .step { letter-spacing: .04em; }
 .home-note p { font-size: 0.9rem; margin: 8px 0 12px; }
 .hud-layer .kit-tray { max-height: 50vh; overflow-y: auto; }
 .hud-layer :focus-visible,
 .place-spot:focus-visible { outline: 3px solid #195e83; outline-offset: 3px; }
+
+@media (max-height: 670px) {
+  .home-note { padding: 12px; margin-bottom: 0; }
+  .home-note .step { display: none; }
+  .home-note h2 { font-size: 1.08rem; margin: 0; }
+  .home-note p { margin: 5px 0 8px; }
+}
 
 @media (max-height: 560px) {
   .book-edge { display: none; }
@@ -383,8 +398,13 @@
   .pickup, .waiting, .holding { display: flex; align-items: center; gap: 5px; font-size: 0.84rem; }
   .action img { width: 45%; height: 48px; }
   .action strong { padding-inline: 6px; }
-  .home-note { padding: 6px 12px; }
-  .home-note .step { display: none; }
+  .home-note { padding: 10px 12px; }
+  .home-note h2 { margin-bottom: 6px; }
+}
+
+@keyframes set-down-card {
+  from { opacity: 0; transform: translateY(9px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 @keyframes settle-page {
@@ -393,6 +413,7 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  .home-note { animation: set-down-card 480ms ease-out; }
   .book .leaf:first-child {
     transform-origin: right center;
     animation: settle-page 330ms cubic-bezier(.22, 1, .36, 1);

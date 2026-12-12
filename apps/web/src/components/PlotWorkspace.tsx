@@ -824,15 +824,14 @@ export function PlotWorkspace({
             }}
           />
         ) : lastDelivery ? null : welcoming ? (
-          <section className="home-note hud-interactive" data-testid="lights-on-finale-banner">
+          <section className="home-note hud-interactive" data-testid="lights-on-finale-banner" aria-labelledby="welcome-home">
             <span className="step" data-testid="stage-badge">
               Lights on
             </span>
-            <h2>
+            <h2 id="welcome-home" aria-live="polite">
               Welcome home, {plot.builders.A?.nickname} and {plot.builders.B?.nickname}.
             </h2>
-            <p>You each placed {plot.stageProgress.totalTargets / 2} pieces.
-              The last two lit up the house.</p>
+            <p>You each placed {plot.stageProgress.totalTargets / 2} pieces.</p>
             <button
               className="invite"
               onClick={() => {
