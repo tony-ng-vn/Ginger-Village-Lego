@@ -67,7 +67,7 @@ export function BuildingBook({
   const mine = step[slot];
   const theirs = step[slot === 'A' ? 'B' : 'A'];
   const pickup = useRef<HTMLButtonElement>(null);
-  const press = useRef<{ x: number; y: number } | null>(null);
+  const press = useRef<{ x: number; y: number; pointerId: number } | null>(null);
   const [drag, setDrag] = useState(false);
   const aligned = useRef<HTMLButtonElement | null>(null);
   const matching = fittingClue(step, slot);
@@ -75,7 +75,7 @@ export function BuildingBook({
   function release() {
     if (aligned.current) delete aligned.current.dataset.aligned;
     aligned.current = null;
-    if (hand.current) hand.current.dragging = false;
+    if (hand.current && press.current) hand.current.releasedAt = performance.now();
     setDrag(false);
     press.current = null;
   }
@@ -123,18 +123,22 @@ export function BuildingBook({
         className="leaf action"
         key={mine?.targetId ?? 'wait'}
         onPointerDown={(event) => {
-          if (!mine || event.button !== 0 || !event.isPrimary) return;
-          press.current = { x: event.clientX, y: event.clientY };
-          hand.current = { ...press.current, dragging: false, aligned: false };
+          if (!mine || press.current || event.button !== 0 || !event.isPrimary) return;
+          const { clientX: x, clientY: y, pointerId } = event;
+          press.current = { x, y, pointerId };
+          hand.current = {
+            x, y, aligned: false, pickedAt: performance.now(), releasedAt: null,
+            bookTop: event.currentTarget.getBoundingClientRect().top,
+          };
           // The page owns the pointer while the pickup button turns into an illustration.
-          event.currentTarget.setPointerCapture(event.pointerId);
+          event.currentTarget.setPointerCapture(pointerId);
+          if (!held) onPick(mine);
         }}
         onPointerMove={(event) => {
-          if (!mine || !press.current || !event.isPrimary) return;
+          if (!mine || press.current?.pointerId !== event.pointerId || !hand.current) return;
           const x = event.clientX;
           const y = event.clientY;
-          if (!hand.current?.dragging && Math.hypot(x - press.current.x, y - press.current.y) < 7) return;
-          if (!held) onPick(mine);
+          if (!drag && Math.hypot(x - press.current.x, y - press.current.y) < 7) return;
           const hit = fitAt(x, y);
           const spot = hit?.dataset.fit === mine.targetId ? hit : null;
           if (spot !== aligned.current) {
@@ -145,13 +149,14 @@ export function BuildingBook({
               cozyAudio.playContact('align');
             }
           }
-          hand.current = { x, y, dragging: true, aligned: Boolean(spot) };
+          hand.current.x = x;
+          hand.current.y = y;
+          hand.current.aligned = Boolean(spot);
           if (!drag) setDrag(true);
         }}
         onPointerUp={(event) => {
-          if (!mine || !press.current || !event.isPrimary) return;
-          if (!held) onPick(mine);
-          if (hand.current?.dragging) {
+          if (!mine || press.current?.pointerId !== event.pointerId || !hand.current) return;
+          if (drag) {
             const hit = fitAt(event.clientX, event.clientY);
             if (hit) hit.click();
             else cozyAudio.playContact('miss');

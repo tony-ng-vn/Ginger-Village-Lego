@@ -1,4 +1,5 @@
-import { contactSound, type Contact } from './brickFeedback';
+import bankUrl from '../assets/brick-foley.wav?url';
+import { recordedTake, type Contact } from './brickFeedback';
 
 function savedMute() {
   try {
@@ -27,8 +28,9 @@ function midiToHz(midi: number): number {
 class CozyAudioEngine {
   private ctx: AudioContext | null = null;
   private muted = savedMute();
-  private variation = 0;
-  private readonly buffers = new Map<string, AudioBuffer>();
+  private readonly variations = new Map<Contact, number>();
+  private recordings: AudioBuffer | null = null;
+  private loading = false;
   private musicTimer: ReturnType<typeof setInterval> | null = null;
   private stepIndex = 0;
 
@@ -50,6 +52,26 @@ class CozyAudioEngine {
     return this.ctx;
   }
 
+  public async preload(): Promise<void> {
+    if (this.loading || this.recordings || typeof OfflineAudioContext === 'undefined') return;
+    this.loading = true;
+    try {
+      const response = await fetch(bankUrl);
+      if (!response.ok) return;
+      const data = await response.arrayBuffer();
+      this.recordings = await new OfflineAudioContext(1, 1, 44100).decodeAudioData(data);
+    } catch {
+      // A missing sound must never interrupt a move or play late over the next one.
+    } finally {
+      this.loading = false;
+    }
+  }
+
+  public unlock(): void {
+    this.ensureContext();
+    void this.preload();
+  }
+
   public isMuted(): boolean {
     return this.muted;
   }
@@ -59,7 +81,7 @@ class CozyAudioEngine {
     if (this.muted) {
       this.stopMusicBox();
     } else {
-      this.ensureContext();
+      this.unlock();
     }
     return this.muted;
   }
@@ -80,7 +102,6 @@ class CozyAudioEngine {
     type: OscillatorType = 'sine',
     gainPeak = 0.08,
     delaySec = 0,
-    endFreq?: number,
   ): void {
     const ctx = this.ensureContext();
     if (!ctx) return;
@@ -91,9 +112,6 @@ class CozyAudioEngine {
 
     osc.type = type;
     osc.frequency.setValueAtTime(freq, start);
-    if (endFreq !== undefined) {
-      osc.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), start + durationSec);
-    }
 
     gain.gain.setValueAtTime(0.0001, start);
     gain.gain.linearRampToValueAtTime(gainPeak, start + Math.min(0.015, durationSec * 0.25));
@@ -106,22 +124,18 @@ class CozyAudioEngine {
     osc.stop(start + durationSec + 0.02);
   }
 
-  public playContact(kind: Contact, studs = 2, partner = false): void {
+  public playContact(kind: Contact, studs = 2, partner = false): number {
+    const index = this.variations.get(kind) ?? 0;
+    this.variations.set(kind, index + 1);
+    const take = recordedTake(kind, index, studs);
     const ctx = this.ensureContext();
-    if (!ctx || document.hidden) return;
-    const take = this.variation++ % 7;
-    const key = [kind, studs, take].join('/');
-    let buffer = this.buffers.get(key);
-    if (!buffer) {
-      const samples = contactSound(kind, ctx.sampleRate, studs, 431 + take * 977);
-      buffer = ctx.createBuffer(1, samples.length, ctx.sampleRate);
-      buffer.getChannelData(0).set(samples);
-      this.buffers.set(key, buffer);
-    }
+    if (!ctx || document.hidden || !this.recordings) return take.lockMs;
+
     const source = ctx.createBufferSource();
-    source.buffer = buffer;
+    source.buffer = this.recordings;
+    source.playbackRate.value = take.rate;
     const gain = ctx.createGain();
-    gain.gain.value = partner ? 0.55 : 1;
+    gain.gain.value = take.gain * (partner ? 0.55 : 1);
     source.connect(gain);
     if (ctx.createStereoPanner) {
       const pan = ctx.createStereoPanner();
@@ -130,7 +144,8 @@ class CozyAudioEngine {
     } else {
       gain.connect(ctx.destination);
     }
-    source.start();
+    source.start(0, take.offset, take.duration);
+    return take.lockMs;
   }
 
   public playWindowNote(left: boolean): void {
@@ -141,12 +156,12 @@ class CozyAudioEngine {
 
   /** Gentle un-snap pop when removing a Brick */
   public playBrickRemove(): void {
-    this.playTone(520, 0.07, 'triangle', 0.07, 0, 260);
+    this.playContact('remove');
   }
 
   /** Crisp 90-degree rotation ratchet tick */
   public playRotateTick(): void {
-    this.playTone(720, 0.03, 'square', 0.035, 0, 880);
+    this.playContact('align');
   }
 
   /** Shimmering music-box unwrap arpeggio */
@@ -220,7 +235,7 @@ class CozyAudioEngine {
 
   public dispose(): void {
     this.stopMusicBox();
-    this.buffers.clear();
+    this.recordings = null;
     if (this.ctx) {
       void this.ctx.close().catch(() => {});
       this.ctx = null;

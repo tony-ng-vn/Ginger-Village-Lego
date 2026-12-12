@@ -1,4 +1,4 @@
-import { MathUtils, type Camera, type Vector3 } from 'three';
+import { Box3, MathUtils, Vector3, type Camera } from 'three';
 import {
   PLOT_GRID_SIZE,
   getRotatedFootprint,
@@ -7,15 +7,32 @@ import {
   type RotationDeg,
 } from '@gingerbread/domain';
 
+const viewBounds = new Box3();
+const lowerCorner = new Vector3();
+const cameraUp = new Vector3();
+
 // Follow the view ray toward the player until the entire brick clears the board.
 // Moving on that ray preserves the fingertip position even when the camera is tilted.
-export function carryPoint(point: Vector3, camera: Camera, x: number, y: number) {
+export function carryPoint(
+  point: Vector3, camera: Camera, x: number, y: number,
+  bounds?: Box3, pageEdge?: number, lift = 1,
+) {
   const clearance = point.y;
   const depth = point.project(camera).z;
   point.set(x, y, depth).unproject(camera);
   if (point.y < clearance && camera.position.y > clearance) {
     point.lerp(camera.position, (clearance - point.y) / (camera.position.y - point.y));
   }
+
+  if (!bounds || pageEdge === undefined) return;
+  // Project the lowest near corner. The page is below the optical center.
+  viewBounds.copy(bounds).translate(point).applyMatrix4(camera.matrixWorldInverse);
+  lowerCorner.set(0, viewBounds.min.y, viewBounds.max.z).applyMatrix4(camera.projectionMatrix);
+  if (lowerCorner.y >= pageEdge) return;
+  lowerCorner.y = pageEdge;
+  lowerCorner.applyMatrix4(camera.projectionMatrixInverse);
+  cameraUp.setFromMatrixColumn(camera.matrixWorld, 1);
+  point.addScaledVector(cameraUp, (lowerCorner.y - viewBounds.min.y) * lift);
 }
 
 const HALF_GRID = PLOT_GRID_SIZE / 2; // 8

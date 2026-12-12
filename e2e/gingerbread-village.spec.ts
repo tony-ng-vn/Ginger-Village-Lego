@@ -146,7 +146,13 @@ test.describe('Gingerbread Village End-to-End Journeys', () => {
     await page.addInitScript(() => {
       const start = AudioBufferSourceNode.prototype.start;
       AudioBufferSourceNode.prototype.start = function (...args) {
-        document.body.dataset.played = String(Number(document.body.dataset.played ?? 0) + 1);
+        const count = Number(document.body.dataset.played ?? 0) + 1;
+        document.body.dataset.played = String(count);
+        // A cut from the shared recording must stop before the next take.
+        const [, offset, duration] = args;
+        if (this.buffer && duration && offset !== undefined && duration < this.buffer.duration) {
+          document.body.dataset['cut' + count] = String(offset);
+        }
         return start.apply(this, args);
       };
     });
@@ -166,6 +172,9 @@ test.describe('Gingerbread Village End-to-End Journeys', () => {
     await page.getByTestId('place-brick').click();
     await expect(page.locator('body')).toHaveAttribute('data-played', '2');
     await response;
+    const cuts = await page.locator('body').evaluate(({ dataset }) => [dataset.cut1, dataset.cut2]);
+    expect(cuts.every((offset) => offset != null)).toBe(true);
+    expect(cuts[0]).not.toBe(cuts[1]);
     await page.waitForTimeout(400);
     await expect(page.locator('body')).toHaveAttribute('data-played', '2', { timeout: 800 });
     await openMenu(page);
@@ -184,9 +193,9 @@ test.describe('Gingerbread Village End-to-End Journeys', () => {
     const pick = page.getByTestId('pick-brick');
     await pick.hover();
     await page.mouse.down();
-    await page.mouse.move(360, 420, { steps: 6 });
     const spot = page.getByTestId('place-brick');
-    await expect(spot).toBeVisible({ timeout: 5000 });
+    await expect(spot).toBeVisible({ timeout: 2000 });
+    await page.mouse.move(360, 420, { steps: 6 });
     const rect = (await spot.boundingBox())!;
     await page.mouse.move(rect.x + rect.width / 2, rect.y + rect.height / 2, { steps: 5 });
     await expect(spot).toHaveAttribute('data-aligned', 'true');
