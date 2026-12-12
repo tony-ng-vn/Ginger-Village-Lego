@@ -19,6 +19,8 @@ import {
   type SurpriseAnchor,
 } from '@gingerbread/domain';
 import { getPixelTexture } from '../lib/pixelTextures';
+import { HeartWindow } from './HeartWindow';
+import type { useHeartPage } from '../lib/useHeartPage';
 import { CarriedBrick, type Hand } from './CarriedBrick';
 import { FloorStuds, SettledStuds } from './StudParts';
 import { groupStuds } from './studGroups';
@@ -42,6 +44,8 @@ export type WorkspaceToolMode = 'build' | 'remove' | 'recolor' | 'surprise' | 'p
 
 export interface PlotSceneProps {
   hand: Hand;
+  heart: ReturnType<typeof useHeartPage>;
+  viewerName: string;
   stage: StageNumber;
   mode: PlotMode;
   viewerSlot: BuilderSlot;
@@ -172,6 +176,8 @@ function PlotBaseplate({
 
 export function PlotScene({
   hand,
+  heart,
+  viewerName,
   stage,
   mode,
   viewerSlot,
@@ -254,12 +260,12 @@ export function PlotScene({
       style={{ width: '100%', height: '100%' }}
     >
       <LightingRig
-        isNight={isNight}
+        isNight={isNight || Boolean(heart.frame?.joining)}
         hearthPosition={hearthPos}
-        movingShadows={Boolean(guidedTarget || partnerCursor?.grid || activeEmotes.length || Object.keys(justPlacedMap).length)}
+        movingShadows={Boolean(heart.frame || guidedTarget || partnerCursor?.grid || activeEmotes.length || Object.keys(justPlacedMap).length)}
       />
       <Snowfall count={220} spreadX={34} spreadZ={34} height={22} isNight={isNight} />
-      <BookCamera section={mode === 'free_remix' ? 5 : stage} rear={rear} />
+      <BookCamera heart={Boolean(heart.frame)} section={mode === 'free_remix' ? 5 : stage} rear={rear} />
       <WinterClearing
         paired={paired}
         beforeGarden={stage <= 3 && mode === 'guided'}
@@ -293,6 +299,9 @@ export function PlotScene({
 
       <SettledStuds groups={groups} lifted={roofLifted} />
       {individual.map((brick) => {
+        const half = brick.brickKind === 'heart_left' || brick.brickKind === 'heart_right';
+        if (heart.frame && half) return null;
+        const pane = brick.brickKind === 'sugar_pane';
         const removable = canRemoveBrick(brick);
         const recolorable = mode === 'free_remix' && toolMode === 'recolor' && !isReplaying;
         return (
@@ -303,9 +312,9 @@ export function PlotScene({
             rotation={brick.rotation}
             colorVariant={brick.colorVariant}
             layer={brick.layer}
-            isNight={isNight}
+            isNight={half || pane ? heart.lit || (isNight && !heart.frame) : isNight}
             roofLifted={roofLifted}
-            justPlacedAt={justPlacedMap[brick.brickId]}
+            justPlacedAt={half && brick.targetId ? undefined : justPlacedMap[brick.brickId]}
             onContact={() => onContact(brick)}
             onSeat={(still) => onSeat(brick, still)}
             highlightRemovable={removable && hoveredBrickId === brick.brickId}
@@ -335,7 +344,11 @@ export function PlotScene({
         );
       })}
 
-      {guidedTarget && (
+      {heart.frame && (
+        <HeartWindow frame={heart.frame} hand={hand} viewer={viewerSlot}
+          names={viewerSlot === 'A' ? { A: viewerName, B: partnerName } : { A: partnerName, B: viewerName }} />
+      )}
+      {guidedTarget && !heart.frame && (
         <CarriedBrick key={guidedTarget.targetId + '-in-hand'} hand={hand} target={guidedTarget}
           puzzle={Boolean(partnerFit)} isNight={isNight} onPlace={onPlaceGuidedTarget} />
       )}
@@ -391,7 +404,7 @@ export function PlotScene({
         })}
 
       {/* Live Partner Presence: Floating Mittens, Spot Pings, & Emotes */}
-      {partnerCursor && (
+      {partnerCursor && !heart.frame && !partnerCursor.brickKind?.startsWith('heart_') && (
         <PartnerMittens cursor={partnerCursor} partnerName={partnerName} activeEmotes={activeEmotes} />
       )}
       {activePings.map((ping) => (

@@ -386,3 +386,33 @@
   .action img { transition: none; }
   .pickup:active img, .pickup:hover img { transform: none; }
 }
+
+.heart-name {
+  display: block;
+  color: #fffaf0;
+  border: 2px solid #ffefce;
+  border-radius: 18px;
+  box-shadow: 0 2px 5px #4d251c4d;
+  font-size: 0.9rem;
+  font-weight: 800;
+  line-height: 1.3;
+  max-width: min(27vw, 180px);
+  overflow: hidden;
+  padding: 3px 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.heart-story {
+  min-height: clamp(100px, 17vh, 165px);
+}
+
+.heart-story .action {
+  color: var(--green);
+  text-wrap: balance;
+  padding: 10px;
+}
+
+@media (max-height: 560px) {
+  .heart-story { min-height: 72px; }
+}

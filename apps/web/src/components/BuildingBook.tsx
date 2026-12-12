@@ -10,6 +10,7 @@ import { cozyAudio } from '../lib/audio';
 
 interface BookProps {
   hand: Hand;
+  heart?: boolean;
   step: NonNullable<ReturnType<typeof getBuildStep>>;
   slot: BuilderSlot;
   partner: string | undefined;
@@ -56,6 +57,7 @@ function Piece({ target }: { target: BlueprintTarget }) {
 
 export function BuildingBook({
   hand,
+  heart,
   step,
   slot,
   partner,
@@ -113,11 +115,11 @@ export function BuildingBook({
               : !theirs
                 ? `${partner} is ready.`
                 : partnerHolding
-                  ? `${partner} has a piece in hand.`
-                  : `Building with ${partner}.`}
+                  ? heart ? `${partner} is holding their half.` : `${partner} has a piece in hand.`
+                  : heart ? 'One half each.' : `Building with ${partner}.`}
           </span>
         )}
-        {!mine && <span className="partner-action">Your part is in.</span>}
+        {!mine && <span className="partner-action">{heart ? 'Your half is ready.' : 'Your part is in.'}</span>}
       </div>
       <div
         className="leaf action"
