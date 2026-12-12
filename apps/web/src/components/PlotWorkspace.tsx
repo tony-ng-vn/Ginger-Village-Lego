@@ -616,7 +616,8 @@ export function PlotWorkspace({
 
       <div className="hud-layer">
         <header className="build-head">
-          <div className="nameplate" data-online={partnerOnline && !reconnecting} data-holding={partnerHolding}>
+          <div className="nameplate" data-holding={partnerHolding}
+            data-connection={reconnecting ? 'waiting' : partnerOnline ? 'live' : 'away'}>
             <div className="partner-portrait">
               <BuilderPortrait slot={partnerSlot} />
             </div>
