@@ -65,9 +65,11 @@ export function buildCorsHeaders(request: Request, env: Env): Headers {
     headers.set('Access-Control-Allow-Origin', allowedOrigin);
     headers.set('Vary', 'Origin');
   }
-  headers.set('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-  headers.set('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Builder-Slot');
-  headers.set('Access-Control-Max-Age', '86400');
+  if (request.method === 'OPTIONS') {
+    headers.set('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    headers.set('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Builder-Slot');
+    headers.set('Access-Control-Max-Age', '86400');
+  }
   return headers;
 }
 

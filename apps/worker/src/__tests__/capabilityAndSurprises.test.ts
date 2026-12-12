@@ -54,6 +54,15 @@ describe('Capability Access Control, Two-Slot Cap & Sealed Surprise Anti-Spoiler
     expect(pickerView.data.builders.B).toBeNull();
     expect(pickerView.data.plot).toBeNull();
 
+    // Older clients also send the key in a header. The two must still agree.
+    const legacyView = (key: string) => httpJson<GetPlotResponse>(srv.baseUrl, `/api/plots/${pairKey1}`, {
+      headers: { Authorization: `Bearer ${key}` },
+    });
+    expect((await legacyView(pairKey1)).data).toEqual(pickerView.data);
+    const mismatch = await legacyView(pairKey2);
+    expect(mismatch.status).toBe(401);
+    expect(mismatch.headers.get('Cache-Control')).toBe('no-store');
+
     // Claim Slot B succeeds
     const claimB = await httpJson<ClaimPlotSlotResponse>(
       srv.baseUrl,
