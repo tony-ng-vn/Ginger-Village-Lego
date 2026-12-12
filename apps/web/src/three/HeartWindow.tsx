@@ -48,6 +48,7 @@ function Half({ slot, track, grip, name, clock, hand, onCarry, remote, joining, 
   const lift = useRef(grip === 'ready' ? Infinity : 0);
   const restored = useRef(!origin);
   const returning = useRef<Stance | null>();
+  const dragged = useRef(false);
 
   const picked = useRef(false);
   useFrame(({ camera, size }, dt) => {
@@ -61,6 +62,9 @@ function Half({ slot, track, grip, name, clock, hand, onCarry, remote, joining, 
     const { elapsed, lock, seated } = clock.current;
     const pointer = hand?.current;
     const parked = grip === 'ready' || pointer?.aligned || remote?.grip === 'aligned';
+    const dragging = !parked && pointer?.releasedAt === null && pointer.dragged;
+    const following = !parked && !joining && remote?.grip === 'drag' ? remote : undefined;
+    const moving = Boolean(dragging || following);
     const blend = still ? 1 : 1 - Math.exp(-dt * 15);
     lift.current += Math.min(dt * 1000, 80);
     rest.current = lerp(rest.current, parked ? 1 : 0, blend);
@@ -78,10 +82,12 @@ function Half({ slot, track, grip, name, clock, hand, onCarry, remote, joining, 
       returning.current = track.targetId === kind && track.handsFree ? track.feet : null;
     }
     const approach = Math.min(1, elapsed / (approachMs - 40));
-    const load = liftHalf(track.base, still ? Infinity : lift.current, point, start.current, approach);
+    // Keep the drag depth while the pointer moves. After release, the half is already up.
+    const age = still || (dragged.current && !moving) ? Infinity : lift.current;
+    dragged.current ||= moving;
+    const load = liftHalf(track.base, age, point, start.current, approach);
     point.copy(load.position);
     // Local drags stay under the finger, in front of the house, until they catch the socket.
-    const dragging = !parked && pointer?.releasedAt === null && pointer.dragged;
     if (dragging) {
       const depth = point.project(camera).z;
       point.set(
@@ -91,15 +97,14 @@ function Half({ slot, track, grip, name, clock, hand, onCarry, remote, joining, 
       ).unproject(camera);
       point.z = Math.max(5.4, point.z);
     }
-    if (!parked && !joining && remote?.grip === 'drag') {
-      motion.follow(piece.position, remote.points.current, performance.now(), still);
+    if (following) {
+      motion.follow(piece.position, following.points.current, performance.now(), still);
     } else {
       const follow = 1 - Math.exp(-dt * (dragging ? 42 : 23));
       piece.position.lerp(point, still || restored.current ? 1 : lerp(follow, 1, drawn));
     }
     restored.current = false;
     if (grip === 'held') motion.publish(piece.position, pointer ?? null, performance.now());
-    const moving = dragging || remote?.grip === 'drag';
     const unfold = moving ? 1 : load.unfold;
     piece.scale.setScalar(moving ? 1 : load.scale);
     piece.rotation.z = still ? 0 : side * spread * 0.065 * unfold;
