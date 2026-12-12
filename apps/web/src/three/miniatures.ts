@@ -12,13 +12,13 @@ export function randomSequence(seed: number) {
 }
 
 // A grayscale height map gives the clay, biscuit and sugar different grain at the same scale.
-function crumbs() {
+function crumbs(strength = 1) {
   const size = 128;
   const bytes = new Uint8Array(size * size * 4).fill(255);
   const next = randomSequence(816);
   for (let i = 0; i < size * size; i++) {
     const grain = next();
-    const tone = Math.round(211 + grain * 44 - (grain < .066 ? 80 : 0));
+    const tone = Math.round(255 - strength * (44 - grain * 44 + (grain < .066 ? 80 : 0)));
     bytes.fill(tone, i * 4, i * 4 + 3);
   }
   const map = new DataTexture(bytes, size, size);
@@ -31,6 +31,7 @@ function crumbs() {
 }
 
 export const biscuit = crumbs();
+export const flour = crumbs(.36);
 
 export function paint(shape: BufferGeometry, color: string) {
   const tint = new Color(color);
