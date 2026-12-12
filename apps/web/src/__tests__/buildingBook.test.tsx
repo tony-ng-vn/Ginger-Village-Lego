@@ -8,11 +8,14 @@ import { cozyAudio } from '../lib/audio';
 import { PlotWorkspace } from '../components/PlotWorkspace';
 
 vi.mock('../three/PlotScene', () => ({
-  PlotScene: ({ guidedTarget, onPlaceGuidedTarget }: {
+  PlotScene: ({ guidedTarget, onPlaceGuidedTarget, isNight }: {
+    isNight: boolean;
     guidedTarget?: BlueprintTarget;
     onPlaceGuidedTarget: (target: BlueprintTarget) => void;
-  }) => guidedTarget && (
-    <button onClick={() => onPlaceGuidedTarget(guidedTarget)}>Target</button>
+  }) => (
+    <div data-testid="cottage" data-lit={isNight}>
+      {guidedTarget && <button onClick={() => onPlaceGuidedTarget(guidedTarget)}>Target</button>}
+    </div>
   ),
 }));
 
@@ -81,6 +84,7 @@ describe('Building book', () => {
     try {
       view.rerender(show(true, ['ruby', 'mint']));
       view.rerender(show(true, ['mint']));
+      expect(screen.getByTestId('cottage')).toHaveAttribute('data-lit', 'true');
       expect(song).not.toHaveBeenCalled();
       expect(night).not.toHaveBeenCalled();
       expect(screen.queryByTestId('lights-on-finale-banner')).toBeNull();
