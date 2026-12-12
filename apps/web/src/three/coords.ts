@@ -202,7 +202,9 @@ export function bookView(section: number, width: number, screenHeight: number) {
     }
     const base = station(side, wideTable(width, screenHeight), section > 3, false);
     fit(base.x, 0, base.z, .34);
-    fit(base.x, 1.4, base.z, .9);
+    // At the sides a step toward the player also moves the hat closer to the edge.
+    if (base.beside) fit(base.x, 2.22, base.z + base.stroll + .25, 1.04);
+    else fit(base.x, 1.4, base.z, .9);
     const brick = liftPiece(base, 0).position;
     fit(brick.x, brick.y, brick.z, .75);
   }

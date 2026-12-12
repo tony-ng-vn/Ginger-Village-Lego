@@ -1,3 +1,4 @@
+import { BLUEPRINT_BY_TARGET_ID } from '@gingerbread/domain';
 import { MathUtils, Vector3 } from 'three';
 import { builderAt, delivery, liftPiece, station, walkHome, type Load, type Stance, type Station } from './builderWalk';
 
@@ -11,9 +12,8 @@ function wander(base: Station, ms: number) {
   const { smoothstep } = MathUtils;
   const t = ms / 1000 % (base.side < 0 ? 10.9 : 13.2);
   const step = smoothstep(t, 0, 1.22) - smoothstep(t, 2.55, 3.85);
-  const reach = base.garden ? .55 : 1.14;
-  if (base.beside) home.z += base.direction * step * reach;
-  else home.x -= base.side * base.direction * step * reach;
+  if (base.beside) home.z += base.direction * step * base.stroll;
+  else home.x -= base.side * base.direction * step * base.stroll;
   home.yaw -= base.side * (.67 * step - .95 * Math.sin(Math.PI * smoothstep(t, 2.4, 3.97)));
   return home;
 }
@@ -99,7 +99,8 @@ export class BuilderTrack {
     const holding = this.carrying && !this.handsFree;
     if (this.carrying) {
       this.carrying = false;
-      this.feet = builderAt(this, this.base);
+      const target = BLUEPRINT_BY_TARGET_ID[this.targetId];
+      this.feet = builderAt(this, this.base, target?.layer === 'roof' ? target.grid.y : 0);
       this.home = undefined;
       this.idleAt = undefined;
     } else if (still) {

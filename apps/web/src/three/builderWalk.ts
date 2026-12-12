@@ -25,12 +25,14 @@ export function station(side: number, wide: boolean, garden: boolean, rear: bool
   const face = rear ? pi : 0;
   const direction = rear ? -1 : 1;
   const beside = wide && !garden;
-  const x = beside ? 5.74 : garden ? 4.7 : 3.14;
-  const z = beside ? 1.67 - side * 1.54 : garden ? 7.15 : 6.44;
+  // The camera looks across the left eaves. Give that builder the near corner.
+  const x = beside ? 6.34 : garden ? 4.7 : 3.14;
+  const z = beside ? 2.35 - side * 1.52 : garden ? 7.15 : 6.44;
   return {
     side, face, direction, beside, garden,
     x: direction * side * x, z: direction * z,
     size: garden ? 1.12 : 1.38,
+    stroll: garden ? .55 : 1.14,
     yaw: face - side * .48,
   };
 }
@@ -43,17 +45,22 @@ export function turnTo(start: number, end: number, t: number) {
 }
 
 // The brick owns the pose. A drag, a tap and a delayed placement all use the same reach.
-export function builderAt(load: Load, base: Station): Stance {
+export function builderAt(load: Load, base: Station, row = 0): Stance {
   if (load.handsFree) return load.handsFree;
   const { position, yaw } = load;
   const height = base.size * .79;
   const offset = base.size * .88;
+  // Leave space for the wafer and the studs underneath it. The arms finish the press.
+  const support = row + .5;
+  const reach = row ? smoothstep(position.y, 2, support) : 0;
+  const standing = position.y - height;
+  const y = Math.max(0, standing, Math.min(support, standing + height * reach));
   return {
     x: position.x - Math.sin(yaw) * offset,
-    y: Math.max(0, position.y - height),
+    y,
     z: position.z - Math.cos(yaw) * offset,
     yaw,
-    bend: clamp((height - position.y) / (base.size * .48), 0, 1),
+    bend: clamp((y + height - position.y) / (row ? height : base.size * .48), 0, 1),
   };
 }
 
@@ -67,7 +74,7 @@ export function liftPiece(base: Station, ms: number, start?: Stance, ground = .4
   const carry = smoothstep(age, 220, 1000);
   const step = Math.sin(carry * pi);
   const x = base.x - direction * side * (beside ? .26 : garden ? .48 : .78);
-  const z = base.z - direction * (beside ? 2.18 : garden ? .84 : 1.51);
+  const z = base.z - direction * (beside ? 1.38 : garden ? .84 : 1.51);
   const yaw = base.yaw - side * .52 * step;
   const height = lerp(ground, size * .79, lift);
   const load: Load & { age: number } = {
@@ -159,10 +166,10 @@ function around(base: Station, start: { x: number; z: number }, end: { x: number
   };
 }
 
-// Take a snapshot before React replaces the held model with the placed brick.
-// A new pickup can then start immediately without pulling the previous brick back.
-export function delivery(base: Station, load: Load, destination: Vector3, still = false) {
+// Both endpoints come from reusable frame buffers. The trip outlives the held mesh.
+export function delivery(base: Station, load: Load, target: Vector3, still = false) {
   const start = load.position.clone();
+  const destination = target.clone();
   const yaw = load.yaw;
   const distance = start.distanceTo(destination);
   const duration = still || distance < .15 ? 0 : Math.min(890, 160 + 71 * distance);

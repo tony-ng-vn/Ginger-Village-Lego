@@ -19,6 +19,46 @@ it('keeps a delivery in the mittens through contact, then walks back after relea
   expect(track.sample(3000 + run.duration, false).feet.z).toBeCloseTo(track.base.z);
 });
 
+it('continues to the original studs when a save lands between the first two frames', () => {
+  const track = new BuilderTrack(-1);
+  track.moveTo(station(-1, true, false, false));
+  const held = liftPiece(track.base, 1000);
+  track.carry('ridge', held, 900);
+  const hover = new Vector3(-1, 7.22, 2.5);
+  // The carried mesh reuses its position buffer every frame.
+  const buffer = hover.clone();
+  const step = track.approach('ridge', buffer, 1000);
+  buffer.copy(step.position);
+  track.carry('ridge', step, 1000);
+  const saved = track.send('ridge', hover, 1010);
+  expect(saved.at(saved.duration / 2).position.y).toBeGreaterThan(held.position.y + 2);
+  expect(saved.at(saved.duration).position.distanceTo(hover)).toBeLessThan(.001);
+});
+
+it('bends over the roof instead of sinking into the last row while pressing', () => {
+  const track = new BuilderTrack(-1);
+  const target = 'piece_6_6_10';
+  const hover = new Vector3(-1, 7.22, 2.5);
+  const held = liftPiece(track.base, 1100);
+  track.carry(target, held, 50);
+  expect(track.sample(50, false).feet.y).toBeCloseTo(0);
+  const trip = track.send(target, hover, 60);
+  const raised = trip.at(trip.duration);
+  trip.hold(raised, 60 + trip.duration);
+  const above = track.sample(60 + trip.duration, false);
+  for (const height of [6.95, 6.68, 6.5]) {
+    const point = hover.clone().setY(height);
+    trip.hold({ position: point, yaw: raised.yaw }, 1000);
+    const press = track.sample(1000, false);
+    expect(press.feet.y).toBeGreaterThanOrEqual(6.47);
+    expect(press.feet.bend).toBeGreaterThan(above.feet.bend);
+    expect(press.holding).toBe(true);
+  }
+  const returning = track.sample(1020, false);
+  expect(returning.feet.y).toBeGreaterThanOrEqual(6.47);
+  expect(returning.holding).toBe(false);
+});
+
 it('never takes the next piece away to finish a previous snap', () => {
   const track = new BuilderTrack(1);
   const run = track.send('first', new Vector3(1, 8.22, 0), 400);
