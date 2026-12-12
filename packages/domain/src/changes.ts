@@ -94,7 +94,10 @@ function expandBatch(base: BuilderPlotView, batch: PlacementBatch): RoomChanges 
     return null;
   }
   const details = {
-    ...base, latestSeq, revision, updatedAt: events[events.length - 1]!.createdAt,
+    // The next physical change cancels an outstanding invitation to finish.
+    ...base,
+    ...(base.pictureBook?.readyBy ? { pictureBook: { ...base.pictureBook, readyBy: null } } : {}),
+    latestSeq, revision, updatedAt: events[events.length - 1]!.createdAt,
     builders: { A: { ...A, lastSeenSeq: seen[0] }, B: { ...B, lastSeenSeq: seen[1] } },
   };
   return { after, details, events };
