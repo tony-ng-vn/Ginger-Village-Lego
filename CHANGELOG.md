@@ -1,5 +1,18 @@
 # Changelog
 
+## v0.33.0
+
+2026-12-12
+
+**Building together**
+
+- A new invitation offers the second builder a fresh name. Each returning browser opens its own seat.
+- Make a one-use link in My builder key before moving to another device. Keep this link private.
+- Choose Change builder to leave a mistaken seat in an older house without losing the build.
+- The cover remembers the latest house after both players join a new book.
+
+---
+
 ## v0.32.19
 
 2026-12-12
