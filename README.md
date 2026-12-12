@@ -6,6 +6,10 @@ The pair builds the floor with 32 small bricks before furnishing the room.
 The book turns the page when both builders have finished their part.
 The last two pieces are the lights.
 
+Browse all 21 [house plans](https://gingerbread-village-omega.vercel.app/village?plans) and turn the models with a finger or the arrow keys.
+Finish Hearth Cottage to open Peppermint Point, then keep building together to open each new plan.
+The [illustrated catalog](docs/house-plans.md) lists the models, their inspirations, and how to restore your progress.
+
 ## How to play
 
 Open [Gingerbread Village](https://gingerbread-village-omega.vercel.app) in a browser and choose **Start a house**.
