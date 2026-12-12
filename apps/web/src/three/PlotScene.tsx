@@ -20,7 +20,8 @@ import {
 } from '@gingerbread/domain';
 import { getPixelTexture } from '../lib/pixelTextures';
 import { CarriedBrick, type Hand } from './CarriedBrick';
-import { FloorStuds } from './StudParts';
+import { FloorStuds, SettledStuds } from './StudParts';
+import { groupStuds } from './studGroups';
 import { BrickMesh } from './BrickMesh';
 import { Html } from '@react-three/drei';
 import { BookCamera, WinterClearing } from './WinterClearing';
@@ -208,6 +209,12 @@ export function PlotScene({
 }: PlotSceneProps) {
   const [hoveredBrickId, setHoveredBrickId] = useState<string | null>(null);
 
+  // Leave picking to the individual meshes when the tool needs a brick identity.
+  const { groups, individual } = useMemo(() =>
+    toolMode === 'build' ? groupStuds(placedBricks, justPlacedMap) : { groups: [], individual: placedBricks },
+    [toolMode, placedBricks, justPlacedMap],
+  );
+
   const hearthPos = useMemo<[number, number, number] | null>(() => {
     const hearth = placedBricks.find((b) => b.brickKind === 'hearth_fireplace');
     if (!hearth) return null;
@@ -280,8 +287,8 @@ export function PlotScene({
         }}
       />
 
-      {/* All placed LEGO-style Bricks */}
-      {placedBricks.map((brick) => {
+      <SettledStuds groups={groups} lifted={roofLifted} />
+      {individual.map((brick) => {
         const removable = canRemoveBrick(brick);
         const recolorable = mode === 'free_remix' && toolMode === 'recolor' && !isReplaying;
         return (

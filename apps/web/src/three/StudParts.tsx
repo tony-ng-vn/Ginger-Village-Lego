@@ -1,15 +1,78 @@
+import { useLayoutEffect, useMemo, useRef, type RefObject } from 'react';
+import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import type { BrickKind, ColorVariantSpec } from '@gingerbread/domain';
+import {
+  BRICK_CATALOG_BY_KIND, getColorVariantSpec,
+  type BrickKind, type ColorVariantSpec,
+} from '@gingerbread/domain';
+import type { StudGroup } from './studGroups';
+import { gridToWorldCenter, rotationToRadians } from './coords';
 
-// One draw per brick, including the rounded lip of each stud. Only three widths are used.
+// Share the same lift and fade for both individual decorations and whole roof courses.
+export function useRoofLift(ref: RefObject<THREE.Object3D>, lifted: boolean) {
+  const progress = useRef(lifted ? 1 : 0);
+  const still = useMemo(() => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches, []);
+  useFrame((_, delta) => {
+    const obj = ref.current;
+    if (!obj) return;
+    const goal = lifted ? 1 : 0;
+    if (progress.current === goal && obj.visible === !lifted) return;
+    const t = still ? goal : THREE.MathUtils.damp(progress.current, goal, 10, Math.min(delta, 0.08));
+    const lift = Math.abs(t - goal) < 0.001 ? goal : t;
+    progress.current = lift;
+    obj.position.y = lift * 3.2;
+    obj.visible = lift < 0.96;
+    obj.traverse(child => {
+      if (child instanceof THREE.Mesh) {
+        child.material.transparent = lift > 0;
+        child.material.opacity = Math.max(0, 1 - lift * 1.15);
+      }
+    });
+  });
+}
+
+function StudBatch({ group, lifted }: { group: StudGroup; lifted: boolean }) {
+  const ref = useRef<THREE.InstancedMesh>(null);
+  useRoofLift(ref, lifted);
+  useLayoutEffect(() => {
+    const mesh = ref.current!;
+    const matrix = new THREE.Matrix4();
+    const color = new THREE.Color();
+    group.bricks.forEach((brick, index) => {
+      const def = BRICK_CATALOG_BY_KIND[brick.brickKind];
+      const variant = getColorVariantSpec(brick.brickKind, brick.colorVariant) ?? def.colorVariants[0]!;
+      matrix.makeRotationY(rotationToRadians(brick.rotation));
+      matrix.setPosition(...gridToWorldCenter(brick.grid, def.footprint, brick.rotation));
+      mesh.setMatrixAt(index, matrix);
+      mesh.setColorAt(index, color.set(variant.primaryHex));
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.instanceColor!.needsUpdate = true;
+    mesh.computeBoundingSphere();
+  }, [group]);
+
+  return (
+    <instancedMesh ref={ref} castShadow receiveShadow
+      args={[mold(group.width, group.studs), undefined, group.bricks.length]}>
+      <meshStandardMaterial roughness={0.32} />
+    </instancedMesh>
+  );
+}
+
+export function SettledStuds({ groups, lifted = false }: { groups: StudGroup[]; lifted?: boolean }) {
+  return groups.map(group => <StudBatch key={group.key} group={group} lifted={lifted && group.roof} />);
+}
+
+// The held piece and the settled course share the same mold.
 const molds = new Map<number, THREE.BufferGeometry>();
-function mold(width: number) {
-  const existing = molds.get(width);
+function mold(width: number, studs = true) {
+  const key = studs ? width : -width;
+  const existing = molds.get(key);
   if (existing) return existing;
   const blocks: THREE.BufferGeometry[] = [new RoundedBoxGeometry(width - 0.026, 0.99, 0.974, 1, 0.045)];
-  for (let i = 0; i < width; i++) {
+  for (let i = 0; studs && i < width; i++) {
     const center = i - (width - 1) / 2;
     const stud = new THREE.LatheGeometry([
       new THREE.Vector2(0.31, 0.493), new THREE.Vector2(0.298, 0.509),
@@ -19,7 +82,7 @@ function mold(width: number) {
     blocks.push(stud.toNonIndexed().translate(center, 0, 0));
   }
   const geometry = mergeGeometries(blocks);
-  molds.set(width, geometry);
+  molds.set(key, geometry);
   return geometry;
 }
 

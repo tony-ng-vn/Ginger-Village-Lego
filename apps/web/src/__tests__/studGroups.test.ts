@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { SEEDED_SAMPLE_HOUSES } from '@gingerbread/domain';
-import * as parts from '../three/StudParts';
+import { groupStuds } from '../three/studGroups';
 
 describe('settled studded bricks', () => {
   const bricks = SEEDED_SAMPLE_HOUSES[0]!.placedBricks;
   it('keeps moving bricks and detailed parts separate without losing any pieces', () => {
     const pressing = bricks[0]!;
-    const { groups, individual } = parts.groupStuds(bricks, { [pressing.brickId]: 1 });
+    const { groups, individual } = groupStuds(bricks, { [pressing.brickId]: 1 });
     const grouped = groups.flatMap(group => group.bricks);
     expect(individual).toContain(pressing);
     expect(individual.some(b => b.brickKind === 'heart_left')).toBe(true);
@@ -26,7 +26,7 @@ describe('settled studded bricks', () => {
     const corner = at(4, 1, 4);
     const wall = at(5, 1, 4);
     const visible = (list: typeof bricks, active = {}) =>
-      parts.groupStuds(list, active).groups.find(g => g.bricks.includes(lower))!.studs;
+      groupStuds(list, active).groups.find(g => g.bricks.includes(lower))!.studs;
     expect(visible([lower, corner])).toBe(true);
     expect(visible([lower, corner, wall])).toBe(false);
     expect(visible([lower, corner, wall], { [wall.brickId]: 15 })).toBe(true);

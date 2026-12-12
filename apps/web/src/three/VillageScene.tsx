@@ -3,6 +3,8 @@ import { Canvas } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import type { PublicHouse } from '@gingerbread/domain';
 import { getPixelTexture } from '../lib/pixelTextures';
+import { SettledStuds } from './StudParts';
+import { groupStuds } from './studGroups';
 import { BrickMesh } from './BrickMesh';
 import { DioramaCamera } from './DioramaCamera';
 import { LightingRig } from './LightingRig';
@@ -118,6 +120,26 @@ function VillageLaneDecor({
   );
 }
 
+function Cottage({ house, isNight }: { house: PublicHouse; isNight: boolean }) {
+  const { groups, individual } = useMemo(() => groupStuds(house.placedBricks), [house.placedBricks]);
+  return (
+    <>
+      <SettledStuds groups={groups} />
+      {individual.map(brick => (
+        <BrickMesh
+          key={brick.brickId}
+          brickKind={brick.brickKind}
+          grid={brick.grid}
+          rotation={brick.rotation}
+          colorVariant={brick.colorVariant}
+          layer={brick.layer}
+          isNight={isNight}
+        />
+      ))}
+    </>
+  );
+}
+
 export function VillageScene({
   frame,
   houses,
@@ -173,21 +195,12 @@ export function VillageScene({
         return (
           <group key={house.publicId} position={position} rotation={[0, yaw, 0]}>
             <SnowyBaseplate isFocused={isFocused} onClick={() => onSelectHouse(idx)} />
-            {house.placedBricks.map((brick) => (
-              <BrickMesh
-                key={brick.brickId}
-                brickKind={brick.brickKind}
-                grid={brick.grid}
-                rotation={brick.rotation}
-                colorVariant={brick.colorVariant}
-                layer={brick.layer}
-                isNight={isNight}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  if (!isFocused) onSelectHouse(idx);
-                }}
-              />
-            ))}
+            <group onClick={event => {
+              event.stopPropagation();
+              if (!isFocused && event.delta < 7) onSelectHouse(idx);
+            }}>
+              <Cottage house={house} isNight={isNight} />
+            </group>
             {!isFocused && (
               <Html center position={[0, 9.2, 0]} distanceFactor={28}>
                 <button
