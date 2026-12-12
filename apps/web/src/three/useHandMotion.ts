@@ -12,8 +12,12 @@ export function useHandMotion(share?: ShareCarry) {
   const sent = useRef<{ time: number; grip: BrickCarry['grip']; point: number[] } | null>(null);
   function publish(position: Vector3, pointer: Hand['current'], now: number, walking = false) {
     if (!share) return;
-    const grip = pointer?.aligned ? 'aligned' : walking || pointer?.releasedAt === null ? 'drag' : 'held';
+    // The two layouts put the builders in different places. A press alone
+    // should lift the brick locally on each screen, without moving either actor.
+    const dragging = pointer?.dragged && pointer.releasedAt === null;
+    const grip = pointer?.aligned ? 'aligned' : walking || dragging ? 'drag' : 'held';
     const last = sent.current;
+    if (!last && grip === 'held') return;
     if (last?.grip === grip && (grip !== 'drag' || now - last.time < 15)) return;
     const rounded = (n: number) => Math.round(n * 100) / 100;
     const point: [number, number, number] = [rounded(position.x), rounded(position.y), rounded(position.z)];

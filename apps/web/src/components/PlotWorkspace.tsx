@@ -122,7 +122,7 @@ export function PlotWorkspace({
   const [heldId, setHeldId] = useState<string | null>(null);
   const hand = useRef<Hand['current']>(null);
   const take = useRef<TakeBrick>(null);
-  const pickup = useRef<((piece: BlueprintTarget) => BrickCarry) | null>(null);
+  const pickup = useRef<((piece: BlueprintTarget) => void) | null>(null);
   const sharePiece = (piece: BlueprintTarget, carry: BrickCarry) => {
     onCursorMove?.({
       brickKind: piece.brickKind, grid: piece.grid, rotation: piece.requiredRotation,
@@ -828,7 +828,8 @@ export function PlotWorkspace({
             held={Boolean(held)}
             onInvite={onOpenShareModal}
             onPick={(target) => {
-              sharePiece(target, pickup.current?.(target) ?? { grip: 'held', points: [] });
+              pickup.current?.(target);
+              sharePiece(target, { grip: 'held', points: [] });
               setRoofLifted(false);
               setHeldId(target.targetId);
             }}

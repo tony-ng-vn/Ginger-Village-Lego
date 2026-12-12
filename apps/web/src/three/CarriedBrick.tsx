@@ -4,7 +4,7 @@ import { useMemo, useRef, type MutableRefObject } from 'react';
 import { useFrame, useThree, type RootState } from '@react-three/fiber';
 import { Box3, Group, MathUtils, Vector3, type Camera } from 'three';
 import {
-  BLUEPRINT_BY_TARGET_ID, BRICK_CATALOG_BY_KIND, getRotatedFootprint, type BlueprintTarget, type BrickCarry, type BrickKind,
+  BLUEPRINT_BY_TARGET_ID, BRICK_CATALOG_BY_KIND, getRotatedFootprint, type BlueprintTarget, type BrickKind,
   type BuilderSlot, type GridCoord, type RotationDeg,
 } from '@gingerbread/domain';
 import { cozyAudio } from '../lib/audio';
@@ -45,17 +45,7 @@ export function soundPickup(track: BuilderTrack, target: BlueprintTarget, camera
   const { w, d } = BRICK_CATALOG_BY_KIND[target.brickKind].footprint;
   const point = liftPiece(track.base, 0, track.feet).position;
   const variant = pickupOrder.get(target.targetId);
-  cozyAudio.playContact('pickup', w * d, { partner, screenX: point.clone().project(camera).x, variant });
-  return point;
-}
-
-// Start on the actual touch, before the new mesh exists. Only share its 3D position.
-export function firstTouch(track: BuilderTrack, target: BlueprintTarget, pointer: Hand['current'], camera: Camera): BrickCarry {
-  const point = soundPickup(track, target, camera, false);
-  if (!pointer || target.brickKind === 'heart_left' || target.brickKind === 'heart_right') {
-    return { grip: 'held', points: [] };
-  }
-  return { grip: 'drag', points: [point.toArray()] };
+  cozyAudio.playContact('pickup', w * d, { partner, screenX: point.project(camera).x, variant });
 }
 
 function carryScale(size: number, w: number, d: number, h: number) {

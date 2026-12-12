@@ -28,7 +28,7 @@ import { Steam } from './Steam';
 import { chimneyVent } from './chimney';
 import { HeartWindow } from './HeartWindow';
 import type { useHeartPage } from '../lib/useHeartPage';
-import { CarriedBrick, DecorationHand, WaitingBrick, firstTouch, type Hand } from './CarriedBrick';
+import { CarriedBrick, DecorationHand, WaitingBrick, soundPickup, type Hand } from './CarriedBrick';
 import { FloorStuds, SettledStuds } from './StudParts';
 import { groupStuds } from './studGroups';
 import { BrickMesh } from './BrickMesh';
@@ -55,7 +55,7 @@ export interface PlotSceneProps {
   pending: React.RefObject<string>;
   step: ReturnType<typeof getBuildStep>;
   take: React.RefObject<TakeBrick>;
-  pickup: React.MutableRefObject<((piece: BlueprintTarget) => ReturnType<typeof firstTouch>) | null>;
+  pickup: React.MutableRefObject<((piece: BlueprintTarget) => void) | null>;
   heart: ReturnType<typeof useHeartPage>;
   viewerName: string;
   stage: StageNumber;
@@ -290,7 +290,7 @@ export function PlotScene({
   return (
     <Canvas
       onCreated={({ camera }) => {
-        pickup.current = piece => firstTouch(grips[piece.kit], piece, hand.current, camera);
+        pickup.current = piece => soundPickup(grips[piece.kit], piece, camera, false);
       }}
       shadows
       dpr={[1, 1.6]}
