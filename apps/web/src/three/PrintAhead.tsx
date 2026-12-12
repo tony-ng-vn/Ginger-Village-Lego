@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { useThree } from '@react-three/fiber';
 import {
-  Box3, DirectionalLight, Group, HemisphereLight, OrthographicCamera,
+  Box3, type ShaderMaterial, Group, OrthographicCamera,
   Scene, SRGBColorSpace, Vector3, WebGLRenderTarget, type Object3D, type WebGLRenderer,
 } from 'three';
 import type { BlueprintTarget } from '@gingerbread/domain';
 import { planBook, type HousePlan } from '../lib/housePlans';
+import { lightPortrait } from './printInk';
 import { BrickMesh } from './BrickMesh';
 import { height, width, portrait, printKey, savePortrait } from './piecePrints';
 import { uprightPixels } from './uprightPixels';
@@ -29,14 +30,13 @@ function cameraFor(model: Object3D, kind: BlueprintTarget['brickKind']) {
   return camera;
 }
 
-async function print(gl: WebGLRenderer, piece: BlueprintTarget, holder: Group) {
+async function print(gl: WebGLRenderer, piece: BlueprintTarget, holder: Group, inks: ShaderMaterial[]) {
   const model = holder.children[0]?.clone();
   if (!model || gl.getContext().isContextLost()) return;
   model.position.set(0, 0, 0);
   const scene = new Scene();
-  const light = new DirectionalLight('#fff1e0', 3.1);
-  light.position.set(3, 6, 3);
-  scene.add(model, light, new HemisphereLight('#f6f7fc', '#ffe0cd', 1.7));
+  lightPortrait(model, inks);
+  scene.add(model);
   const camera = cameraFor(model, piece.brickKind);
   const target = new WebGLRenderTarget(width, height, { colorSpace: SRGBColorSpace, samples: 4 });
   const before = gl.getRenderTarget();
@@ -68,6 +68,11 @@ export function PrintAhead({ plan, page }: { plan: HousePlan; page: number }) {
   const model = useRef<Group>(null);
   const [piece, setPiece] = useState<BlueprintTarget>();
   const attempted = useRef(new Set<string>());
+  const inks = useRef<ShaderMaterial[]>([]);
+  useEffect(() => () => {
+    inks.current.forEach(ink => ink.dispose());
+    inks.current.length = 0;
+  }, []);
   const book = planBook(plan);
 
   useEffect(() => {
@@ -83,7 +88,7 @@ export function PrintAhead({ plan, page }: { plan: HousePlan; page: number }) {
     attempted.current.add(printKey(piece));
     // The book keeps the bundled print if this device cannot read back an offscreen frame.
     const done = () => setPiece(undefined);
-    void print(gl, piece, model.current).then(done, done);
+    void print(gl, piece, model.current, inks.current).then(done, done);
   }, [gl, piece]);
 
   if (!piece) return null;
