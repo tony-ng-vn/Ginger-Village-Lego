@@ -25,6 +25,8 @@ export function browserSync(
   let paired = false;
   let lastPoll = 0;
   let movingUntil = 0;
+  let partnerHolding = false;
+  let releasePending = false;
 
   const other = slot === 'A' ? 'B' : 'A';
   const link = handLink(pairKey, slot, () => {
@@ -34,7 +36,13 @@ export function browserSync(
   }, hand => {
     if (stopped) return;
     paired = true;
-    if (hand) movingUntil = Date.now() + 900;
+    // An empty hand can mean either a save or a cancellation. Check the room
+    // before changing the house, even if an older request is already on its way.
+    if (partnerHolding && !hand) {
+      releasePending = true;
+      if (!failures) schedule(Math.max(0, lastPoll + 65 - Date.now()));
+    }
+    partnerHolding = Boolean(hand);
     receive({ type: 'presence_update', onlineSlots: ['A', 'B'], cursors: hand ? { [other]: hand } : {} });
   });
 
@@ -50,6 +58,7 @@ export function browserSync(
   async function poll() {
     due = Infinity;
     lastPoll = Date.now();
+    releasePending = false;
     const controller = new AbortController();
     active = controller;
     const timeout = setTimeout(() => controller.abort(), 12000);
@@ -105,7 +114,9 @@ export function browserSync(
       clearTimeout(timeout);
       active = null;
       reading = false;
-      const interval = sent !== revision || Date.now() < movingUntil ? 65 : paired ? 190 : 460;
+      const busy = sent !== revision || releasePending;
+      const fallback = Date.now() < movingUntil ? 65 : paired ? 190 : 460;
+      const interval = busy ? 65 : link?.connected ? 1100 : fallback;
       schedule(failures ? Math.min(8000, 500 * 2 ** failures)
         : Math.max(0, lastPoll + interval - Date.now()));
     }
