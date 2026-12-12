@@ -126,3 +126,29 @@ test('a competing claim still asks who is playing, even when names match', async
   await expect(page.getByTestId('pick-builder-b-btn')).toHaveText('Ari', { timeout: 3000 });
   await expect(page.getByTestId('book-step')).toHaveCount(0);
 });
+
+test('a creator can share the new house without storage or a second room read', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'localStorage', {
+      get() { throw new DOMException('Storage disabled', 'SecurityError'); },
+    });
+  });
+  let extraReads = 0;
+  await page.route('**/api/plots/*', route => {
+    if (route.request().method() !== 'GET') return route.continue();
+    extraReads++;
+    return route.fulfill({ status: 503 });
+  });
+  await page.goto('/');
+  await page.getByTestId('start-house-btn').click();
+  await page.getByTestId('create-nickname-input').fill('Jun');
+  await page.getByTestId('create-plot-submit').click();
+  const invite = page.getByTestId('pair-link-input');
+  await expect(invite).toBeVisible({ timeout: 3500 });
+  expect(await invite.inputValue()).toBe(page.url());
+  await page.getByRole('button', { name: 'Close' }).click();
+  await page.getByTestId('pick-brick').click();
+  await page.getByTestId('place-brick').click();
+  await expect(page.getByTestId('waiting')).toBeVisible();
+  expect(extraReads).toBe(0);
+});
