@@ -45,7 +45,7 @@ describe('Building book', () => {
     fireEvent.click(spot);
     expect(execute).toHaveBeenCalledTimes(1);
     expect(execute).toHaveBeenCalledWith(expect.objectContaining({
-      actorSlot: 'A', targetId: 's1_base_back', rotation: 0,
+      actorSlot: 'A', targetId: getBuildStep([], 1)!.A!.targetId, rotation: 0,
     }));
     await screen.findByText('Try again.');
     fireEvent.click(screen.getByText('Target'));
