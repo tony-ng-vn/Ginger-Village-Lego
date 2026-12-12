@@ -328,6 +328,39 @@ if (process.env.GINGER_HOSTED === '1') {
     }, hidden);
   }
 
+  test('the previous pair lands during the next pickup even with rapid taps', async ({ browser, request }) => {
+    const pages = await Promise.all([browser.newPage(phone), browser.newPage(phone)]);
+    try {
+      const [left, right] = pages;
+      await joinPair(request, left!, right!, true);
+      const together = (id: string) => Promise.all(pages.map(p => p.getByTestId(id).tap()));
+      await together('pick-brick');
+      await Promise.all(pages.map(page => page.evaluate(() => {
+        const start = AudioBufferSourceNode.prototype.start;
+        const snaps: number[] = [];
+        Object.assign(window, { snaps });
+        AudioBufferSourceNode.prototype.start = function (...args) {
+          if ((args[1] ?? 0) >= .56) snaps.push(performance.now());
+          return start.apply(this, args);
+        };
+      })));
+      await together('place-brick');
+      await Promise.all(pages.map(p => expect(p.getByTestId('book-step')).toHaveText('Step 2 of 115')));
+      const picked = await Promise.all(pages.map(p => p.evaluate(() => performance.now())));
+      await together('pick-brick');
+      for (const [index, page] of pages.entries()) {
+        await expect(page.getByTestId('place-brick')).toBeVisible();
+        await page.waitForFunction(() => Reflect.get(window, 'snaps').length >= 2);
+        const times: number[] = await page.evaluate(() => Reflect.get(window, 'snaps'));
+        expect(times).toHaveLength(2);
+        // The old pair should click before the new pair leaves the snow.
+        expect(Math.max(...times) - picked[index]!).toBeLessThan(440);
+      }
+    } finally {
+      await Promise.all(pages.map(p => p.context().close()));
+    }
+  });
+
   test('both seats hear a single pickup and snap on the side of the moving brick', async ({ browser, request }) => {
     const left = await browser.newPage(phone);
     const right = await browser.newPage({ viewport: { width: 1280, height: 800 }, hasTouch: true });

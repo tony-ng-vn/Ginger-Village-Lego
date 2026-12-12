@@ -94,6 +94,32 @@ it('bends over the roof instead of sinking into the last row while pressing', ()
   expect(returning.holding).toBe(false);
 });
 
+it('finishes a released brick smoothly and leaves the next press at normal speed', () => {
+  const track = new BuilderTrack(1);
+  const destination = new Vector3(3, 7.22, -3.5);
+  const run = track.send('first', destination, 1000);
+  expect(run.flightTime(140)).toBe(140);
+  track.carry('next', liftPiece(track.base, 300), 1160);
+  expect(run.flightTime(160)).toBe(160);
+  const between = run.flightTime(220);
+  expect(between).toBeGreaterThan(220);
+  expect(between).toBeLessThan(run.duration);
+  const arrived = run.flightTime(310);
+  expect(arrived).toBeGreaterThanOrEqual(run.duration);
+  expect(run.at(arrived).position.distanceTo(destination)).toBeLessThan(.001);
+  expect(run.flightTime(345) - arrived).toBeCloseTo(35);
+  expect(track.send('next', destination, 1300).flightTime(400)).toBe(400);
+});
+
+it('keeps the natural timing if a new pickup starts just before the press', () => {
+  const track = new BuilderTrack(-1);
+  const run = track.send('first', new Vector3(-2, 2.22, 4), 400);
+  track.carry('next', liftPiece(track.base, 150), 400 + run.duration - 40);
+  for (const t of [run.duration - 40, run.duration, run.duration + 50]) {
+    expect(run.flightTime(t)).toBe(t);
+  }
+});
+
 it('never takes the next piece away to finish a previous snap', () => {
   const track = new BuilderTrack(1);
   const run = track.send('first', new Vector3(1, 8.22, 0), 400);

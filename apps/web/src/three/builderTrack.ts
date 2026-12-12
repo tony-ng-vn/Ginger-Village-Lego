@@ -92,8 +92,17 @@ export class BuilderTrack {
     const twist = seen ? this.twist : 0;
     const scale = seen ? this.scale : 1;
     if (at >= this.time) this.targetId = id;
+    let released: number | undefined;
     return {
       duration,
+      // Finish the old arc as the next piece lifts. The press keeps its own clock.
+      flightTime: (ms: number) => {
+        if (released === undefined && this.targetId !== id) released = ms;
+        if (released === undefined) return ms;
+        const glide = 120;
+        const skip = Math.max(0, duration - released - glide);
+        return ms + skip * MathUtils.smoothstep(ms - released, 0, glide);
+      },
       at: (ms: number) => path.at(ms * speed + elapsed),
       twist, scale,
       hold: (load: Load, now: number) => {
