@@ -85,10 +85,11 @@ interface BuilderProps {
   partnerHolding?: boolean;
   press: LastPress;
   rear?: boolean;
+  portrait?: boolean;
 }
 
 export function CookieBuilder({
-  track, finished = false, beforeGarden = true, partnerHolding = false, press, rear = false,
+  track, portrait = false, finished = false, beforeGarden = true, partnerHolding = false, press, rear = false,
 }: BuilderProps) {
   const body = useRef<Group>(null!);
   const coat = useRef<Group>(null!);
@@ -105,7 +106,7 @@ export function CookieBuilder({
   const wide = useThree(state => wideTable(state.size.width, state.size.height));
   const side = track.base.side;
   const suit = clothes[side < 0 ? 0 : 1];
-  const tilt = beforeGarden ? -.55 : -.24;
+  const tilt = portrait ? -.11 : beforeGarden ? -.55 : -.24;
 
   useLayoutEffect(() => {
     track.moveTo(station(side, wide, !beforeGarden, rear));
@@ -165,7 +166,7 @@ export function CookieBuilder({
     coat.current.position.set(.042 * stride, hop - .17 * bendDown, .11 * bendDown);
     coat.current.rotation.set(.18 * bendDown + Math.abs(step) * .064, 0, -.046 * stride);
     pose.current.lean = lean;
-    const look = active ? .03 : partnerHolding ? .52 : .07;
+    const look = portrait ? -.34 : active ? .03 : partnerHolding ? .52 : .07;
     head.current.rotation.y = damp(head.current.rotation.y, -side * (look + turn * .72 + lean * .12), 9);
     head.current.rotation.x = tilt + nod * .34 - cheer * .11 + breath + .13 * lean + .38 * bendDown;
     head.current.rotation.z = -side * (.09 + cheer * .17 - lean * .33) + breath + stride * .079;
