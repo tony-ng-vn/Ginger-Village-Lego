@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { EMOTE_KINDS } from '@gingerbread/domain';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { recordedTake } from '../lib/brickFeedback';
 
@@ -25,7 +26,7 @@ function audioParam() {
     value: 1,
     setValueAtTime: vi.fn(),
     setTargetAtTime: vi.fn(),
-    linearRampToValueAtTime: vi.fn(),
+    linearRampToValueAtTime: vi.fn<(value: number, endTime: number) => void>(),
     exponentialRampToValueAtTime: vi.fn(),
   };
 }
@@ -116,6 +117,39 @@ afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+});
+
+it('gives each gesture a short, quiet musical reply in both builder voices', () => {
+  cozyAudio.unlock();
+  const ctx = TestAudioContext.latest;
+  const motifs = { A: new Set<string>(), B: new Set<string>() };
+
+  for (const emote of EMOTE_KINDS) {
+    cozyAudio.silence();
+    const [voiceA, voiceB] = (['A', 'B'] as const).map(slot => {
+      ctx.createOscillator.mockClear();
+      cozyAudio.playReaction(emote, slot);
+      const notes = ctx.createOscillator.mock.results.map(({ value: oscillator }) => {
+        expect(oscillator.stop.mock.calls[0]?.[0]).toBeLessThanOrEqual(ctx.currentTime + 0.4);
+        return oscillator.frequency.setValueAtTime.mock.calls[0];
+      });
+      expect(notes.length).toBeGreaterThanOrEqual(2);
+      const motif = JSON.stringify(notes);
+      motifs[slot].add(motif);
+      return motif;
+    });
+    expect(voiceA).not.toBe(voiceB);
+  }
+
+  expect(motifs.A.size).toBe(EMOTE_KINDS.length);
+  expect(motifs.B.size).toBe(EMOTE_KINDS.length);
+  const peaks = ctx.createGain.mock.results.flatMap(({ value }) => {
+    const node = value as ReturnType<TestAudioContext['createGain']>;
+    return node.gain.linearRampToValueAtTime.mock.calls.map(([peak]) => peak);
+  });
+  expect(Math.max(...peaks)).toBeGreaterThan(0);
+  expect(Math.max(...peaks)).toBeLessThan(0.025);
+  expect(ctx.createBufferSource).not.toHaveBeenCalled();
 });
 
 describe('brick cue playback', () => {
