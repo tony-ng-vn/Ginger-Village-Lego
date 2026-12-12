@@ -9,6 +9,7 @@ import type { BuilderTrack } from './builderTrack';
 import { homecomingPose } from './coords';
 import { builderAttention, builderGesture, type LastPress } from './builderGesture';
 import { builderReactionAge, builderReactionPose, type BuilderReaction } from './builderReaction';
+import { BuilderReactionEffect } from './BuilderReactionEffect';
 import { Expression, type FacePose } from './Expressions';
 import { biscuit, clay, flour, type Bead } from './miniatures';
 import { wool } from './Mitten';
@@ -272,6 +273,9 @@ export function CookieBuilder({
           <mesh key={sign} ref={sign < 0 ? left : right} geometry={boot} material={material}
             position={[sign * .17, .4, 0]} castShadow />
         ))}
+        {reaction && (
+          <BuilderReactionEffect reaction={reaction} body={body} motion={reactionMotion} side={side} still={reduced} />
+        )}
       </group>
     </>
   );
