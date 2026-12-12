@@ -1,3 +1,4 @@
+import type { DecorationSpot } from '../three/decorationYard';
 import { useSceneFrame } from '../lib/useSceneFrame';
 import type { MovingBricks } from '../lib/brickFeedback';
 import type { PartnerHand } from '../lib/usePartnerHand';
@@ -322,8 +323,13 @@ export function PlotWorkspace({
 
   // Place a Free Remix Brick on the Plot grid
   const handlePlaceFreeRemixBrick = useCallback(
-    async (grid: GridCoord) => {
+    async ({ grid, blocked }: DecorationSpot) => {
       if (isReplaying || !selectedBrickKind) return;
+      if (blocked) {
+        cozyAudio.playContact('miss');
+        showToast(blocked === 'tall' ? 'This stack is too tall.' : 'Try the snow or an open stud.');
+        return;
+      }
       const def = BRICK_CATALOG_BY_KIND[selectedBrickKind];
       const brickId = makeId('remix');
       const res = await onExecuteCommand({

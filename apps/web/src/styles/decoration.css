@@ -173,6 +173,20 @@
   .decoration-rail span { width: 54px; height: 45px; }
 }
 
+@media (min-width: 375px) and (max-width: 539px) and (min-height: 680px) {
+  /* Leave room for two lines so changing pieces does not reset the camera. */
+  .decoration-book .decoration-details { min-height: 49px; }
+  .decoration-book .decoration-kit { gap: 0; padding-bottom: 5px; }
+  .decoration-book h2 { font-size: .94rem; line-height: 1.05; }
+  .decoration-details div > span {
+    display: block;
+    font-size: .75rem;
+    line-height: 1.1;
+    font-weight: 750;
+    color: var(--green);
+  }
+}
+
 @media (max-width: 368px) {
   .decoration-tools button { font-size: .75rem; }
   .decoration-book h2 { font-size: .9rem; }

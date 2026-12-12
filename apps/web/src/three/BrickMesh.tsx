@@ -25,7 +25,7 @@ import { hasStuds } from './studGroups';
 import { getPixelTexture } from '../lib/pixelTextures';
 import { gridToWorldCenter, rotationToRadians } from './coords';
 
-export type GhostVisualMode = 'own' | 'valid';
+export type GhostVisualMode = 'own' | 'valid' | 'blocked';
 
 export interface BrickMeshProps {
   brickKind: BrickKind;
@@ -245,18 +245,19 @@ export function BrickMesh({
   const { w, h, d } = def.footprint;
 
   // A full-height ghost would tint the actual piece in the builder's hands.
-  if (ghostMode === 'valid') {
+  if (ghostMode === 'valid' || ghostMode === 'blocked') {
+    const blocked = ghostMode === 'blocked';
     return (
       <group position={[wx, grid.y + .05, wz]} rotation={[0, rotY, 0]}>
         <mesh>
           <boxGeometry args={[w, .05, d]} />
-          <meshBasicMaterial color="#087b68" />
+          <meshBasicMaterial color={blocked ? '#a12133' : '#087b68'} />
         </mesh>
         <mesh position={[0, .04, 0]}>
           <boxGeometry args={[w - .13, .05, d - .13]} />
-          <meshBasicMaterial color="#9bf2ce" />
+          <meshBasicMaterial color={blocked ? '#ff9881' : '#9bf2ce'} />
         </mesh>
-        <LegoStuds w={w} d={d} y={.055} color="#fff6bb" opacity={1} transparent={false} />
+        {!blocked && <LegoStuds w={w} d={d} y={.055} color="#fff6bb" opacity={1} transparent={false} />}
       </group>
     );
   }

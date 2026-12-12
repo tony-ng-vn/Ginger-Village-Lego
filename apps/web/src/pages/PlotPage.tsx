@@ -503,7 +503,9 @@ export function PlotPage({
         }
         return {
           ok: false,
-          errorMessage: err instanceof Error ? err.message : 'Action could not be completed.',
+          errorMessage: err instanceof ApiClientError && err.code === 'CELL_OCCUPIED'
+            ? 'That spot just filled up. Try an open stud.'
+            : err instanceof Error ? err.message : 'Action could not be completed.',
         };
       }
     },

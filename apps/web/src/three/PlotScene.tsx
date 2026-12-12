@@ -2,7 +2,8 @@ import type { TakeBrick } from '../components/BuildingBook';
 import type { MovingBricks } from '../lib/brickFeedback';
 import type { PartnerHand } from '../lib/usePartnerHand';
 import type { DecorationDrag } from '../components/DecorationBook';
-import { Plane, Raycaster, Vector2, Vector3 } from 'three';
+import { Raycaster, Vector2 } from 'three';
+import { decorationYard, type DecorationSpot } from './decorationYard';
 import { useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { useBuildView } from './useBuildView';
 import { BuilderTrack } from './builderTrack';
@@ -82,7 +83,7 @@ export interface PlotSceneProps {
   activeEmotes: readonly ActiveFloatingEmote[];
   selectedSurpriseAnchorId: string | null;
   onPlaceGuidedTarget: (target: BlueprintTarget) => void;
-  onPlaceFreeRemixBrick: (grid: GridCoord) => void;
+  onPlaceFreeRemixBrick: (spot: DecorationSpot) => void;
   onRemoveBrick: (brick: PlacedBrick) => void;
   onRecolorBrick: (brick: PlacedBrick) => void;
   onSelectSurprise: (surprise: ProjectedSurprise) => void;
@@ -105,6 +106,8 @@ export interface PlotSceneProps {
 const tapDistance = 7;
 
 function PlotBaseplate({
+  placedBricks,
+  roofLifted,
   decorationDrag,
   slot,
   pose,
@@ -120,6 +123,8 @@ function PlotBaseplate({
 }: {
   isNight: boolean;
   showFreeRemixCursor: boolean;
+  placedBricks: readonly PlacedBrick[];
+  roofLifted: boolean;
   showGrid: boolean;
   decorationDrag: React.RefObject<DecorationDrag>;
   selectedBrickKind: BrickKind | null;
@@ -129,74 +134,78 @@ function PlotBaseplate({
   pose: GripPose;
   pointing: boolean;
   onHoverCell: (grid: GridCoord | null) => void;
-  onClickCell: (grid: GridCoord) => void;
+  onClickCell: (spot: DecorationSpot) => void;
 }) {
-  const [hoverCell, setHoverCell] = useState<GridCoord | null>(null);
-  const [overSnow, setOverSnow] = useState(false);
+  const [hover, setHover] = useState<DecorationSpot | null>(null);
   const lift = useRef<TouchPoint | null>(null);
   const camera = useThree(state => state.camera);
   const size = useThree(state => state.size);
+  const yard = useMemo(() => showFreeRemixCursor ? decorationYard(placedBricks, roofLifted) : null,
+    [showFreeRemixCursor, placedBricks, roofLifted]);
+
   const hit = useMemo(() => {
     const ray = new Raycaster();
-    const point = new Vector3();
     const pointer = new Vector2();
-    const snow = new Plane(new Vector3(0, 1, 0), 0);
     return (x: number, y: number) => {
+      if (!yard || !selectedBrickKind) return null;
       pointer.set((x - size.left) * 2 / size.width - 1, 1 - (y - size.top) * 2 / size.height);
       ray.setFromCamera(pointer, camera);
-      if (!ray.ray.intersectPlane(snow, point)) return null;
-      const inside = Math.max(Math.abs(point.x), Math.abs(point.z)) <= PLOT_GRID_SIZE / 2;
-      return { grid: { ...worldToGridCell(point.x, point.z), y: 0 }, inside };
+      return yard(ray.ray, selectedBrickKind, selectedRotation);
     };
-  }, [camera, size]);
+  }, [camera, size, yard, selectedBrickKind, selectedRotation]);
+
+  function preview(spot: DecorationSpot | null) {
+    setHover(prev => prev && spot && prev.inside === spot.inside && prev.blocked === spot.blocked &&
+      prev.grid.x === spot.grid.x && prev.grid.z === spot.grid.z && prev.grid.y === spot.grid.y ? prev : spot);
+  }
 
   function clear() {
     lift.current = null;
-    setHoverCell(null);
+    setHover(null);
   }
 
   useImperativeHandle(decorationDrag, () => ({
     move(x, y, bookTop) {
       const aim = hit(x, y);
       if (!aim) return clear();
-      // Keep the model under the finger on the way out of the book. The other
-      // screen sees it at the closest edge, even when its tray is elsewhere.
-      const inside = aim.inside && y < bookTop;
-      lift.current = inside ? null : { x, y, bookTop };
-      setOverSnow(inside);
-      setHoverCell(prev => prev?.x === aim.grid.x && prev.z === aim.grid.z ? prev : aim.grid);
+      // Both screens see the lift, even when one book is farther from the yard.
+      if (y >= bookTop) aim.inside = false;
+      lift.current = aim.inside ? null : { x, y, bookTop };
+      preview(aim);
     },
     drop(x, y) {
       const aim = hit(x, y);
       clear();
-      if (aim?.inside && showFreeRemixCursor) onClickCell(aim.grid);
+      if (aim?.inside) onClickCell(aim);
     },
     cancel: clear,
-  }), [hit, onClickCell, showFreeRemixCursor]);
+  }), [hit, onClickCell]);
 
   const active = showFreeRemixCursor || pointing;
   useEffect(() => {
-    if (active) onHoverCell(hoverCell);
+    if (active) onHoverCell(hover?.grid ?? null);
     else clear();
-  }, [active, hoverCell, onHoverCell]);
+  }, [active, hover, onHoverCell]);
   useEffect(() => {
     if (active) return () => onHoverCell(null);
   }, [active, onHoverCell]);
 
-  const handlePointerMove = (e: ThreeEvent<PointerEvent>) => {
-    const { x, z } = worldToGridCell(e.point.x, e.point.z);
-    if (!active || lift.current) return;
-    setOverSnow(true);
-    if (x !== hoverCell?.x || z !== hoverCell?.z) setHoverCell({ x, y: 0, z });
-  };
+  function fromBoard(e: ThreeEvent<MouseEvent>) {
+    if (pointing) return { grid: { ...worldToGridCell(e.point.x, e.point.z), y: 0 }, inside: true };
+    const spot = yard && selectedBrickKind && yard(e.ray, selectedBrickKind, selectedRotation);
+    return spot?.inside ? spot : null;
+  }
 
   const handleClick = (e: ThreeEvent<MouseEvent>) => {
     e.stopPropagation();
-    if (e.delta >= tapDistance) return;
-    const { x, z } = worldToGridCell(e.point.x, e.point.z);
+    if (!active || e.delta >= tapDistance) return;
+    const aim = fromBoard(e);
     clear();
-    onClickCell({ x, y: 0, z });
+    if (aim) onClickCell(aim);
   };
+
+  // A tall stack can project past the back edge of the ground plane.
+  const reach = showFreeRemixCursor ? PLOT_GRID_SIZE * 3 : PLOT_GRID_SIZE;
 
   return (
     <group>
@@ -204,11 +213,11 @@ function PlotBaseplate({
       <mesh
         position={[0, -0.32, 0]}
         receiveShadow
-        onPointerMove={handlePointerMove}
-        onPointerOut={() => setHoverCell(null)}
+        onPointerMove={e => { if (active && !lift.current) preview(fromBoard(e)); }}
+        onPointerOut={clear}
         onClick={handleClick}
       >
-        <boxGeometry args={[PLOT_GRID_SIZE, 0.64, PLOT_GRID_SIZE]} />
+        <boxGeometry args={[reach, 0.64, reach]} />
         <meshBasicMaterial colorWrite={false} depthWrite={false} />
       </mesh>
 
@@ -227,19 +236,19 @@ function PlotBaseplate({
         />
       )}
 
-      {showFreeRemixCursor && selectedBrickKind && hoverCell && (
+      {showFreeRemixCursor && selectedBrickKind && hover && (
         <>
-          <DecorationHand slot={slot} pose={pose} grid={hoverCell} kind={selectedBrickKind} lift={lift}
+          <DecorationHand slot={slot} pose={pose} grid={hover.grid} kind={selectedBrickKind} lift={lift}
             color={selectedColorVariant} rotation={selectedRotation} night={isNight} />
-          {overSnow && (
+          {hover.inside && (
             <BrickMesh
               brickKind={selectedBrickKind}
-              grid={hoverCell}
+              grid={hover.grid}
               rotation={selectedRotation}
               colorVariant={selectedColorVariant}
               layer={BRICK_CATALOG_BY_KIND[selectedBrickKind].defaultLayer}
               isNight={isNight}
-              ghostMode="valid"
+              ghostMode={hover.blocked ? 'blocked' : 'valid'}
             />
           )}
         </>
@@ -386,6 +395,8 @@ export function PlotScene({
         })}
 
       <PlotBaseplate
+        placedBricks={placedBricks}
+        roofLifted={roofLifted}
         decorationDrag={decorationDrag}
         slot={viewerSlot}
         pose={grips[viewerSlot]}
@@ -399,12 +410,12 @@ export function PlotScene({
         selectedRotation={selectedRotation}
         selectedColorVariant={selectedColorVariant}
         onHoverCell={onCursorMove}
-        onClickCell={(grid) => {
+        onClickCell={(spot) => {
           if (isReplaying) return;
           if (toolMode === 'ping') {
-            onDropSpotPing(grid, null);
+            onDropSpotPing(spot.grid, null);
           } else if (mode === 'free_remix' && toolMode === 'build' && selectedBrickKind) {
-            onPlaceFreeRemixBrick(grid);
+            onPlaceFreeRemixBrick(spot);
           }
         }}
       />
