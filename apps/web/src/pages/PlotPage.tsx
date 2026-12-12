@@ -97,10 +97,17 @@ export function PlotPage({
     }, 1400);
   }, []);
 
-  const markBrickJustPlaced = useCallback((brickId: string) => {
-    // The HTTP response and live echo describe the same placement.
+  // The HTTP response can arrive long after the live animation has finished.
+  // A replay is a new viewing, so let it play the same sequence numbers again.
+  const seenPlacements = useRef(new Set<number>());
+  const markBrickJustPlaced = useCallback((brick: PlacedBrick, replay = false) => {
+    if (!replay) {
+      if (seenPlacements.current.has(brick.placedAtSeq)) return;
+      seenPlacements.current.add(brick.placedAtSeq);
+    }
+    const { brickId } = brick;
     const now = performance.now();
-    setJustPlacedMap((prev) => prev[brickId] === undefined ? { ...prev, [brickId]: now } : prev);
+    setJustPlacedMap((prev) => ({ ...prev, [brickId]: now }));
     setTimeout(() => {
       setJustPlacedMap((prev) => {
         if (prev[brickId] !== now) return prev;
@@ -258,7 +265,7 @@ export function PlotPage({
         setReplayStepIndex(idx);
 
         if (ev.kind === 'brick_placed') {
-          markBrickJustPlaced(ev.brick.brickId);
+          markBrickJustPlaced(ev.brick, true);
         } else if (ev.kind === 'surprise_placed') {
           cozyAudio.playUnwrapSparkle();
           addBurst({ kind: 'sparkle', position: [0, 3.2, 0] });
@@ -323,7 +330,7 @@ export function PlotPage({
             setPlot((prev) => prev && prev.latestSeq > msg.plot.latestSeq ? prev : msg.plot);
             for (const ev of msg.events) {
               if (ev.kind === 'brick_placed') {
-                markBrickJustPlaced(ev.brick.brickId);
+                markBrickJustPlaced(ev.brick);
               } else if (ev.actorSlot !== viewerSlot &&
                 (ev.kind === 'surprise_placed' || ev.kind === 'surprise_unwrapped')) {
                 cozyAudio.playUnwrapSparkle();
@@ -426,7 +433,7 @@ export function PlotPage({
         setPlot((prev) => prev && prev.latestSeq > res.plot.latestSeq ? prev : res.plot);
         for (const ev of res.emittedEvents) {
           if (ev.kind === 'brick_placed') {
-            markBrickJustPlaced(ev.brick.brickId);
+            markBrickJustPlaced(ev.brick);
           }
         }
         return { ok: true };
