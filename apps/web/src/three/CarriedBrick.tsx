@@ -1,9 +1,9 @@
 import type { PartnerGrip } from '../lib/usePartnerHand';
 import { useEffect, useMemo, useRef, type MutableRefObject } from 'react';
-import { useFrame } from '@react-three/fiber';
+import { useFrame, type RootState } from '@react-three/fiber';
 import { Box3, Group, MathUtils, Vector3 } from 'three';
 import {
-  BRICK_CATALOG_BY_KIND, getRotatedFootprint, type BlueprintTarget, type BrickKind,
+  BRICK_CATALOG_BY_KIND, getRotatedFootprint, type BlueprintTarget, type BrickCarry, type BrickKind,
   type BuilderSlot, type GridCoord, type RotationDeg,
 } from '@gingerbread/domain';
 import { cozyAudio } from '../lib/audio';
@@ -23,6 +23,28 @@ export type Hand = MutableRefObject<{
   releasedAt: number | null;
   aligned: boolean;
 } | null>;
+
+function projectTouch(point: Vector3, { camera, size }: Pick<RootState, 'camera' | 'size'>,
+  pointer: NonNullable<Hand['current']>, bounds?: Box3, lift = 0) {
+  const y = Math.min(pointer.y - 42, pointer.bookTop);
+  const edge = 1 - (pointer.bookTop - size.top - 10) * 2 / size.height;
+  carryPoint(point, camera,
+    (pointer.x - size.left) * 2 / size.width - 1,
+    1 - (y - size.top) * 2 / size.height, bounds, edge, lift,
+  );
+}
+
+// Start on the actual touch, before the new mesh exists. Only share its 3D position.
+export function firstTouch(scene: RootState, target: BlueprintTarget, pointer: Hand['current']): BrickCarry {
+  if (!pointer || target.brickKind === 'heart_left' || target.brickKind === 'heart_right') {
+    return { grip: 'held', points: [] };
+  }
+  const { footprint } = BRICK_CATALOG_BY_KIND[target.brickKind];
+  const point = new Vector3(...gridToWorldCenter(target.grid, footprint, target.requiredRotation));
+  point.y += HOVER_HEIGHT;
+  projectTouch(point, scene, pointer);
+  return { grip: 'drag', points: [point.toArray()] };
+}
 
 export function CarriedBrick({ hand, target, isNight, onCarry, remote, name, pose }: {
   hand?: Hand;
@@ -75,12 +97,7 @@ export function CarriedBrick({ hand, target, isNight, onCarry, remote, name, pos
       tilt = 1;
     } else if (pointer && down && !aligned) {
       const lift = still ? 1 : 1 - (1 - Math.min(1, (now - pointer.pickedAt) / 115)) ** 3;
-      const y = Math.min(pointer.y - 42, pointer.bookTop);
-      const edge = 1 - (pointer.bookTop - size.top - 10) * 2 / size.height;
-      carryPoint(desired, camera,
-        (pointer.x - size.left) * 2 / size.width - 1,
-        1 - (y - size.top) * 2 / size.height, bounds, edge, lift,
-      );
+      projectTouch(desired, { camera, size }, pointer, bounds, lift);
       tilt = lift;
     } else if (!aligned) {
       holdAboveBook(desired, camera, side, size.width, size.height);

@@ -24,7 +24,7 @@ import {
 import { getPixelTexture } from '../lib/pixelTextures';
 import { HeartWindow } from './HeartWindow';
 import type { useHeartPage } from '../lib/useHeartPage';
-import { CarriedBrick, DecorationHand, type Hand } from './CarriedBrick';
+import { CarriedBrick, DecorationHand, firstTouch, type Hand } from './CarriedBrick';
 import { FloorStuds, SettledStuds } from './StudParts';
 import { groupStuds } from './studGroups';
 import { BrickMesh } from './BrickMesh';
@@ -47,6 +47,7 @@ export type WorkspaceToolMode = 'build' | 'remove' | 'recolor' | 'surprise' | 'p
 
 export interface PlotSceneProps {
   hand: Hand;
+  pickup: React.MutableRefObject<((piece: BlueprintTarget) => ReturnType<typeof firstTouch>) | null>;
   heart: ReturnType<typeof useHeartPage>;
   viewerName: string;
   stage: StageNumber;
@@ -196,6 +197,7 @@ function PlotBaseplate({
 
 export function PlotScene({
   hand,
+  pickup,
   heart,
   viewerName,
   stage,
@@ -281,6 +283,9 @@ export function PlotScene({
 
   return (
     <Canvas
+      onCreated={({ get }) => {
+        pickup.current = piece => firstTouch(get(), piece, hand.current);
+      }}
       shadows
       dpr={[1, 1.6]}
       camera={{ position: [12.5, 11.8, 15.8], fov: 40, near: 0.4, far: 180 }}
