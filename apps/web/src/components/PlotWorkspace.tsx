@@ -26,6 +26,7 @@ import {
 } from '@gingerbread/domain';
 import { cozyAudio } from '../lib/audio';
 import { CanvasErrorBoundary } from './CanvasErrorBoundary';
+import type { Hand } from '../three/CarriedBrick';
 import { PlotScene, type WorkspaceToolMode } from '../three/PlotScene';
 import { gridToWorldCenter, studToWorldCenter } from '../three/coords';
 import type { JuiceBurst } from '../three/BakingJuice';
@@ -117,6 +118,7 @@ export function PlotWorkspace({
   const [trayExpanded, setTrayExpanded] = useState(true);
   const [menuOpen, setMenuOpen] = useState(false);
   const [heldId, setHeldId] = useState<string | null>(null);
+  const hand = useRef<Hand['current']>(null);
   const pending = useRef(false);
   const [customizing, setCustomizing] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
@@ -507,6 +509,7 @@ export function PlotWorkspace({
       <div className="canvas-layer">
         <CanvasErrorBoundary fallbackTitle="Plot 3D Diorama Unavailable">
           <PlotScene
+            hand={hand}
             stage={plot.stage}
             mode={plot.mode}
             viewerSlot={plot.viewerSlot}
@@ -754,6 +757,7 @@ export function PlotWorkspace({
           </div>
         ) : step && toolMode === 'build' ? (
           <BuildingBook
+            hand={hand}
             step={step}
             slot={plot.viewerSlot}
             partner={partner}

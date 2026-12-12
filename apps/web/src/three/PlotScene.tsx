@@ -19,6 +19,7 @@ import {
   type SurpriseAnchor,
 } from '@gingerbread/domain';
 import { getPixelTexture } from '../lib/pixelTextures';
+import { CarriedBrick, type Hand } from './CarriedBrick';
 import { FloorStuds } from './StudParts';
 import { BrickMesh } from './BrickMesh';
 import { Html } from '@react-three/drei';
@@ -38,6 +39,7 @@ import { gridToWorldCenter, studToWorldCenter, worldToGridCell } from './coords'
 export type WorkspaceToolMode = 'build' | 'remove' | 'recolor' | 'surprise' | 'ping';
 
 export interface PlotSceneProps {
+  hand: Hand;
   stage: StageNumber;
   mode: PlotMode;
   viewerSlot: BuilderSlot;
@@ -167,6 +169,7 @@ function PlotBaseplate({
 }
 
 export function PlotScene({
+  hand,
   stage,
   mode,
   viewerSlot,
@@ -318,6 +321,10 @@ export function PlotScene({
         );
       })}
 
+      {guidedTarget && (
+        <CarriedBrick key={guidedTarget.targetId + '-in-hand'} hand={hand} target={guidedTarget}
+          puzzle={Boolean(partnerFit)} isNight={isNight} onPlace={onPlaceGuidedTarget} />
+      )}
       {partnerFit && (
         <Placement
           key={partnerFit.targetId}
