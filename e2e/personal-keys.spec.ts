@@ -154,3 +154,31 @@ test('a one-use link restores a builder on another device without leaking into i
     await fresh.context().close();
   }
 });
+
+test('a fresh visit can resume the latest paired book until this device signs out', async ({ page, browser }) => {
+  const link = await inviteTony(page);
+  const partner = await browser.newPage();
+  try {
+    await partner.goto(link);
+    await partner.getByTestId('join-nickname-input').fill('Mai');
+    await partner.getByTestId('join-claim-btn').click();
+    await expect(page.getByText('Mai live')).toBeVisible();
+    await page.getByTestId('pick-brick').click();
+    await page.getByTestId('place-brick').click();
+    await expect(page.getByTestId('waiting')).toBeVisible();
+    await page.goto('/');
+    await page.getByTestId('resume-house-btn').click({ timeout: 2300 });
+    await expect(page.getByTestId('waiting')).toHaveText(/Mai/);
+    expect(page.url() === link).toBe(true);
+    await page.getByTestId('build-menu').click();
+    await page.getByRole('button', { name: 'My builder key' }).click();
+    await page.getByRole('button', { name: 'Change builder' }).click();
+    await page.getByRole('button', { name: 'Forget me here' }).click();
+    await expect(page.getByRole('status')).toContainText('Both builders');
+    await page.goto('/');
+    await expect(page.getByTestId('start-house-btn')).toBeVisible();
+    await expect(page.getByTestId('resume-house-btn')).toHaveCount(0);
+  } finally {
+    await partner.context().close();
+  }
+});
