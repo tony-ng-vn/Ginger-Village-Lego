@@ -123,3 +123,23 @@ Check screenshots of the title, the little red hat, the snow on the invitation, 
 Run both the Chrome and WebKit scenarios.
 A high score at the encoded size cannot tell you how the browser will resample snowflakes when the width changes again.
 In particular, a 432 pixel invitation lost detail on a 389 pixel card, so the card uses a 768 pixel copy and keeps the original for dense screens.
+
+## Measuring saves on the server
+
+Run `NBR_STORAGE=1 pnpm bench bench-results/objects.json hosted build 115` and then `pnpm bench:report bench-results/objects.json`.
+Use `relay` for a pair with no direct link.
+The socket version keeps rooms in a Durable Object and does not use this storage path.
+
+The local worker counts room object bodies at the R2 binding.
+The proxy removes the measurement header before returning each response to the browser.
+The report keeps those counters separate from browser traffic.
+
+- `gets` counts lookups, including conditional reads that return no body.
+- `bodies` and `readBytes` count only returned room bodies.
+- `attempts` and `attemptedBytes` include writes that lost a race and had to retry.
+- `writes` and `writtenBytes` count successful writes and the stored sizes reported by R2.
+
+Add `readBytes` to `writtenBytes` for the data in the completed reads and writes.
+Do not add `attemptedBytes` again.
+The meter does not see the provider's internal protocol, headers, replication, D1 queries or uploaded photos.
+For timing comparisons, keep metering off because counting a string write requires an extra encoding pass.
