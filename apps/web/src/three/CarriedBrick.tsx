@@ -1,6 +1,6 @@
 import { useMemo, useRef, type MutableRefObject } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { Group, Vector3 } from 'three';
+import { Box3, Group, Vector3 } from 'three';
 import { BRICK_CATALOG_BY_KIND, type BlueprintTarget } from '@gingerbread/domain';
 import { HOVER_HEIGHT } from '../lib/brickFeedback';
 import { BrickMesh } from './BrickMesh';
@@ -29,12 +29,15 @@ export function CarriedBrick({ hand, target, puzzle, isNight, onPlace }: {
   const origin = useMemo(() => new Vector3(...gridToWorldCenter(
     target.grid, footprint, target.requiredRotation,
   )), [target, footprint]);
+  const bounds = useMemo(() => new Box3(), []);
   const desired = useMemo(() => new Vector3(), []);
   const inverted = useMemo(() => origin.clone().negate(), [origin]);
 
   useFrame(({ camera, size }, delta) => {
     const group = ref.current;
     if (!group) return;
+    // Measure the actual model once, including parts that hang below the stud grid.
+    if (bounds.isEmpty()) bounds.setFromObject(group).translate(inverted).expandByScalar(0.08);
     const pointer = hand.current;
     const down = pointer?.releasedAt === null;
     // A tap in a puzzle must not give away which socket fits.
@@ -50,13 +53,14 @@ export function CarriedBrick({ hand, target, puzzle, isNight, onPlace }: {
     if (pointer && !pointer.aligned && (down || !still)) {
       // Keep the piece clear of the page even when the player holds still.
       const lift = still ? 1 : 1 - (1 - Math.min(1, (now - pointer.pickedAt) / 115)) ** 3;
-      const y = Math.min(pointer.y - 42, pointer.bookTop - 46 * lift);
+      const y = Math.min(pointer.y - 42, pointer.bookTop);
+      const edge = 1 - (pointer.bookTop - size.top - 10) * 2 / size.height;
       const t = pointer.releasedAt === null ? 0 : Math.min(1, (now - pointer.releasedAt) / 260);
       const travel = t * t * (3 - 2 * t);
       if (travel < 1) {
         carryPoint(desired, camera,
           (pointer.x - size.left) * 2 / size.width - 1,
-          1 - (y - size.top) * 2 / size.height,
+          1 - (y - size.top) * 2 / size.height, bounds, edge, lift,
         );
         desired.lerp(origin, travel);
         desired.y += travel * HOVER_HEIGHT + Math.sin(travel * Math.PI) * 0.82;
