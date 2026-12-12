@@ -7,7 +7,7 @@ import {
   TubeGeometry, Vector2, Vector3,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { builderReactionAge, type BuilderReaction } from './builderReaction';
+import { builderReactionAge, reactionOffset, type BuilderReaction } from './builderReaction';
 import { clay, paint } from './miniatures';
 
 const { smoothstep } = MathUtils;
@@ -100,6 +100,7 @@ export function BuilderReactionEffect({ reaction, body, motion, side, still }: {
   still: boolean;
 }) {
   const anchor = useRef<Group>(null!);
+  const edge = useRef(new Vector3());
   const pieces = useRef<Group>(null!);
   const { emote } = reaction;
 
@@ -118,14 +119,21 @@ export function BuilderReactionEffect({ reaction, body, motion, side, still }: {
     const { across, height } = anchors[emote];
     const rise = emote === 'heart' ? .76 * smoothstep(t, .12, 2.73) : .16 * smoothstep(t, 0, .46);
     const wave = still ? 0 : Math.sin(t * 4.6);
-    const x = side * (across + .045 * wave);
+    const tip = edge.current.copy(root.position);
+    tip.y += (height + rise) * root.scale.y;
+    tip.applyMatrix4(camera.matrixWorldInverse);
+    // Leave room for the arc and the moving mitten beside the prop.
+    tip.x += side * (across + .94) * root.scale.x;
     const z = .59;
+    tip.z += z * root.scale.z;
+    const offset = reactionOffset(side, tip.applyMatrix4(camera.projectionMatrix).x);
+    const x = offset.direction * (across + .045 * wave);
     const dx = camera.position.x - root.position.x;
     const dz = camera.position.z - root.position.z;
     const yaw = Math.atan2(dx, dz) - root.rotation.y;
     const cos = Math.cos(yaw);
     const sin = Math.sin(yaw);
-    prop.position.set(x * cos + z * sin, height + rise, z * cos - x * sin);
+    prop.position.set(x * cos + z * sin, height + rise + offset.lift, z * cos - x * sin);
     const slant = emote === 'cocoa' ? 0 : .31;
     prop.rotation.set(-slant, yaw + .3 * wave, -side * (.12 + .11 * wave), 'YXZ');
     prop.scale.setScalar(reveal);

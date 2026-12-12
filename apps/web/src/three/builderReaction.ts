@@ -20,6 +20,12 @@ export function builderReactionAge(reaction: BuilderReaction, now: number) {
   return elapsed >= 0 && elapsed < reactionDurationMs ? elapsed / 1000 : undefined;
 }
 
+// A walking builder can cross the frame edge mid-gesture. Arc over the hat on the way in.
+export function reactionOffset(side: number, projectedEdge: number) {
+  const turn = smoothstep(projectedEdge * side, .72, 1);
+  return { direction: side * (1 - 2 * turn), lift: 1.65 * 4 * turn * (1 - turn) };
+}
+
 function arc(age: number, start: number, end: number) {
   const progress = clamp((age - start) / (end - start), 0, 1);
   return 4 * progress * (1 - progress);
