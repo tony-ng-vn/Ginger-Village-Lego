@@ -171,6 +171,12 @@ export function PlotWorkspace({
     if (!held) onCursorMove?.({ brickKind: null, grid: null, rotation: 0, targetId: null });
   }, [held, heldId, onCursorMove]);
 
+  const shareCell = useCallback((grid: GridCoord | null) => {
+    const decorating = customizing && toolMode === 'build' && grid;
+    onCursorMove?.({ brickKind: decorating ? selectedBrickKind : null, grid, rotation: selectedRotation,
+      targetId: null, colorVariant: decorating ? selectedColorVariant : undefined });
+  }, [customizing, toolMode, selectedBrickKind, selectedRotation, selectedColorVariant, onCursorMove]);
+
   // Update color variant default when switching brick kind
   const handleSelectBrickKind = useCallback(
     (kind: BrickKind) => {
@@ -570,10 +576,7 @@ export function PlotWorkspace({
               showToast('Dropped a candy-cane Spot Ping!');
               setToolMode('build');
             }}
-            onCursorMove={(grid, targetId) => {
-              onCursorMove?.({ brickKind: selectedBrickKind, grid, rotation: selectedRotation,
-                targetId, colorVariant: selectedColorVariant });
-            }}
+            onCursorMove={shareCell}
           />
         </CanvasErrorBoundary>
       </div>

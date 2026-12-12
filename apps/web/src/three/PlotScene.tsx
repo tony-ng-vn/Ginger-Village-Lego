@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Vector3 } from 'three';
+import type { GripPose } from './handMotion';
 import type { ShareCarry } from './useHandMotion';
 import { Canvas, type ThreeEvent } from '@react-three/fiber';
 import {
@@ -23,7 +24,7 @@ import {
 import { getPixelTexture } from '../lib/pixelTextures';
 import { HeartWindow } from './HeartWindow';
 import type { useHeartPage } from '../lib/useHeartPage';
-import { CarriedBrick, type Hand } from './CarriedBrick';
+import { CarriedBrick, DecorationHand, type Hand } from './CarriedBrick';
 import { FloorStuds, SettledStuds } from './StudParts';
 import { groupStuds } from './studGroups';
 import { BrickMesh } from './BrickMesh';
@@ -74,7 +75,7 @@ export interface PlotSceneProps {
   onSelectSurprise: (surprise: ProjectedSurprise) => void;
   onSelectSurpriseAnchor: (anchor: SurpriseAnchor) => void;
   onDropSpotPing: (grid: GridCoord, targetId: string | null) => void;
-  onCursorMove?: (grid: GridCoord | null, targetId: string | null) => void;
+  onCursorMove: (grid: GridCoord | null) => void;
   guidedTarget: BlueprintTarget | null;
   partnerPiece: BlueprintTarget | null;
   matching: boolean;
@@ -88,6 +89,9 @@ export interface PlotSceneProps {
 }
 
 function PlotBaseplate({
+  slot,
+  pose,
+  pointing,
   isNight,
   showFreeRemixCursor,
   showGrid,
@@ -103,6 +107,9 @@ function PlotBaseplate({
   selectedBrickKind: BrickKind | null;
   selectedRotation: RotationDeg;
   selectedColorVariant: string;
+  slot: BuilderSlot;
+  pose: GripPose;
+  pointing: boolean;
   onHoverCell: (grid: GridCoord | null) => void;
   onClickCell: (grid: GridCoord) => void;
 }) {
@@ -112,16 +119,24 @@ function PlotBaseplate({
   );
   const [hoverCell, setHoverCell] = useState<GridCoord | null>(null);
 
+  const active = showFreeRemixCursor || pointing;
+  useEffect(() => {
+    if (active) onHoverCell(hoverCell);
+    else setHoverCell(null);
+  }, [active, hoverCell, onHoverCell]);
+  useEffect(() => {
+    if (active) return () => onHoverCell(null);
+  }, [active, onHoverCell]);
+
   const handlePointerMove = (e: ThreeEvent<PointerEvent>) => {
     const { x, z } = worldToGridCell(e.point.x, e.point.z);
-    const next: GridCoord = { x, y: 0, z };
-    if (showFreeRemixCursor) setHoverCell(next);
-    onHoverCell(next);
+    if (active && (x !== hoverCell?.x || z !== hoverCell?.z)) setHoverCell({ x, y: 0, z });
   };
 
   const handleClick = (e: ThreeEvent<MouseEvent>) => {
     e.stopPropagation();
     const { x, z } = worldToGridCell(e.point.x, e.point.z);
+    setHoverCell(null);
     onClickCell({ x, y: 0, z });
   };
 
@@ -132,10 +147,7 @@ function PlotBaseplate({
         position={[0, -0.32, 0]}
         receiveShadow
         onPointerMove={handlePointerMove}
-        onPointerOut={() => {
-          setHoverCell(null);
-          onHoverCell(null);
-        }}
+        onPointerOut={() => setHoverCell(null)}
         onClick={handleClick}
       >
         <boxGeometry args={[PLOT_GRID_SIZE, 0.64, PLOT_GRID_SIZE]} />
@@ -165,15 +177,19 @@ function PlotBaseplate({
 
       {/* Free Remix live placement ghost on baseplate */}
       {showFreeRemixCursor && selectedBrickKind && hoverCell && (
-        <BrickMesh
-          brickKind={selectedBrickKind}
-          grid={hoverCell}
-          rotation={selectedRotation}
-          colorVariant={selectedColorVariant}
-          layer={BRICK_CATALOG_BY_KIND[selectedBrickKind].defaultLayer}
-          isNight={isNight}
-          ghostMode="valid"
-        />
+        <>
+          <DecorationHand slot={slot} pose={pose} grid={hoverCell} kind={selectedBrickKind}
+            color={selectedColorVariant} rotation={selectedRotation} night={isNight} />
+          <BrickMesh
+            brickKind={selectedBrickKind}
+            grid={hoverCell}
+            rotation={selectedRotation}
+            colorVariant={selectedColorVariant}
+            layer={BRICK_CATALOG_BY_KIND[selectedBrickKind].defaultLayer}
+            isNight={isNight}
+            ghostMode="valid"
+          />
+        </>
       )}
     </group>
   );
@@ -288,6 +304,9 @@ export function PlotScene({
       />
 
       <PlotBaseplate
+        slot={viewerSlot}
+        pose={grips[viewerSlot]}
+        pointing={!isReplaying && toolMode === 'ping'}
         isNight={isNight}
         showGrid={mode === 'guided' || Boolean(selectedBrickKind)}
         showFreeRemixCursor={
@@ -296,11 +315,7 @@ export function PlotScene({
         selectedBrickKind={selectedBrickKind}
         selectedRotation={selectedRotation}
         selectedColorVariant={selectedColorVariant}
-        onHoverCell={(grid) => {
-          if (onCursorMove && (mode === 'free_remix' || toolMode === 'ping')) {
-            onCursorMove(grid, null);
-          }
-        }}
+        onHoverCell={onCursorMove}
         onClickCell={(grid) => {
           if (isReplaying) return;
           if (toolMode === 'ping') {
@@ -329,8 +344,8 @@ export function PlotScene({
             isNight={half || pane ? windowLit : isNight}
             roofLifted={roofLifted}
             justPlacedAt={half && brick.targetId ? undefined : justPlacedMap[brick.brickId]}
-            grip={!isReplaying && !half && brick.targetId && justPlacedMap[brick.brickId] !== undefined
-              ? { pose: grips[brick.placedBy], slot: brick.placedBy, targetId: brick.targetId,
+            grip={!isReplaying && !(half && brick.targetId) && justPlacedMap[brick.brickId] !== undefined
+              ? { pose: grips[brick.placedBy], slot: brick.placedBy, targetId: brick.targetId ?? brick.brickKind,
                   partner: brick.placedBy !== viewerSlot }
               : undefined}
             onContact={() => onContact(brick)}
@@ -429,7 +444,12 @@ export function PlotScene({
         })}
 
       {/* Live Partner Presence: Floating Mittens, Spot Pings, & Emotes */}
-      {partnerCursor && !heart.frame && !partnerCursor.targetId && (
+      {mode === 'free_remix' && partnerCursor?.grid && !partnerCursor.targetId && partnerCursor.brickKind && (
+        <DecorationHand slot={partnerCursor.slot} pose={grips[partnerCursor.slot]} grid={partnerCursor.grid}
+          kind={partnerCursor.brickKind} color={partnerCursor.colorVariant}
+          rotation={partnerCursor.rotation} night={isNight} name={partnerName} />
+      )}
+      {partnerCursor && !heart.frame && !partnerCursor.targetId && !partnerCursor.brickKind && (
         <PartnerMittens cursor={partnerCursor} partnerName={partnerName} activeEmotes={activeEmotes} />
       )}
       {activePings.map((ping) => (

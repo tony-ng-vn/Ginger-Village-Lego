@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, type MutableRefObject } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Box3, Group, MathUtils, Vector3 } from 'three';
 import {
-  BRICK_CATALOG_BY_KIND, getRotatedFootprint, type BlueprintTarget, type BrickCarry,
+  BRICK_CATALOG_BY_KIND, getRotatedFootprint, type BlueprintTarget, type BrickCarry, type BrickKind,
+  type BuilderSlot, type GridCoord, type RotationDeg,
 } from '@gingerbread/domain';
 import { cozyAudio } from '../lib/audio';
 import { HOVER_HEIGHT } from '../lib/brickFeedback';
@@ -120,6 +121,49 @@ export function CarriedBrick({ hand, target, puzzle, isNight, onPlace, onCarry, 
           })} />
       </group>
       <HandGrip slot={target.kit} width={w} height={h} name={name} grip={remote?.grip ?? 'held'} />
+    </group>
+  );
+}
+
+// Decorations have no book target. Both builders see the selected model move between cells.
+export function DecorationHand({ slot, kind, grid, rotation, color, night, pose, name }: {
+  slot: BuilderSlot;
+  kind: BrickKind;
+  grid: GridCoord;
+  rotation: RotationDeg;
+  color?: string;
+  night: boolean;
+  pose: GripPose;
+  name?: string;
+}) {
+  const ref = useRef<Group>(null);
+  const still = useReducedMotion();
+  const def = BRICK_CATALOG_BY_KIND[kind];
+  const { w, h, d } = getRotatedFootprint(def.footprint, rotation);
+  const origin = useMemo(() => new Vector3(...gridToWorldCenter(grid, def.footprint, rotation)),
+    [def, grid, rotation]);
+  const start = useRef(origin.clone());
+  const desired = useMemo(() => origin.clone().add(new Vector3(0, HOVER_HEIGHT, 0)), [origin]);
+
+  useEffect(() => {
+    cozyAudio.playContact('pickup', w * d, Boolean(name));
+  }, [kind, name, w, d]);
+
+  useFrame((_, delta) => {
+    if (!ref.current) return;
+    ref.current.position.lerp(desired, still ? 1 : 1 - Math.exp(-delta * 32));
+    pose.position.copy(ref.current.position);
+    pose.targetId = kind;
+    pose.time = performance.now();
+  });
+
+  return (
+    <group ref={ref} position={start.current}>
+      <group position={[-origin.x, -origin.y, -origin.z]}>
+        <BrickMesh brickKind={kind} layer={def.defaultLayer} grid={grid}
+          rotation={rotation} colorVariant={color ?? def.defaultColorVariant} isNight={night} />
+      </group>
+      <HandGrip slot={slot} width={w} height={h} name={name} grip="decorating" />
     </group>
   );
 }

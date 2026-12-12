@@ -32,7 +32,7 @@ export function HandGrip({ slot, width, height, name, grip }: {
   width: number;
   height: number;
   name?: string;
-  grip?: BrickCarry['grip'];
+  grip?: BrickCarry['grip'] | 'decorating';
 }) {
   const side = slot === 'A' ? -1 : 1;
   const x = side * (width / 2 + 0.28);
