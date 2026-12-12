@@ -41,8 +41,8 @@ export function mill(m: Model) {
   s.drum(ink, -1.7, 10.69, 0, 3.04, 1.2, 2.1, 12);
   s.drum(teal, -1.7, 11.85, 0, 2.1, 1.2, 0.28, 12);
   s.ball(gold, -1.7, 12.57, 0, 0.32);
-  s.rod(dark, [-1.7, 9.73, 0.6], [-1.7, 9.73, 4.78], 0.38);
-  m.pivot = [-1.7, 9.73, 4.79];
+  s.rod(dark, [-1.7, 10.35, 0.6], [-1.7, 10.35, 4.78], 0.38);
+  m.pivot = [-1.7, 10.35, 4.79];
   m.motion = 'sails';
   for (let i = 0; i < 4; i++) {
     const a = (i * tau) / 4 + 0.63;
@@ -60,25 +60,25 @@ export function mill(m: Model) {
 
 export function clock(m: Model) {
   const { fixed: s, moving } = m;
-  const x = -2.64;
+  const x = -3.68;
   s.block(brass, x, 6, 0, 3.82, 10, 4);
-  s.block(ink, x, 9.49, 1.28, 4.1, 4, 3.85);
-  for (const side of [-1, 1]) s.block(gold, x + side * 1.93, 8.47, 3.15, 0.16, 5.74, 0.25);
-  for (const y of [7.5, 11.47]) s.block(gold, x, y, 1.3, 4.5, 0.32, 4.25);
-  s.ball(cream, x, 9.47, 3.24, 1.78, 1.78, 0.14);
-  s.ring(brass, x, 9.47, 3.39, 1.77, 0.15, false);
+  s.block(ink, x, 9.49, 2.33, 4.1, 4, 3.85);
+  for (const side of [-1, 1]) s.block(gold, x + side * 1.93, 8.47, 4.2, 0.16, 5.74, 0.25);
+  for (const y of [7.5, 11.47]) s.block(gold, x, y, 2.35, 4.5, 0.32, 4.25);
+  s.ball(cream, x, 9.47, 4.29, 1.78, 1.78, 0.14);
+  s.ring(brass, x, 9.47, 4.44, 1.77, 0.15, false);
   for (let i = 0; i < 12; i++) {
     const a = (i * tau) / 12;
-    s.block(ink, x + Math.cos(a) * 1.44, 9.47 + Math.sin(a) * 1.44, 3.43, i % 3 ? 0.2 : 0.41, 0.1, 0.09, a);
+    s.block(ink, x + Math.cos(a) * 1.44, 9.47 + Math.sin(a) * 1.44, 4.48, i % 3 ? 0.2 : 0.41, 0.1, 0.09, a);
   }
-  m.pivot = [x, 9.47, 3.5];
+  m.pivot = [x, 9.47, 4.55];
   m.motion = 'hands';
   moving.rod(ink, [0, 0, 0], [0, 1.31, 0], 0.085, 0.04);
   moving.rod(ink, [0, 0, 0], [-0.78, 0.47, 0], 0.104, 0.052);
   moving.ball(red, 0, 0, 0.05, 0.18);
-  s.drum(teal, x, 12.13, 1.3, 2.94, 1.14, 1.24, 4);
-  s.drum(ink, x, 13.71, 1.3, 1.26, 2.05, 0.08, 4);
-  s.ball(gold, x, 14.81, 1.3, 0.19);
+  s.drum(teal, x, 12.13, 2.35, 2.94, 1.14, 1.24, 4);
+  s.drum(ink, x, 13.71, 2.35, 1.26, 2.05, 0.08, 4);
+  s.ball(gold, x, 14.81, 2.35, 0.19);
 }
 
 export function keep({ fixed: s }: Model) {

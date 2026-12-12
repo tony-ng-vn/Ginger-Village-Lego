@@ -66,7 +66,7 @@ function cap(s: Parts, x: number, y: number, z: number, r: number) {
 
 export function mushroom({ fixed: s }: Model) {
   s.drum(cream, 0, 3.78, -1.23, 5.22, 7.45, 4.3);
-  cap(s, 0, 7.78, 0, 6.79);
+  cap(s, 0, 8.61, -0.95, 6.79);
   for (const a of [-1, 1]) {
     const x = 5.36 * a,
       z = 3.51;
@@ -195,7 +195,7 @@ export function oak(m: Model) {
     s.ball(
       i % 3 === 0 ? '#96b627' : i % 2 ? '#33743c' : '#508a23',
       Math.cos(a) * 4.16,
-      8.98 + Math.sin(3 * a) * 0.78,
+      9.83 + Math.sin(3 * a) * 0.69,
       Math.sin(a) * 3.15,
       2.44,
       2.1,
