@@ -261,7 +261,7 @@ export function PlotScene({
       <BookCamera section={mode === 'free_remix' ? 5 : stage} rear={rear} />
       <WinterClearing
         paired={paired}
-        indoors={stage <= 2}
+        beforeGarden={stage <= 3 && mode === 'guided'}
         isNight={isNight}
         finished={mode === 'free_remix'}
       />

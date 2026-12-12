@@ -120,19 +120,22 @@ function Builder({
   side,
   finished,
   cover,
-  indoors,
+  beforeGarden,
 }: {
   side: number;
   finished: boolean;
   cover: boolean;
-  indoors: boolean;
+  beforeGarden: boolean;
 }) {
   const body = useRef<THREE.Group>(null);
   const left = useRef<THREE.Group>(null);
   const right = useRef<THREE.Group>(null);
   const elapsed = useRef(0);
   const scarf = side < 0 ? scarlet : '#097b78';
-  const start = cover ? 1.37 : indoors ? 2.65 : 4.7;
+  const wide = useThree(state => state.size.width >= state.size.height * 1.22);
+  const beside = wide && beforeGarden && !cover;
+  const start = cover ? 1.37 : beside ? 6.65 : beforeGarden ? 2.65 : 4.7;
+  const front = cover ? 1.5 : beside ? -side * 2.1 : beforeGarden ? 5.05 : 6.95;
   const reduced = useMemo(() => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches, []);
 
   useFrame(({ gl }, dt) => {
@@ -149,7 +152,7 @@ function Builder({
   return (
     <group
       ref={body}
-      position={[side * start, cover ? 0.14 : 0.04, cover ? 1.5 : indoors ? 5.05 : 6.95]}
+      position={[side * start, cover ? 0.14 : 0.04, front]}
       rotation={[0, -side * (cover ? 0.29 : 0.55), 0]}
       scale={cover ? 1.85 : 1}
     >
@@ -236,13 +239,13 @@ export function WinterClearing({
   cover = false,
   finished = false,
   paired = false,
-  indoors = false,
+  beforeGarden = false,
   isNight,
 }: {
   cover?: boolean;
   finished?: boolean;
   paired?: boolean;
-  indoors?: boolean;
+  beforeGarden?: boolean;
   isNight: boolean;
 }) {
   return (
@@ -264,7 +267,7 @@ export function WinterClearing({
           {!cover && <Lamp x={9.35 * side} z={4.5} />}
           {!cover && <Lamp x={7.3 * side} z={-9.2} />}
           {(side < 0 || paired) && (
-            <Builder side={side} cover={cover} finished={finished} indoors={indoors} />
+            <Builder side={side} cover={cover} finished={finished} beforeGarden={beforeGarden} />
           )}
         </group>
       ))}
@@ -276,13 +279,13 @@ export function WinterClearing({
 export function BookCamera({ section, rear = false }: { section: number; rear?: boolean }) {
   const { camera, size } = useThree();
   const cover = section === 0;
-  const height = cover ? 2.12 : section === 1 ? 0.65 : section === 2 ? 1.85 : section === 3 ? 5.3 : 2.62;
+  const height = cover ? 2.12 : section === 1 ? 0.65 : section === 2 ? 1.85 : section === 3 ? 4.35 : 2.62;
   const aspect = size.width / size.height;
   const distance = cover
     ? Math.max(16.5, 10.4 / aspect)
     : Math.max(
-        section === 1 ? 17 : section < 4 ? 19 : 29,
-        (section <= 2 ? 15 : section === 3 ? 17 : 23.5) / aspect,
+        section === 1 ? 17 : section === 2 ? 19 : section === 3 ? 22 : 29,
+        (section <= 2 ? 15 : section === 3 ? 19 : 23.5) / aspect,
         (section > 3 ? 20 : 11) / (1 - Math.min(0.54, (size.height <= 560 ? 135 : 232) / size.height)),
       );
   useLayoutEffect(() => {
