@@ -26,4 +26,5 @@ Thumbs.db
 # Test artifacts
 coverage/
 playwright-report/
+bench-results/
 test-results/

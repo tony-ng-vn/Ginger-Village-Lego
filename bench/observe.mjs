@@ -1,0 +1,89 @@
+// Installed by the runner before the production bundle. There is no benchmark branch in the game.
+export function observe({ relay }) {
+  const metrics = window.readTable = {
+    events: [], frames: [], tasks: [], heap: [], sent: 0, direct: false, lost: 0,
+  };
+  if (relay) Object.defineProperty(window, 'RTCPeerConnection', { value: undefined });
+  if (window.RTCDataChannel) {
+    const send = RTCDataChannel.prototype.send;
+    RTCDataChannel.prototype.send = function (value) {
+      const result = send.call(this, value);
+      metrics.direct = true;
+      metrics.sent += typeof value === 'string' ? new TextEncoder().encode(value).length : value.byteLength;
+      return result;
+    };
+  }
+  if (PerformanceObserver.supportedEntryTypes.includes('longtask')) {
+    new PerformanceObserver(list => {
+      for (const entry of list.getEntries()) metrics.tasks.push([entry.startTime, entry.duration]);
+    }).observe({ type: 'longtask' });
+  }
+  const mark = name => metrics.events.push([name, performance.now()]);
+  document.addEventListener('webglcontextlost', () => metrics.lost++, true);
+  for (const event of ['pointerdown', 'click']) {
+    document.addEventListener(event, e => {
+      const id = e.target.closest('[data-testid]')?.dataset.testid;
+      if (id) mark(event + ':' + id);
+    }, true);
+  }
+  const states = {
+    pick: '[data-testid="pick-brick"]', place: '[data-testid="place-brick"]',
+    hand: '[data-holding="true"]', live: '[data-connection="live"]',
+    finish: '[data-testid="lights-on-finale-banner"]',
+    cover: '[data-testid="clearing"]', game: '[data-testid="plot-workspace"]',
+    plans: '.album-index', town: '.town-map', village: '[data-testid="focused-house-title"]',
+  };
+  const seen = new Set();
+  new MutationObserver(() => {
+    for (const [name, selector] of Object.entries(states)) {
+      const shown = !!document.querySelector(selector);
+      if (shown === seen.has(name)) continue;
+      mark(shown ? name : 'end:' + name);
+      if (shown) seen.add(name);
+      else seen.delete(name);
+    }
+  }).observe(document, { subtree: true, childList: true, attributes: true,
+    attributeFilter: ['data-holding', 'data-connection'] });
+
+  let calls = 0;
+  let triangles = 0;
+  let previous = 0;
+  for (const method of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) {
+    const gl = window.WebGL2RenderingContext?.prototype;
+    if (!gl) break;
+    const draw = gl[method];
+    gl[method] = function (...args) {
+      if (this.canvas.isConnected) {
+        calls++;
+        if (args[0] === this.TRIANGLES) {
+          triangles += (method.includes('Elements') ? args[1] : args[2]) / 3 *
+            (method.endsWith('Instanced') ? args.at(-1) : 1);
+        }
+      }
+      return draw.apply(this, args);
+    };
+  }
+  function frame() {
+    if (calls) {
+      const now = performance.now();
+      metrics.frames.push([now, previous ? now - previous : 0, calls, triangles]);
+      if (performance.memory && metrics.frames.length % 60 === 1) {
+        metrics.heap.push([now, performance.memory.usedJSHeapSize]);
+      }
+      calls = triangles = 0;
+      previous = now;
+    }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+}
+
+export function readPage() {
+  const timing = performance.getEntriesByType('navigation')[0];
+  const canvas = document.querySelector('canvas');
+  return {
+    ...window.readTable, start: performance.timeOrigin, size: canvas && [canvas.width, canvas.height],
+    fcp: performance.getEntriesByName('first-contentful-paint')[0]?.startTime,
+    ttfb: timing.responseStart,
+  };
+}
