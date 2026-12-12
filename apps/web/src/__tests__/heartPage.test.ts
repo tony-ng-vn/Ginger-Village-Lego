@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { RoomClock } from '../lib/roomClock';
 import { act, renderHook } from '@testing-library/react';
 import { CANONICAL_BLUEPRINT, getBuildStep } from '@gingerbread/domain';

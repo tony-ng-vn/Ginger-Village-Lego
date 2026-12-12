@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { createRoot, extend } from '@react-three/fiber';
 import { act } from '@testing-library/react';
 import * as THREE from 'three';

@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { readFileSync } from 'node:fs';
 import { EMOTE_KINDS } from '@gingerbread/domain';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';

@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import * as THREE from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cozyAudio } from '../lib/audio';
