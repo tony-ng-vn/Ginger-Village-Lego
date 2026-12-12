@@ -1,0 +1,257 @@
+import { readFileSync } from 'node:fs';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { recordedTake } from '../lib/brickFeedback';
+
+function recordedBank() {
+  const wav = readFileSync('src/assets/brick-foley.wav');
+  const start = wav.indexOf('data') + 8;
+  const samples = Float32Array.from(
+    { length: wav.readUInt32LE(start - 4) / 2 },
+    (_, frame) => wav.readInt16LE(start + frame * 2) / 32768,
+  );
+  return { sampleRate: wav.readUInt32LE(24), getChannelData: () => samples };
+}
+
+function peak(samples: Float32Array) {
+  let frame = 0;
+  for (let i = 1; i < samples.length; i++) {
+    if (Math.abs(samples[i]!) > Math.abs(samples[frame]!)) frame = i;
+  }
+  return { frame, level: Math.abs(samples[frame]!) };
+}
+
+function audioParam() {
+  return {
+    value: 1,
+    setValueAtTime: vi.fn(),
+    setTargetAtTime: vi.fn(),
+    linearRampToValueAtTime: vi.fn(),
+    exponentialRampToValueAtTime: vi.fn(),
+  };
+}
+
+class TestAudioContext {
+  static latest: TestAudioContext;
+  static initialState: AudioContextState;
+
+  currentTime = 2;
+  state = TestAudioContext.initialState;
+  onstatechange?: () => void;
+  destination = {};
+  decodeAudioData = vi.fn(async () => recordedBank());
+  resume = vi.fn(async () => {});
+  close = vi.fn(async () => {});
+
+  createGain = vi.fn(() => ({
+    context: this,
+    gain: audioParam(),
+    connect: vi.fn((_destination: object) => {}),
+    disconnect: vi.fn(),
+  }));
+
+  createBufferSource = vi.fn(() => ({
+    buffer: null as ReturnType<typeof recordedBank> | null,
+    playbackRate: { value: 1 },
+    connect: vi.fn(),
+    start: vi.fn(),
+  }));
+
+  createOscillator = vi.fn(() => ({
+    frequency: audioParam(),
+    connect: vi.fn(),
+    start: vi.fn(),
+    stop: vi.fn(),
+  }));
+
+  constructor() {
+    TestAudioContext.latest = this;
+  }
+
+  changeState(state: AudioContextState) {
+    this.state = state;
+    this.onstatechange?.();
+  }
+}
+
+class TestOfflineAudioContext {
+  decodeAudioData = async () => recordedBank();
+}
+
+let cozyAudio: (typeof import('../lib/audio'))['cozyAudio'];
+let homeChordMs: number;
+
+beforeEach(async () => {
+  vi.resetModules();
+  TestAudioContext.initialState = 'running';
+  vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
+  vi.stubGlobal('AudioContext', TestAudioContext);
+  vi.stubGlobal('OfflineAudioContext', TestOfflineAudioContext);
+  vi.stubGlobal('fetch', vi.fn(async () => ({
+    ok: true,
+    arrayBuffer: async () => new ArrayBuffer(0),
+  })));
+  ({ cozyAudio, homeChordMs } = await import('../lib/audio'));
+});
+
+it('brings the homecoming back to its opening low C on the window beat', () => {
+  vi.useFakeTimers();
+  cozyAudio.playLightsOnFinale();
+  cozyAudio.playLightsOnFinale();
+  const { createOscillator, currentTime } = TestAudioContext.latest;
+  const opening = createOscillator.mock.results[0]?.value;
+  expect(createOscillator).toHaveBeenCalledTimes(8);
+  expect(opening?.frequency.setValueAtTime).toHaveBeenCalledWith(expect.closeTo(130.81), currentTime);
+
+  vi.advanceTimersByTime(homeChordMs - 1);
+  expect(createOscillator).toHaveBeenCalledTimes(26);
+  vi.advanceTimersByTime(1);
+  const tonic = createOscillator.mock.results[26]?.value;
+  expect(createOscillator).toHaveBeenCalledTimes(36);
+  expect(tonic?.frequency.setValueAtTime).toHaveBeenCalledWith(expect.closeTo(130.81), currentTime);
+  expect(vi.getTimerCount()).toBe(0);
+});
+
+afterEach(() => {
+  cozyAudio.dispose();
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+describe('brick cue playback', () => {
+  it('plays the recorded pick on a phone that only exposes a prefixed offline decoder', async () => {
+    vi.stubGlobal('OfflineAudioContext', undefined);
+    vi.stubGlobal('webkitOfflineAudioContext', TestOfflineAudioContext);
+    await cozyAudio.preload();
+
+    cozyAudio.playContact('pickup', 1);
+    expect(TestAudioContext.latest.createBufferSource).toHaveBeenCalledOnce();
+    const source = TestAudioContext.latest.createBufferSource.mock.results[0]?.value;
+    expect(source?.start).toHaveBeenCalledExactlyOnceWith(0, 0, 0.14);
+    expect(source?.playbackRate.value).toBe(1.04);
+  });
+
+  it('uses the live decoder if the phone has no offline decoder', async () => {
+    vi.stubGlobal('OfflineAudioContext', undefined);
+    cozyAudio.unlock();
+    cozyAudio.playContact('pickup');
+    const ctx = TestAudioContext.latest;
+    await vi.waitFor(() => expect(ctx.createBufferSource).toHaveBeenCalledOnce());
+    expect(ctx.decodeAudioData).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the latest recent pick on resume and skips a pick the builder already released', async () => {
+    vi.useFakeTimers();
+    TestAudioContext.initialState = 'suspended';
+    await cozyAudio.preload();
+
+    cozyAudio.unlock();
+    const ctx = TestAudioContext.latest;
+    expect(ctx.resume).toHaveBeenCalledOnce();
+    cozyAudio.playContact('pickup', 1, { variant: 0 });
+    cozyAudio.playContact('pickup', 1, { variant: 1 });
+    cozyAudio.playContact('pickup', 1, { partner: true });
+    vi.advanceTimersByTime(40);
+    ctx.changeState('running');
+    expect(ctx.createBufferSource).toHaveBeenCalledOnce();
+    expect(ctx.createBufferSource.mock.results[0]?.value.start)
+      .toHaveBeenCalledExactlyOnceWith(0, 0.14, 0.14);
+
+    ctx.changeState('suspended');
+    cozyAudio.playContact('pickup', 1);
+    cozyAudio.playContact('snap', 1);
+    ctx.changeState('running');
+    expect(ctx.createBufferSource).toHaveBeenCalledOnce();
+
+    ctx.changeState('suspended');
+    cozyAudio.playContact('pickup', 1);
+    vi.advanceTimersByTime(80);
+    ctx.changeState('running');
+    expect(ctx.createBufferSource).toHaveBeenCalledOnce();
+  });
+
+  it('keeps one recorded attack per tap and gives the quiet pickup a short moving tail', async () => {
+    await cozyAudio.preload();
+    for (let tap = 0; tap < 4; tap++) cozyAudio.playContact('pickup', 1, { variant: 1 });
+
+    const ctx = TestAudioContext.latest;
+    expect(ctx.createBufferSource).toHaveBeenCalledTimes(4);
+    expect(ctx.createOscillator).not.toHaveBeenCalled();
+    for (const { value: source } of ctx.createBufferSource.mock.results) {
+      expect(source.start).toHaveBeenCalledExactlyOnceWith(0, 0.14, 0.14);
+      expect(source.playbackRate.value).toBe(1.04);
+    }
+
+    const raw = recordedBank();
+    const first = ctx.createBufferSource.mock.results[0];
+    const samples = first?.type === 'return' ? first.value.buffer?.getChannelData() : undefined;
+    const frameAt = (seconds: number) => Math.round(seconds * raw.sampleRate);
+    const attack = peak(samples!.subarray(frameAt(0.14), frameAt(0.15)));
+    const original = peak(raw.getChannelData().subarray(frameAt(0.14), frameAt(0.15)));
+    expect(attack.frame).toBe(original.frame);
+    expect(attack.level).toBeGreaterThan(original.level * 0.85);
+
+    const rush = samples!.subarray(frameAt(0.19), frameAt(0.225));
+    const rms = Math.sqrt(rush.reduce((energy, sample) => energy + sample ** 2, 0) / rush.length);
+    expect(rms).toBeGreaterThan(0.003);
+    expect(peak(rush).level).toBeLessThan(0.06);
+    expect(peak(samples!.subarray(frameAt(0.27), frameAt(0.28))).level).toBeLessThan(0.002);
+  });
+
+  it('matches the six recorded snaps without shifting the click or replaying a source', async () => {
+    await cozyAudio.preload();
+    const raw = recordedBank();
+    const levels = [];
+    for (let variant = 0; variant < 6; variant++) {
+      const take = recordedTake('snap', variant, 4);
+      expect(cozyAudio.playContact('snap', 4, { partner: true, variant })).toBe(take.lockMs);
+      const source = TestAudioContext.latest.createBufferSource.mock.results[variant]?.value;
+      expect(source?.start).toHaveBeenCalledExactlyOnceWith(0, take.offset, take.duration);
+      expect(source?.playbackRate.value).toBe(take.rate);
+
+      const start = Math.round(take.offset * raw.sampleRate);
+      const end = Math.round((take.offset + take.duration) * raw.sampleRate);
+      const cut = source!.buffer!.getChannelData().subarray(start, end);
+      const strongest = peak(cut);
+      const original = peak(raw.getChannelData().subarray(start, end));
+      expect(strongest.frame).toBe(original.frame);
+      levels.push(strongest.level);
+
+      if (variant === 5) {
+        const earlyKnock = peak(cut.subarray(0, strongest.frame - Math.round(0.015 * raw.sampleRate)));
+        expect(earlyKnock.level).toBeLessThan(strongest.level * 0.65);
+      }
+    }
+    expect(Math.max(...levels) - Math.min(...levels)).toBeLessThan(0.02);
+    expect(TestAudioContext.latest.createBufferSource).toHaveBeenCalledTimes(6);
+  });
+
+  it('cuts the old mix on mute and page hide and preserves placement timing while silent', async () => {
+    vi.useFakeTimers();
+    await cozyAudio.preload();
+    cozyAudio.playLightsOnFinale();
+    const ctx = TestAudioContext.latest;
+    const firstMix = ctx.createGain.mock.results.find(result =>
+      result.type === 'return' && result.value.connect.mock.calls.some(([destination]) =>
+        destination === ctx.destination,
+      ),
+    )?.value;
+
+    cozyAudio.setMuted(true);
+    const take = recordedTake('snap', 5, 4);
+    expect(cozyAudio.playContact('snap', 4, { variant: 5 })).toBe(take.lockMs);
+    expect(ctx.createBufferSource).not.toHaveBeenCalled();
+    expect(firstMix?.gain.setTargetAtTime).toHaveBeenCalledWith(0, ctx.currentTime, expect.any(Number));
+    expect(vi.getTimerCount()).toBe(0);
+
+    cozyAudio.setMuted(false);
+    cozyAudio.playContact('snap', 4, { variant: 5 });
+    const secondMix = ctx.createGain.mock.results.at(-1)?.value;
+    expect(secondMix).not.toBe(firstMix);
+    vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+    cozyAudio.onVisibilityChange();
+    cozyAudio.playContact('pickup');
+    expect(ctx.createBufferSource).toHaveBeenCalledOnce();
+    expect(secondMix?.gain.setTargetAtTime).toHaveBeenCalledWith(0, ctx.currentTime, expect.any(Number));
+  });
+});
