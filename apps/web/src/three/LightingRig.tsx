@@ -1,3 +1,4 @@
+import { useReducedMotion } from '../lib/useReducedMotion';
 import { Suspense, useLayoutEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { Valley } from './Valley';
@@ -39,7 +40,7 @@ export function LightingRig({ evening, isNight, hearthPosition = null, centerX =
     horizon: { value: new THREE.Color() },
     zenith: { value: new THREE.Color() },
   }), []);
-  const reduced = useMemo(() => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches, []);
+  const reduced = useReducedMotion();
 
   // A scene commit may add or remove casters. Camera motion and snow alone never do.
   useLayoutEffect(() => {

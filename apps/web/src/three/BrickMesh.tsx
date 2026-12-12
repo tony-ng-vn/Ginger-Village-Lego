@@ -1,3 +1,4 @@
+import { useReducedMotion } from '../lib/useReducedMotion';
 import { useMemo, useRef } from 'react';
 import { useFrame, type ThreeEvent } from '@react-three/fiber';
 import * as THREE from 'three';
@@ -141,13 +142,13 @@ export function BrickMesh({
   const isGhost = ghostMode !== undefined;
   const isLiftedRoof = layer === 'roof' && roofLifted && !isGhost;
 
-  useRoofLift(contentRef, isLiftedRoof);
+  const still = useReducedMotion();
+  useRoofLift(contentRef, isLiftedRoof, still);
   const [wx, wy, wz] = useMemo(
     () => gridToWorldCenter(grid, def.footprint, rotation),
     [grid.x, grid.y, grid.z, def.footprint, rotation],
   );
   const rotY = rotationToRadians(rotation);
-  const still = useMemo(() => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches, []);
 
   const mitten = useRef<THREE.Group>(null);
   const landing = useRef<{

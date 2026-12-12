@@ -18,9 +18,8 @@ import { studFinish, type StudGroup } from './studGroups';
 import { gridToWorldCenter, rotationToRadians } from './coords';
 
 // Share the same lift and fade for both individual decorations and whole roof courses.
-export function useRoofLift(ref: RefObject<THREE.Object3D>, lifted: boolean) {
+export function useRoofLift(ref: RefObject<THREE.Object3D>, lifted: boolean, still: boolean) {
   const progress = useRef(lifted ? 1 : 0);
-  const still = useMemo(() => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches, []);
   useFrame(({ gl }, delta) => {
     const obj = ref.current;
     if (!obj) return;
@@ -43,7 +42,8 @@ export function useRoofLift(ref: RefObject<THREE.Object3D>, lifted: boolean) {
 
 function StudBatch({ group, lifted }: { group: StudGroup; lifted: boolean }) {
   const ref = useRef<THREE.InstancedMesh>(null);
-  useRoofLift(ref, lifted);
+  const still = useReducedMotion();
+  useRoofLift(ref, lifted, still);
   useLayoutEffect(() => {
     const mesh = ref.current!;
     const matrix = new THREE.Matrix4();

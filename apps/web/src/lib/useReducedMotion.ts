@@ -1,20 +1,30 @@
-import { useEffect, useState } from 'react';
+import { useSyncExternalStore } from 'react';
 
-const query = '(prefers-reduced-motion: reduce)';
+// Share one browser listener across the entire scene, including instanced roof courses.
+const listeners = new Set<() => void>();
+let media: MediaQueryList | undefined;
+
+function preference() {
+  if (typeof window !== 'undefined') media ??= window.matchMedia?.('(prefers-reduced-motion: reduce)');
+  return media;
+}
+
+function notify() {
+  listeners.forEach(listener => listener());
+}
+
+function subscribe(listener: () => void) {
+  if (!listeners.size) preference()?.addEventListener?.('change', notify);
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+    if (!listeners.size) {
+      media?.removeEventListener?.('change', notify);
+      media = undefined;
+    }
+  };
+}
 
 export function useReducedMotion() {
-  const [reducedMotion, setReducedMotion] = useState(
-    () => typeof window !== 'undefined' && Boolean(window.matchMedia?.(query).matches),
-  );
-
-  useEffect(() => {
-    if (typeof window === 'undefined' || !window.matchMedia) return;
-    const mq = window.matchMedia(query);
-    setReducedMotion(mq.matches);
-    const onChange = (e: MediaQueryListEvent) => setReducedMotion(e.matches);
-    mq.addEventListener?.('change', onChange);
-    return () => mq.removeEventListener?.('change', onChange);
-  }, []);
-
-  return reducedMotion;
+  return useSyncExternalStore(subscribe, () => Boolean(preference()?.matches), () => false);
 }

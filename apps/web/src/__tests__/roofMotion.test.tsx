@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { useReducedMotion } from '../lib/useReducedMotion';
 import { useRef } from 'react';
 import { act } from '@testing-library/react';
 import type { Group } from 'three';
@@ -8,7 +9,8 @@ import { useRoofLift } from '../three/StudParts';
 
 function Roof({ lifted }: { lifted: boolean }) {
   const group = useRef<Group>(null);
-  useRoofLift(group, lifted);
+  const still = useReducedMotion();
+  useRoofLift(group, lifted, still);
   return <group ref={group} />;
 }
 
