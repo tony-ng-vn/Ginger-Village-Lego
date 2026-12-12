@@ -477,7 +477,7 @@ export function PlotPage({
           // Never resend a placement when its acknowledgement might be the only thing missing.
           const matches = (brick: PlacedBrick) => brick.brickId === command.brickId && brick.placedBy === viewerSlot;
           if (plotRef.current?.placedBricks.some(matches)) return { ok: true };
-          const room = await getPlot(pairKey, viewerSlot).catch(() => null);
+          const room = await getPlot(pairKey, viewerSlot, 3000).catch(() => null);
           const saved = room?.plot;
           const brick = saved?.placedBricks.find(matches);
           if (saved && brick) {
@@ -487,6 +487,7 @@ export function PlotPage({
             return { ok: true };
           }
           if (plotRef.current?.placedBricks.some(matches)) return { ok: true };
+          if (command.targetId) return { ok: false };
           return { ok: false, errorMessage: 'Could not confirm that piece. Try again.' };
         }
         return {

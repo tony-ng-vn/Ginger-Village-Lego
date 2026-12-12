@@ -112,9 +112,9 @@ export async function createPlot(
   return parseResponse<CreatePlotResponse>(res);
 }
 
-async function invitationRequest<T>(url: string, init: RequestInit): Promise<T> {
+async function roomRequest<T>(url: string, init: RequestInit, timeoutMs = 10_000): Promise<T> {
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 10_000);
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const res = await fetch(url, { ...init, signal: controller.signal });
     return await parseResponse<T>(res);
@@ -126,18 +126,19 @@ async function invitationRequest<T>(url: string, init: RequestInit): Promise<T> 
 export function getPlot(
   pairKey: string,
   slot?: BuilderSlot | null,
+  timeoutMs?: number,
 ): Promise<GetPlotResponse> {
   const query = slot ? `?slot=${encodeURIComponent(slot)}` : '';
-  return invitationRequest(`/api/plots/${encodeURIComponent(pairKey)}${query}`, {
+  return roomRequest(`/api/plots/${encodeURIComponent(pairKey)}${query}`, {
     headers: pairHeaders(pairKey, { Accept: 'application/json' }),
-  });
+  }, timeoutMs);
 }
 
 export function claimPlotSlot(
   pairKey: string,
   payload: ClaimPlotSlotRequest,
 ): Promise<ClaimPlotSlotResponse> {
-  return invitationRequest(`/api/plots/${encodeURIComponent(pairKey)}/claim`, {
+  return roomRequest(`/api/plots/${encodeURIComponent(pairKey)}/claim`, {
     method: 'POST',
     headers: pairHeaders(pairKey, {
       'Content-Type': 'application/json',
@@ -147,20 +148,19 @@ export function claimPlotSlot(
   });
 }
 
-export async function executePlotCommand(
+export function executePlotCommand(
   pairKey: string,
   slot: BuilderSlot,
   command: PlotCommand,
 ): Promise<ExecutePlotCommandResponse> {
-  const res = await fetch(`/api/plots/${encodeURIComponent(pairKey)}/commands`, {
+  return roomRequest(`/api/plots/${encodeURIComponent(pairKey)}/commands`, {
     method: 'POST',
     headers: pairHeaders(pairKey, {
       'Content-Type': 'application/json',
       Accept: 'application/json',
     }),
     body: JSON.stringify({ slot, command }),
-  });
-  return parseResponse<ExecutePlotCommandResponse>(res);
+  }, command.type === 'place_brick' ? 5000 : undefined);
 }
 
 export async function publishPlot(
