@@ -79,7 +79,7 @@ export function PlotPage({
 
   const [showShareModal, setShowShareModal] = useState(Boolean(initialPlot));
 
-  const notifyPeer = useRef<(() => void) | null>(null);
+  const notifyPeer = useRef<ReturnType<typeof browserSync>['notify'] | null>(null);
   const sendRef = useRef<((msg: WsClientMessage) => void) | null>(null);
   const plotRef = useRef<BuilderPlotView | null>(null);
   plotRef.current = plot;
@@ -522,9 +522,12 @@ export function PlotPage({
       if (!viewerSlot) return { ok: false, errorMessage: 'Select a Builder slot first.' };
       try {
         const sent = Date.now();
-        const res = await executePlotCommand(pairKey, viewerSlot, command, plotRef.current, receipts?.next);
-        // A guided placement already sends an empty hand on success.
-        if (command.type !== 'place_brick' || !command.targetId) notifyPeer.current?.();
+        const pending = executePlotCommand(pairKey, viewerSlot, command, plotRef.current, receipts?.next);
+        // A guided piece already sends an empty hand when its save finishes.
+        const guided = command.type === 'place_brick' && command.targetId;
+        if (guided) notifyPeer.current?.('placing');
+        const res = await pending;
+        if (!guided) notifyPeer.current?.();
         setPlot((prev) => latestView(prev, res.plot));
         deliver(res.emittedEvents, res.plot, sent);
         return { ok: true };
