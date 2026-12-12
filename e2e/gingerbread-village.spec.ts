@@ -144,7 +144,9 @@ test.describe('Gingerbread Village End-to-End Journeys', () => {
 
   test('An invitation connects a touch browser and a laptop through a reload', async ({ browser }) => {
     const host = await browser.newPage();
-    const guest = await browser.newPage({ isMobile: true, hasTouch: true, viewport: { width: 390, height: 844 } });
+    const guest = await browser.newPage({
+      isMobile: true, hasTouch: true, viewport: { width: 390, height: 844 }, reducedMotion: 'reduce',
+    });
     try {
       await host.goto('/');
       await host.getByTestId('start-house-btn').click();
@@ -159,6 +161,18 @@ test.describe('Gingerbread Village End-to-End Journeys', () => {
       await expect(guest.getByText('Sam live')).toBeVisible();
       await host.getByTestId('pick-brick').click();
       await expect(guest.getByText('Sam has a piece in hand.')).toBeVisible();
+      // The name follows the mittens in 3D. It should stay readable while Sam holds still.
+      const marker = guest.getByText('Sam', { exact: true });
+      await expect(marker).toBeVisible();
+      const drift = await marker.evaluate(async label => {
+        const heights: number[] = [];
+        for (let i = 0; i < 24; i++) {
+          await new Promise(requestAnimationFrame);
+          heights.push(label.getBoundingClientRect().top);
+        }
+        return Math.max(...heights) - Math.min(...heights);
+      });
+      expect(drift).toBeLessThan(1);
       await guest.getByTestId('pick-brick').tap();
       await Promise.all([host.getByTestId('place-brick').click(), guest.getByTestId('place-brick').tap()]);
       for (const page of [host, guest]) {
