@@ -142,6 +142,37 @@ test.describe('Gingerbread Village End-to-End Journeys', () => {
     await context.close();
   });
 
+  test('An invitation connects a touch browser and a laptop through a reload', async ({ browser }) => {
+    const host = await browser.newPage();
+    const guest = await browser.newPage({ isMobile: true, hasTouch: true, viewport: { width: 390, height: 844 } });
+    try {
+      await host.goto('/');
+      await host.getByTestId('start-house-btn').click();
+      await host.getByTestId('create-nickname-input').fill('Sam');
+      await host.getByTestId('create-plot-submit').click();
+      const invitation = await host.getByTestId('pair-link-input').inputValue();
+      await host.getByRole('button', { name: 'Close' }).click();
+      await guest.goto(invitation);
+      await guest.getByTestId('join-nickname-input').fill('Bea');
+      await guest.getByTestId('join-claim-btn').tap();
+      await expect(host.getByText('Bea live')).toBeVisible({ timeout: 8000 });
+      await expect(guest.getByText('Sam live')).toBeVisible();
+      await host.getByTestId('pick-brick').click();
+      await expect(guest.getByText('Sam has a piece in hand.')).toBeVisible();
+      await guest.getByTestId('pick-brick').tap();
+      await Promise.all([host.getByTestId('place-brick').click(), guest.getByTestId('place-brick').tap()]);
+      for (const page of [host, guest]) {
+        await expect(page.getByTestId('book-step')).toHaveText('Step 2 of 115');
+      }
+      await guest.reload();
+      await expect(guest.getByTestId('book-step')).toHaveText('Step 2 of 115');
+      await expect(guest.getByText('Sam live')).toBeVisible();
+    } finally {
+      await host.context().close();
+      await guest.context().close();
+    }
+  });
+
   test('Each click plays once even when the live update beats the command response', async ({ page }) => {
     await page.addInitScript(() => {
       const start = AudioBufferSourceNode.prototype.start;

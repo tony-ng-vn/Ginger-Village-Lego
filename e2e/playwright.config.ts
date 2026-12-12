@@ -6,6 +6,7 @@ import { defineConfig } from '@playwright/test';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, '..');
 
+const hosted = process.env.GINGER_HOSTED === '1';
 const systemChromePath = '/usr/bin/google-chrome';
 const useSystemChrome = existsSync(systemChromePath);
 const macChrome = process.platform === 'darwin' && existsSync('/Applications/Google Chrome.app');
@@ -41,7 +42,8 @@ export default defineConfig({
   webServer: [
     {
       command:
-        'pnpm --filter @gingerbread/worker exec wrangler dev --port 8787 --ip 127.0.0.1 --persist-to /tmp/gingerbread-e2e-wrangler',
+        'pnpm --filter @gingerbread/worker exec wrangler dev --port 8787 --ip 127.0.0.1 ' +
+        (hosted ? '--config wrangler.site.toml --persist-to /tmp/gingerbread-e2e-site' : '--persist-to /tmp/gingerbread-e2e-wrangler'),
       cwd: repoRoot,
       url: 'http://127.0.0.1:8787/api/health',
       reuseExistingServer: !process.env.CI,
@@ -51,7 +53,8 @@ export default defineConfig({
     },
     {
       command:
-        'pnpm --filter @gingerbread/web exec vite --port 5173 --host 127.0.0.1 --strictPort',
+        'pnpm --filter @gingerbread/web exec vite --port 5173 --host 127.0.0.1 --strictPort' +
+          (hosted ? ' --mode site' : ''),
       cwd: repoRoot,
       url: 'http://127.0.0.1:5173',
       reuseExistingServer: !process.env.CI,
