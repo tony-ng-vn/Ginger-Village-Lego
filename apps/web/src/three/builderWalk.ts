@@ -83,16 +83,20 @@ export function approachYaw(base: Station, point: Vector3) {
   return base.face - base.side * 2.16;
 }
 
+export const returnCorner = { x: 5.1, z: 4.5 };
+
 // A rear wreath or light needs a path around the cottage, on the builder's side.
 function around(base: Station, start: { x: number; z: number }, end: { x: number; z: number }) {
   if (Math.abs(start.z) < 4.25 || start.z * end.z >= 0 || Math.abs(end.z) < 4.25) return;
-  const lane = base.side * base.direction * 5.85;
+  const lane = base.side * base.direction * returnCorner.x;
   return (t: number) => {
     const across = smoothstep(t, 0, .27);
     const turn = smoothstep(t, .73, 1);
+    // Cut the corner as soon as the boots clear the front wall.
+    const corner = Math.sign(end.z) * returnCorner.z;
     return {
       x: lerp(lerp(start.x, lane, across), end.x, turn),
-      z: lerp(start.z, end.z, smoothstep(t, .22, .78)),
+      z: lerp(lerp(start.z, corner, smoothstep(t, .22, .75)), end.z, turn),
     };
   };
 }

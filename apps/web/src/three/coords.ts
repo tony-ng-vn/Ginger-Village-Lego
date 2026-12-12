@@ -1,4 +1,4 @@
-import { liftPiece, station, wideTable } from './builderWalk';
+import { liftPiece, returnCorner, station, wideTable } from './builderWalk';
 import { Box3, MathUtils, Vector3, type Camera, type PerspectiveCamera } from 'three';
 import {
   PLOT_GRID_SIZE,
@@ -138,7 +138,9 @@ export function porchFrame(start: number, width: number, height: number) {
 export function bookView(section: number, width: number, screenHeight: number) {
   const height = section === 1 ? .65 : section === 2 ? 1.85 : section === 3 ? 4.15 : 3.29;
   const pitch = section === 1 ? .715 : section === 2 ? .648 : section === 3 ? .54 : .375;
-  const yaw = section === 1 ? .048 : section === 2 ? .137 : .313;
+  const narrow = !wideTable(width, screenHeight);
+  const yaw = section === 1 ? .048 : section === 2 ? (narrow ? .085 : .137)
+    : section === 3 && narrow ? .235 : .313;
   const aspect = width / screenHeight;
   const focus = screenHeight / (2 * Math.tan(MathUtils.degToRad(20)));
   const compact = screenHeight <= 560;
@@ -162,6 +164,9 @@ export function bookView(section: number, width: number, screenHeight: number) {
     fit(side * 4, high, -4, .24);
     if (section >= 3) fit(side * 2.5, 10, -3, .22);
     if (section === 5) continue;
+    if (narrow && (section === 2 || section === 3)) {
+      fit(side * returnCorner.x, section === 2 ? 3.65 : 5.25, returnCorner.z, .6);
+    }
     const base = station(side, wideTable(width, screenHeight), section > 3, false);
     fit(base.x, 0, base.z, .34);
     fit(base.x, 1.4, base.z, .9);
