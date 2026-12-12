@@ -1,8 +1,11 @@
-import { useImperativeHandle, type RefObject } from 'react';
-import { useThree } from '@react-three/fiber';
+import { useEffect, useRef } from 'react';
+import type { BuilderTrack } from './builderTrack';
+import { useFrame, useThree } from '@react-three/fiber';
 import { PerspectiveCamera, SRGBColorSpace, WebGLRenderTarget, type Scene, type WebGLRenderer } from 'three';
 
-export type PrintPostcard = (first: string, second: string, count: number) => void;
+export interface PostcardPrinter {
+  save: (first: string, second: string, count: number) => void;
+}
 
 const width = 1440;
 const height = 840;
@@ -92,10 +95,23 @@ function printCard(image: ImageData, first: string, second: string, count: numbe
   link.click();
 }
 
-export function Postcard({ print }: { print: RefObject<PrintPostcard> }) {
-  const { gl, scene } = useThree();
-  useImperativeHandle(print, () => (first, second, count) => {
-    printCard(photograph(gl, scene), first, second, count);
-  }, [gl, scene]);
+export function Postcard({ tracks, onReady }: {
+  tracks: { A: BuilderTrack; B: BuilderTrack };
+  onReady: (printer: PostcardPrinter | null) => void;
+}) {
+  const ready = useRef(false);
+  useFrame(({ gl, scene }) => {
+    // A slow phone may still be walking when the music ends.
+    const together = tracks.A.atDoor && tracks.B.atDoor;
+    if (ready.current === together) return;
+    ready.current = together;
+    onReady(together ? {
+      save: (first, second, count) => printCard(photograph(gl, scene), first, second, count),
+    } : null);
+  });
+  useEffect(() => () => {
+    ready.current = false;
+    onReady(null);
+  }, [onReady]);
   return null;
 }

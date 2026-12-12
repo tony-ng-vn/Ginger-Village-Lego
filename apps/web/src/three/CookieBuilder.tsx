@@ -91,6 +91,8 @@ interface BuilderProps {
   portrait?: boolean;
 }
 
+const doorstepTime = 6.65;
+
 export function CookieBuilder({
   track, away = false, portrait = false, finished = false, beforeGarden = true, partnerHolding = false, press, rear = false,
 }: BuilderProps) {
@@ -138,7 +140,8 @@ export function CookieBuilder({
     const { turn, cheer, nod } = pose.current.gesture;
     const damp = (a: number, b: number, rate = 13) => reduced ? b : MathUtils.damp(a, b, rate, dt);
     const breath = reduced ? 0 : Math.sin(t * 2.68 + side) * .021;
-    elapsed.current = finished ? (reduced ? 6.65 : Math.min(6.65, elapsed.current + dt)) : 0;
+    elapsed.current = finished ? (reduced ? doorstepTime : Math.min(doorstepTime, elapsed.current + dt)) : 0;
+    track.atDoor = elapsed.current === doorstepTime;
     const { feet, holding, resting } = finished
       ? { feet: homecomingPose(elapsed.current, side, returning.current), holding: false, resting: false }
       : track.sample(now, reduced, away);
@@ -194,7 +197,7 @@ export function CookieBuilder({
       arm.rotation.z = sign * MathUtils.lerp(wave, .37, walk.grip);
       arm.scale.y = 1 + .53 * walk.grip;
     }
-    if (!reduced && ((finished ? elapsed.current < 6.65 : moved) || age < 1.28 || walk.grip > .02 || (rest > .01 && rest < .99))) {
+    if (!reduced && ((finished ? !track.atDoor : moved) || age < 1.28 || walk.grip > .02 || (rest > .01 && rest < .99))) {
       gl.shadowMap.needsUpdate = true;
     }
   }, -1);

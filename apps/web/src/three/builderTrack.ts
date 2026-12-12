@@ -23,6 +23,7 @@ function wander(base: Station, ms: number) {
 export class BuilderTrack {
   base: Station;
   feet: Stance;
+  atDoor = false;
   position = new Vector3();
   targetId = '';
   time = -Infinity;
