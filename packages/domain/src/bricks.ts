@@ -4,6 +4,7 @@ import type {
   ColorVariantSpec,
   GridCoord,
   GridSize,
+  PlacedBrick,
   RotationDeg,
   RotationSymmetry,
 } from './types.js';
@@ -804,6 +805,39 @@ export function isWithinPlotBounds(
 
 export function cellKey(x: number, y: number, z: number): string {
   return `${x},${y},${z}`;
+}
+
+// Each immutable board owns one 16-bit row along z for every x and height.
+// The preview and the save must agree even with the roof hidden.
+const boards = new WeakMap<readonly PlacedBrick[], Uint16Array>();
+
+export function firstOccupiedCell(bricks: readonly PlacedBrick[], grid: GridCoord, size: GridSize) {
+  let rows = boards.get(bricks);
+  if (!rows) {
+    rows = new Uint16Array(MAX_PLOT_HEIGHT * PLOT_GRID_SIZE);
+    for (const brick of bricks) {
+      const def = BRICK_CATALOG_BY_KIND[brick.brickKind];
+      if (!def) continue;
+      const { x, y, z } = brick.grid;
+      const { w, h, d } = getRotatedFootprint(def.footprint, brick.rotation);
+      const mask = ((1 << d) - 1) << z;
+      for (let j = y; j < y + h; j++) {
+        for (let i = x; i < x + w; i++) {
+          const row = j * PLOT_GRID_SIZE + i;
+          rows[row] = rows[row]! | mask;
+        }
+      }
+    }
+    boards.set(bricks, rows);
+  }
+  const mask = ((1 << size.d) - 1) << grid.z;
+  for (let x = grid.x; x < grid.x + size.w; x++) {
+    for (let y = grid.y; y < grid.y + size.h; y++) {
+      const hit = rows[y * PLOT_GRID_SIZE + x]! & mask;
+      if (hit) return cellKey(x, y, 31 - Math.clz32(hit & -hit));
+    }
+  }
+  return null;
 }
 
 export function getOccupiedCells(
