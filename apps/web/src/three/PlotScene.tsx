@@ -28,6 +28,7 @@ import {
   type StageNumber,
   type SurpriseAnchor,
 } from '@gingerbread/domain';
+import { Postcard, type PrintPostcard } from './Postcard';
 import { Steam } from './Steam';
 import { chimneyVent } from './chimney';
 import { HeartWindow } from './HeartWindow';
@@ -54,6 +55,7 @@ import { gridToWorldCenter, studToWorldCenter, worldToGridCell, type SceneFrame 
 export type WorkspaceToolMode = 'build' | 'remove' | 'recolor' | 'surprise' | 'ping';
 
 export interface PlotSceneProps {
+  postcard: React.RefObject<PrintPostcard>;
   decorationDrag: React.RefObject<DecorationDrag>;
   space?: SceneFrame;
   hand: Hand;
@@ -258,6 +260,7 @@ function PlotBaseplate({
 }
 
 export function PlotScene({
+  postcard,
   decorationDrag,
   space,
   hand,
@@ -362,6 +365,7 @@ export function PlotScene({
       gl={{ antialias: true, powerPreference: 'high-performance' }}
       style={{ width: '100%', height: '100%' }}
     >
+      {mode === 'free_remix' && <Postcard print={postcard} />}
       <LightingRig evening
         isNight={isNight || heart.lit || Boolean(heart.frame?.joining)}
         hearthPosition={hearthPos}

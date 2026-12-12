@@ -1,3 +1,4 @@
+import type { PrintPostcard } from '../three/Postcard';
 import type { DecorationSpot } from '../three/decorationYard';
 import { useSceneFrame } from '../lib/useSceneFrame';
 import type { MovingBricks } from '../lib/brickFeedback';
@@ -124,6 +125,7 @@ export function PlotWorkspace({
   const [menuOpen, setMenuOpen] = useState(false);
   const [heldId, setHeldId] = useState<string | null>(null);
   const hand = useRef<Hand['current']>(null);
+  const postcard = useRef<PrintPostcard>(null);
   const decorationDrag = useRef<DecorationDrag>(null);
   const take = useRef<TakeBrick>(null);
   const pickup = useRef<((piece: BlueprintTarget) => void) | null>(null);
@@ -560,6 +562,7 @@ export function PlotWorkspace({
       <div className="canvas-layer">
         <CanvasErrorBoundary fallbackTitle="Plot 3D Diorama Unavailable">
           <PlotScene
+            postcard={postcard}
             space={framing ? frame : undefined}
             heart={heart}
             viewerName={plot.builders[plot.viewerSlot]?.nickname ?? 'You'}
@@ -675,6 +678,20 @@ export function PlotWorkspace({
                   >
                     Private link
                   </button>
+                  {welcoming && !roofLifted && (
+                    <button onClick={() => {
+                      setMenuOpen(false);
+                      try {
+                        if (!postcard.current) throw new Error('Scene unavailable');
+                        postcard.current(plot.builders.A?.nickname ?? 'Ruby', plot.builders.B?.nickname ?? 'Mint',
+                          plot.stageProgress.totalTargets / 2);
+                      } catch {
+                        showToast('Could not save the postcard. Try again.');
+                      }
+                    }}>
+                      Save our postcard
+                    </button>
+                  )}
                   {done && onTogglePublish && (
                     <button
                       data-testid="publish-village-toggle"
