@@ -18,3 +18,18 @@ test('a keyboard builder can open the book, change their mind and start again', 
   await page.getByRole('button', { name: 'Cancel' }).click();
   await expect(start).toBeFocused();
 });
+
+test('leaving the book clears the private house title and keeps the invitation off the cover', async ({ page, request }) => {
+  const create = await request.post('/api/plots', { data: { nickname: 'Faye', title: 'Blueberry Cottage' } });
+  const { pairKey } = await create.json();
+  await page.goto('/plot/' + pairKey);
+  await page.getByTestId('join-nickname-input').fill('Luca');
+  await page.getByTestId('join-claim-btn').click();
+  await expect(page).toHaveTitle(/Blueberry Cottage/);
+  await page.getByTestId('build-menu').click();
+  await page.getByRole('button', { name: 'Back to clearing' }).click();
+  await expect(page.getByTestId('clearing')).toBeVisible();
+  await expect(page).toHaveTitle('Gingerbread Village', { timeout: 1200 });
+  expect(await page.evaluate(key => [location.href, document.documentElement.outerHTML,
+    history.state, localStorage, sessionStorage].some(item => JSON.stringify(item).includes(key)), pairKey)).toBe(false);
+});
