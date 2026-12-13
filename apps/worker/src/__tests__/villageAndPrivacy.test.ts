@@ -172,18 +172,21 @@ describe('Public village, private houses and visitor reactions', () => {
       anchorId: 'anchor_interior_cocoa_top', note: opened, photoObjectKey, sealedUntilLightsOn: false,
     });
     await command(pairKey, 'B', { type: 'unwrap_surprise', surpriseId: 'surp-secret-unwrapped' });
-    expect((await publish(pairKey, true)).status).toBe(200);
+    const published = await publish(pairKey, true);
+    expect(published.status).toBe(200);
 
     const house = await detail(plot.publicId);
     const full = await list();
     const packed = await request<StreetResponse>(street + '?catalog=' + streetCatalog());
-    expect(house.data.house.publicId).toBe(plot.publicId);
+    expect(house.data.house).toMatchObject({ publicId: plot.publicId, isPublished: true, isSeededSample: false });
+    expect(published.data.publicHouse).toEqual(house.data.house);
     expect(full.data.houses).toContainEqual(house.data.house);
     expect(readStreet(packed.data)).toEqual(full.data);
     for (const response of [house, full, packed]) {
       expect(response.status).toBe(200);
       for (const secret of ['surp-secret-wrapped', 'surp-secret-unwrapped', wrapped, opened, photoObjectKey,
-        pairKey, plot.plotId, '"surprises"', 'pairKeyHash']) {
+        pairKey, plot.plotId, '"surprises"', 'pairKeyHash', '"events":', '"builders":',
+        '"seatKeys":', '"devices":', '"unseenReplayEvents":']) {
         expect(response.rawText).not.toContain(secret);
       }
     }
