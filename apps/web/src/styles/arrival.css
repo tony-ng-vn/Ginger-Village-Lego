@@ -188,6 +188,7 @@
   height: min(36svh, 53vw, 420px);
   aspect-ratio: 3/4;
   background: url('../assets/builders.webp') left center/200% 100% no-repeat;
+  background-image: image-set(url('../assets/builders.avif') type('image/avif'), url('../assets/builders.webp') type('image/webp'));
   filter: drop-shadow(0 9px 4px #45202d48);
   pointer-events: none;
 }
@@ -198,7 +199,17 @@
 
 @media (max-resolution: 2.2dppx) {
   .invitation-note .baker,
-  .partner-portrait .baker { background-image: url('../assets/builders-450.webp'); }
+  .partner-portrait .baker {
+    background-image: url('../assets/builders-450.webp');
+    background-image: image-set(url('../assets/builders-450.avif') type('image/avif'), url('../assets/builders-450.webp') type('image/webp'));
+  }
+}
+
+@media (max-resolution: 1.15dppx) {
+  .invitation-note .baker,
+  .partner-portrait .baker {
+    background-image: image-set(url('../assets/builders-240.avif') type('image/avif'), url('../assets/builders-450.webp') type('image/webp'));
+  }
 }
 
 .brick-button {
@@ -362,6 +373,12 @@
 
 @media (max-resolution: 1.9dppx) {
   .invitation-picture { background-image: url('../assets/first-light-768.webp'); }
+}
+
+@media (max-resolution: 1.2dppx) {
+  .invitation-picture {
+    background-image: image-set(url('../assets/first-light-480.avif') type('image/avif'), url('../assets/first-light-768.webp') type('image/webp'));
+  }
 }
 
 .join-note {
