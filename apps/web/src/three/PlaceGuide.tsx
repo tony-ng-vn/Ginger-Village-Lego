@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
-import { useFrame } from '@react-three/fiber';
+import { useFrame, useThree } from '@react-three/fiber';
 import {
   CircleGeometry, Color, Float32BufferAttribute, LatheGeometry, MathUtils,
-  Matrix4, Vector2, type InstancedMesh, type MeshBasicMaterial, type MeshStandardMaterial,
+  Matrix4, Vector2, type Group, type InstancedMesh, type MeshBasicMaterial, type MeshStandardMaterial,
 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { useReducedMotion } from '../lib/useReducedMotion';
@@ -59,6 +59,20 @@ function socketRim() {
     colors.setXYZ(i, shade, shade, shade);
   }
   return rim.setAttribute('color', colors);
+}
+
+// Keep the guide's material programs alive between pickups. This group is
+// never drawn. Three can link its shaders as the book opens without waiting
+// for their status on the first tap.
+export function PrepareGuide() {
+  const { gl, camera, scene } = useThree();
+  const sample = useRef<Group>(null);
+  useEffect(() => {
+    if (sample.current) gl.compile(sample.current, camera, scene);
+  }, [gl, camera, scene]);
+  return <group ref={sample} visible={false}>
+    <PlaceGuide w={1} h={1} d={1} />
+  </group>;
 }
 
 export function PlaceGuide({ w, h, d, aligned }: PlaceGuideProps) {
