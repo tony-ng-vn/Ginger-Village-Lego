@@ -146,7 +146,7 @@ try {
       for (const phone of [false, true]) rows.push(await walk(browser, await app.ready, n, phone));
       continue;
     }
-    for (const [limit, offset] of [[20, 0], [1, 0], [5, Math.max(0, n - 2)], [3, n + 1]]) {
+    for (const [limit, offset] of [[20, 0], [4, 0], [1, 0], [5, Math.max(0, n - 2)], [3, n + 1]]) {
       rows.push(await readPage(app, n, limit, offset));
     }
   }
