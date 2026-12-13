@@ -1,3 +1,4 @@
+import { failure } from './failure.js';
 import { getStageProgress, SURPRISE_ANCHORS_BY_ID } from './blueprint.js';
 import { cellKey, isIntegerGridCoord, isValidRotation, MAX_PLOT_HEIGHT, PLOT_GRID_SIZE } from './bricks.js';
 import { getUnseenReplayEvents } from './replay.js';
@@ -73,13 +74,8 @@ export function isValidSurpriseVessel(vessel: string): vessel is SurpriseVessel 
 function validateAndTrimNote(note: string): DomainResult<string> {
   const trimmed = note.trim();
   if (trimmed.length < 1 || trimmed.length > MAX_SURPRISE_NOTE_LENGTH) {
-    return {
-      ok: false,
-      error: {
-        code: 'INVALID_SURPRISE_NOTE',
-        message: `Surprise note must be between 1 and ${MAX_SURPRISE_NOTE_LENGTH} characters after trimming.`,
-      },
-    };
+    return failure('INVALID_SURPRISE_NOTE',
+      `Surprise note must be between 1 and ${MAX_SURPRISE_NOTE_LENGTH} characters after trimming.`);
   }
   return { ok: true, value: trimmed };
 }
@@ -92,13 +88,7 @@ export function placeSurprise(
   if (!noteCheck.ok) return noteCheck;
 
   if (!isValidSurpriseVessel(command.vessel)) {
-    return {
-      ok: false,
-      error: {
-        code: 'INVALID_SURPRISE_VESSEL',
-        message: `Unknown Surprise vessel "${String(command.vessel)}".`,
-      },
-    };
+    return failure('INVALID_SURPRISE_VESSEL', `Unknown Surprise vessel "${String(command.vessel)}".`);
   }
 
   let resolvedAnchorId: string | null = null;
@@ -109,33 +99,17 @@ export function placeSurprise(
   if (command.anchorId) {
     const anchor = SURPRISE_ANCHORS_BY_ID[command.anchorId];
     if (!anchor) {
-      return {
-        ok: false,
-        error: {
-          code: 'INVALID_SURPRISE_ANCHOR',
-          message: `Unknown Surprise anchor "${command.anchorId}".`,
-        },
-      };
+      return failure('INVALID_SURPRISE_ANCHOR', `Unknown Surprise anchor "${command.anchorId}".`);
     }
 
     if (state.mode !== 'free_remix' && state.stage < anchor.minStage) {
-      return {
-        ok: false,
-        error: {
-          code: 'SURPRISE_ANCHOR_LOCKED',
-          message: `Surprise anchor "${anchor.anchorId}" unlocks at Stage ${anchor.minStage}.`,
-        },
-      };
+      return failure('SURPRISE_ANCHOR_LOCKED',
+        `Surprise anchor "${anchor.anchorId}" unlocks at Stage ${anchor.minStage}.`);
     }
 
     if (!anchor.allowedVessels.includes(command.vessel)) {
-      return {
-        ok: false,
-        error: {
-          code: 'INVALID_SURPRISE_VESSEL',
-          message: `Vessel "${command.vessel}" is not allowed on anchor "${anchor.anchorId}".`,
-        },
-      };
+      return failure('INVALID_SURPRISE_VESSEL',
+        `Vessel "${command.vessel}" is not allowed on anchor "${anchor.anchorId}".`);
     }
 
     const anchorTaken = state.surprises.some(
@@ -145,13 +119,8 @@ export function placeSurprise(
           cellKey(anchor.grid.x, anchor.grid.y, anchor.grid.z),
     );
     if (anchorTaken) {
-      return {
-        ok: false,
-        error: {
-          code: 'SURPRISE_ANCHOR_OCCUPIED',
-          message: `Surprise anchor "${anchor.anchorId}" already holds a Surprise.`,
-        },
-      };
+      return failure('SURPRISE_ANCHOR_OCCUPIED',
+        `Surprise anchor "${anchor.anchorId}" already holds a Surprise.`);
     }
 
     resolvedAnchorId = anchor.anchorId;
@@ -160,22 +129,11 @@ export function placeSurprise(
     resolvedRotation = command.rotation ?? anchor.defaultRotation;
   } else {
     if (!command.grid || !command.layer) {
-      return {
-        ok: false,
-        error: {
-          code: 'INVALID_SURPRISE_ANCHOR',
-          message: 'Either anchorId or explicit layer and grid must be supplied.',
-        },
-      };
+      return failure('INVALID_SURPRISE_ANCHOR',
+        'Either anchorId or explicit layer and grid must be supplied.');
     }
     if (command.layer !== 'interior' && command.layer !== 'exterior') {
-      return {
-        ok: false,
-        error: {
-          code: 'INVALID_SURPRISE_ANCHOR',
-          message: `Surprise layer must be "interior" or "exterior".`,
-        },
-      };
+      return failure('INVALID_SURPRISE_ANCHOR', `Surprise layer must be "interior" or "exterior".`);
     }
     if (
       !isIntegerGridCoord(command.grid) ||
@@ -186,13 +144,8 @@ export function placeSurprise(
       command.grid.z < 0 ||
       command.grid.z >= PLOT_GRID_SIZE
     ) {
-      return {
-        ok: false,
-        error: {
-          code: 'INVALID_GRID_BOUNDS',
-          message: 'Surprise grid coordinates must be integer studs inside the 16x16 Plot.',
-        },
-      };
+      return failure('INVALID_GRID_BOUNDS',
+        'Surprise grid coordinates must be integer studs inside the 16x16 Plot.');
     }
 
     const spotTaken = state.surprises.some(
@@ -201,13 +154,7 @@ export function placeSurprise(
         cellKey(command.grid!.x, command.grid!.y, command.grid!.z),
     );
     if (spotTaken) {
-      return {
-        ok: false,
-        error: {
-          code: 'SURPRISE_ANCHOR_OCCUPIED',
-          message: 'A Surprise is already hidden at that spot.',
-        },
-      };
+      return failure('SURPRISE_ANCHOR_OCCUPIED', 'A Surprise is already hidden at that spot.');
     }
 
     resolvedLayer = command.layer;
@@ -216,13 +163,7 @@ export function placeSurprise(
   }
 
   if (!isValidRotation(resolvedRotation)) {
-    return {
-      ok: false,
-      error: {
-        code: 'INVALID_ROTATION',
-        message: `Rotation must be 0, 90, 180, or 270.`,
-      },
-    };
+    return failure('INVALID_ROTATION', `Rotation must be 0, 90, 180, or 270.`);
   }
 
   const surprise: Surprise = {
@@ -268,41 +209,30 @@ export function placeSurprise(
   };
 }
 
+function wrappedByAuthor(
+  state: PlotState,
+  { surpriseId, actorSlot }: UpdateSurpriseCommand | DeleteSurpriseCommand,
+  action: 'edit' | 'delete',
+): DomainResult<Surprise> {
+  const existing = state.surprises.find(s => s.surpriseId === surpriseId);
+  if (!existing) return failure('SURPRISE_NOT_FOUND', `Surprise "${surpriseId}" was not found.`);
+  if (existing.authorSlot !== actorSlot) {
+    return failure('SURPRISE_FORBIDDEN', `Only the Builder who hid this Surprise can ${action} it.`);
+  }
+  if (existing.unwrappedAt !== null) {
+    const verb = action === 'edit' ? 'edited' : 'deleted';
+    return failure('SURPRISE_ALREADY_UNWRAPPED', `An unwrapped Surprise cannot be ${verb}.`);
+  }
+  return { ok: true, value: existing };
+}
+
 export function updateSurprise(
   state: PlotState,
   command: UpdateSurpriseCommand,
 ): DomainResult<SurpriseTransition> {
-  const existing = state.surprises.find((s) => s.surpriseId === command.surpriseId);
-  if (!existing) {
-    return {
-      ok: false,
-      error: {
-        code: 'SURPRISE_NOT_FOUND',
-        message: `Surprise "${command.surpriseId}" was not found.`,
-      },
-    };
-  }
-
-  if (existing.authorSlot !== command.actorSlot) {
-    return {
-      ok: false,
-      error: {
-        code: 'SURPRISE_FORBIDDEN',
-        message: 'Only the Builder who hid this Surprise can edit it.',
-      },
-    };
-  }
-
-  if (existing.unwrappedAt !== null) {
-    return {
-      ok: false,
-      error: {
-        code: 'SURPRISE_ALREADY_UNWRAPPED',
-        message: 'An unwrapped Surprise cannot be edited.',
-      },
-    };
-  }
-
+  const wrapped = wrappedByAuthor(state, command, 'edit');
+  if (!wrapped.ok) return wrapped;
+  const existing = wrapped.value;
   let nextNote = existing.note;
   if (command.note !== undefined) {
     const noteCheck = validateAndTrimNote(command.note);
@@ -313,24 +243,13 @@ export function updateSurprise(
   let nextVessel = existing.vessel;
   if (command.vessel !== undefined) {
     if (!isValidSurpriseVessel(command.vessel)) {
-      return {
-        ok: false,
-        error: {
-          code: 'INVALID_SURPRISE_VESSEL',
-          message: `Unknown Surprise vessel "${String(command.vessel)}".`,
-        },
-      };
+      return failure('INVALID_SURPRISE_VESSEL', `Unknown Surprise vessel "${String(command.vessel)}".`);
     }
     if (existing.anchorId) {
       const anchor = SURPRISE_ANCHORS_BY_ID[existing.anchorId];
       if (anchor && !anchor.allowedVessels.includes(command.vessel)) {
-        return {
-          ok: false,
-          error: {
-            code: 'INVALID_SURPRISE_VESSEL',
-            message: `Vessel "${command.vessel}" is not allowed on anchor "${anchor.anchorId}".`,
-          },
-        };
+        return failure('INVALID_SURPRISE_VESSEL',
+          `Vessel "${command.vessel}" is not allowed on anchor "${anchor.anchorId}".`);
       }
     }
     nextVessel = command.vessel;
@@ -368,37 +287,8 @@ export function deleteSurprise(
   state: PlotState,
   command: DeleteSurpriseCommand,
 ): DomainResult<SurpriseTransition> {
-  const existing = state.surprises.find((s) => s.surpriseId === command.surpriseId);
-  if (!existing) {
-    return {
-      ok: false,
-      error: {
-        code: 'SURPRISE_NOT_FOUND',
-        message: `Surprise "${command.surpriseId}" was not found.`,
-      },
-    };
-  }
-
-  if (existing.authorSlot !== command.actorSlot) {
-    return {
-      ok: false,
-      error: {
-        code: 'SURPRISE_FORBIDDEN',
-        message: 'Only the Builder who hid this Surprise can delete it.',
-      },
-    };
-  }
-
-  if (existing.unwrappedAt !== null) {
-    return {
-      ok: false,
-      error: {
-        code: 'SURPRISE_ALREADY_UNWRAPPED',
-        message: 'An unwrapped Surprise cannot be deleted.',
-      },
-    };
-  }
-
+  const wrapped = wrappedByAuthor(state, command, 'delete');
+  if (!wrapped.ok) return wrapped;
   const nextState: PlotState = {
     ...state,
     surprises: state.surprises.filter((s) => s.surpriseId !== command.surpriseId),
@@ -420,43 +310,20 @@ export function unwrapSurprise(
 ): DomainResult<SurpriseTransition> {
   const existing = state.surprises.find((s) => s.surpriseId === command.surpriseId);
   if (!existing) {
-    return {
-      ok: false,
-      error: {
-        code: 'SURPRISE_NOT_FOUND',
-        message: `Surprise "${command.surpriseId}" was not found.`,
-      },
-    };
+    return failure('SURPRISE_NOT_FOUND', `Surprise "${command.surpriseId}" was not found.`);
   }
 
   if (existing.authorSlot === command.actorSlot) {
-    return {
-      ok: false,
-      error: {
-        code: 'SURPRISE_FORBIDDEN',
-        message: 'A Builder cannot unwrap their own Surprise; only their partner can unwrap it.',
-      },
-    };
+    return failure('SURPRISE_FORBIDDEN',
+      'A Builder cannot unwrap their own Surprise; only their partner can unwrap it.');
   }
 
   if (existing.sealedUntilLightsOn && !state.lightsOnFinaleTriggered) {
-    return {
-      ok: false,
-      error: {
-        code: 'SURPRISE_SEALED',
-        message: 'This Surprise is sealed until Lights On at the end of Stage 4!',
-      },
-    };
+    return failure('SURPRISE_SEALED', 'This Surprise is sealed until Lights On at the end of Stage 4!');
   }
 
   if (existing.unwrappedAt !== null) {
-    return {
-      ok: false,
-      error: {
-        code: 'SURPRISE_ALREADY_UNWRAPPED',
-        message: 'This Surprise has already been unwrapped.',
-      },
-    };
+    return failure('SURPRISE_ALREADY_UNWRAPPED', 'This Surprise has already been unwrapped.');
   }
 
   const unwrapped: Surprise = {

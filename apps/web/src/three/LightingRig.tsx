@@ -1,6 +1,7 @@
 import { useReducedMotion } from '../lib/useReducedMotion';
 import { Suspense, useLayoutEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
+import { alpineSky } from './alpineSky';
 import { Valley } from './Valley';
 import * as THREE from 'three';
 
@@ -37,6 +38,8 @@ export function LightingRig({ evening, isNight, hearthPosition = null, centerX =
   const focus = useMemo(() => new THREE.Object3D(), []);
   const sky = useRef<THREE.Mesh>(null);
   const gradient = useMemo(() => ({
+    night: { value: 0 },
+    seconds: { value: 0 },
     horizon: { value: new THREE.Color() },
     zenith: { value: new THREE.Color() },
   }), []);
@@ -79,6 +82,8 @@ export function LightingRig({ evening, isNight, hearthPosition = null, centerX =
     const m = nightMixRef.current;
     dusk.value = evening ? (1 - m) / .4 : 0;
 
+    gradient.night.value = m;
+    gradient.seconds.value = reduced ? 0 : clock.elapsedTime;
     gradient.zenith.value.copy(DAY_SKY).lerp(NIGHT_SKY, m);
     gradient.horizon.value.copy(DAY_FOG).lerp(NIGHT_FOG, m);
     sky.current?.position.copy(camera.position);
@@ -130,20 +135,13 @@ export function LightingRig({ evening, isNight, hearthPosition = null, centerX =
           depthWrite={false}
           uniforms={gradient}
           vertexShader={`
-            varying float elevation;
+            varying vec3 aim;
             void main() {
-              elevation = normal.y;
+              aim = normal;
               gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
             }
           `}
-          fragmentShader={`
-            varying float elevation;
-            uniform vec3 horizon, zenith;
-            void main() {
-              gl_FragColor = vec4(mix(horizon, zenith, smoothstep(-0.22, 0.08, elevation)), 1.);
-              #include <colorspace_fragment>
-            }
-          `}
+          fragmentShader={alpineSky}
         />
       </mesh>
       )}

@@ -10,3 +10,4 @@ export * from './samples.js';
 export * from './protocol.js';
 export * from './changes.js';
 export * from './placementCodec.js';
+export * from './street.js';

@@ -1,273 +1,103 @@
 import { describe, expect, it } from 'vitest';
 import {
-  canViewerReadSurprisePhoto,
-  deleteSurprise,
-  placeSurprise,
-  projectPlotForBuilder,
-  projectPublicHouse,
-  setPlotPublished,
-  unwrapSurprise,
-  updateSurprise,
+  canViewerReadSurprisePhoto, deleteSurprise, placeSurprise, projectPlotForBuilder,
+  projectPublicHouse, setPlotPublished, unwrapSurprise, updateSurprise,
 } from '../index.js';
-import { NOW, makeClaimedPlot, finishAllStages } from './house.js';
+import { NOW, makeClaimedPlot, finishAllStages, value } from './house.js';
 
-describe('Wrapped Surprises, Anti-Spoiler Seal Lifecycle & Public House Non-Leakage', () => {
-  it('validates Surprise notes, anchors, author edit/delete while wrapped, and locks after unwrap', () => {
-    let state = makeClaimedPlot();
+const left = 'anchor_interior_hearth_left';
+const author = { actorSlot: 'A', now: NOW } as const;
+const partner = { actorSlot: 'B', now: NOW } as const;
 
-    // Empty / whitespace note rejected
-    const emptyNote = placeSurprise(state, {
-      surpriseId: 's-empty',
-      actorSlot: 'A',
-      vessel: 'folded_letter',
-      anchorId: 'anchor_interior_hearth_left',
-      note: '    ',
-      now: NOW,
-    });
-    expect(emptyNote.ok).toBe(false);
-    if (!emptyNote.ok) expect(emptyNote.error.code).toBe('INVALID_SURPRISE_NOTE');
-
-    // Over 500 chars note rejected
-    const longNote = placeSurprise(state, {
-      surpriseId: 's-long',
-      actorSlot: 'A',
-      vessel: 'folded_letter',
-      anchorId: 'anchor_interior_hearth_left',
-      note: 'x'.repeat(501),
-      now: NOW,
-    });
-    expect(longNote.ok).toBe(false);
-
-    // Stage 4 mailbox anchor locked in Stage 1
-    const lockedAnchor = placeSurprise(state, {
-      surpriseId: 's-mailbox-early',
-      actorSlot: 'A',
-      vessel: 'mailbox_note',
-      anchorId: 'anchor_exterior_mailbox',
-      note: 'Happy holidays!',
-      now: NOW,
-    });
-    expect(lockedAnchor.ok).toBe(false);
-    if (!lockedAnchor.ok) expect(lockedAnchor.error.code).toBe('SURPRISE_ANCHOR_LOCKED');
-
-    // Place valid Surprise by Builder A
-    const placed = placeSurprise(state, {
-      surpriseId: 's-1',
-      actorSlot: 'A',
-      vessel: 'photo_frame',
-      anchorId: 'anchor_interior_hearth_right',
-      note: '  Our snowy cabin trip!  ',
-      photoObjectKey: 'plot-surprise/s-1.webp',
-      sealedUntilLightsOn: false,
-      now: NOW,
-    });
-    expect(placed.ok).toBe(true);
-    if (!placed.ok) return;
-    state = placed.value.state;
-    expect(placed.value.surprise?.note).toBe('Our snowy cabin trip!');
-
-    // Author A can edit while wrapped
-    const edited = updateSurprise(state, {
-      surpriseId: 's-1',
-      actorSlot: 'A',
-      note: 'Updated cozy memory!',
-      now: NOW,
-    });
-    expect(edited.ok).toBe(true);
-    if (edited.ok) state = edited.value.state;
-
-    // Partner B cannot edit or delete A's Surprise
-    const partnerEdit = updateSurprise(state, {
-      surpriseId: 's-1',
-      actorSlot: 'B',
-      note: 'Sneaky edit',
-      now: NOW,
-    });
-    expect(partnerEdit.ok).toBe(false);
-    if (!partnerEdit.ok) expect(partnerEdit.error.code).toBe('SURPRISE_FORBIDDEN');
-
-    // Author A cannot unwrap their own Surprise
-    const selfUnwrap = unwrapSurprise(state, {
-      surpriseId: 's-1',
-      actorSlot: 'A',
-      now: NOW,
-    });
-    expect(selfUnwrap.ok).toBe(false);
-
-    // Partner B unwraps the Surprise
-    const unwrapped = unwrapSurprise(state, {
-      surpriseId: 's-1',
-      actorSlot: 'B',
-      now: NOW,
-    });
-    expect(unwrapped.ok).toBe(true);
-    if (!unwrapped.ok) return;
-    state = unwrapped.value.state;
-    expect(unwrapped.value.surprise?.unwrappedAt).toBe(NOW);
-
-    // After unwrap, author A cannot edit or delete it anymore
-    const editAfter = updateSurprise(state, {
-      surpriseId: 's-1',
-      actorSlot: 'A',
-      note: 'Too late',
-      now: NOW,
-    });
-    expect(editAfter.ok).toBe(false);
-    if (!editAfter.ok) expect(editAfter.error.code).toBe('SURPRISE_ALREADY_UNWRAPPED');
-
-    const deleteAfter = deleteSurprise(state, {
-      surpriseId: 's-1',
-      actorSlot: 'A',
-      now: NOW,
-    });
-    expect(deleteAfter.ok).toBe(false);
-    if (!deleteAfter.ok) expect(deleteAfter.error.code).toBe('SURPRISE_ALREADY_UNWRAPPED');
-
-    // Author CAN delete another Surprise while still wrapped
-    const placed2 = placeSurprise(state, {
-      surpriseId: 's-temp',
-      actorSlot: 'A',
-      vessel: 'keepsake_box',
-      anchorId: 'anchor_interior_hearth_left',
-      note: 'Draft note',
-      now: NOW,
-    });
-    expect(placed2.ok).toBe(true);
-    if (placed2.ok) {
-      const deleted = deleteSurprise(placed2.value.state, {
-        surpriseId: 's-temp',
-        actorSlot: 'A',
-        now: NOW,
-      });
-      expect(deleted.ok).toBe(true);
-      if (deleted.ok) {
-        expect(deleted.value.state.surprises.some((s) => s.surpriseId === 's-temp')).toBe(false);
-      }
+describe('Wrapped surprises and privacy', () => {
+  it('rejects invalid notes and the mailbox before its stage opens', () => {
+    const state = makeClaimedPlot();
+    for (const note of ['    ', 'x'.repeat(501)]) {
+      expect(placeSurprise(state, {
+        ...author, surpriseId: 's-invalid', vessel: 'folded_letter', anchorId: left, note,
+      })).toMatchObject({ ok: false, error: { code: 'INVALID_SURPRISE_NOTE' } });
     }
+    expect(placeSurprise(state, {
+      ...author, surpriseId: 's-mailbox-early', vessel: 'mailbox_note',
+      anchorId: 'anchor_exterior_mailbox', note: 'Happy holidays!',
+    })).toMatchObject({ ok: false, error: { code: 'SURPRISE_ANCHOR_LOCKED' } });
   });
 
-  it('redacts sealed partner Surprises before Stage 4 and automatically unseals them on Stage 4 completion', () => {
-    let state = makeClaimedPlot();
+  it('allows only the author to change a wrapped note and locks it after opening', () => {
+    const owner = { ...author, surpriseId: 's-1' };
+    const guest = { ...partner, surpriseId: 's-1' };
+    const placed = value(placeSurprise(makeClaimedPlot(), {
+      ...owner, vessel: 'photo_frame', anchorId: 'anchor_interior_hearth_right',
+      note: '  Our snowy cabin trip!  ', photoObjectKey: 'plot-surprise/s-1.webp', sealedUntilLightsOn: false,
+    }));
+    expect(placed.surprise?.note).toBe('Our snowy cabin trip!');
+    const { state } = value(updateSurprise(placed.state, { ...owner, note: 'Updated cozy memory!' }));
+    const forbidden = { ok: false, error: { code: 'SURPRISE_FORBIDDEN' } };
+    expect(updateSurprise(state, { ...guest, note: 'Sneaky edit' })).toMatchObject(forbidden);
+    expect(deleteSurprise(state, guest)).toMatchObject(forbidden);
+    expect(unwrapSurprise(state, owner)).toMatchObject(forbidden);
 
-    const placed = placeSurprise(state, {
-      surpriseId: 's-sealed',
-      actorSlot: 'A',
-      vessel: 'keepsake_box',
-      anchorId: 'anchor_interior_hearth_left',
-      note: 'Meet me at the train station Dec 24!',
-      photoObjectKey: 'plot-surprise/s-sealed.webp',
-      sealedUntilLightsOn: true,
-      now: NOW,
-    });
-    expect(placed.ok).toBe(true);
-    if (!placed.ok) return;
-    state = placed.value.state;
+    const opened = value(unwrapSurprise(state, guest));
+    expect(opened.surprise).toMatchObject({ unwrappedAt: NOW, note: 'Updated cozy memory!' });
+    const locked = { ok: false, error: { code: 'SURPRISE_ALREADY_UNWRAPPED' } };
+    expect(updateSurprise(opened.state, { ...owner, note: 'Too late' })).toMatchObject(locked);
+    expect(deleteSurprise(opened.state, owner)).toMatchObject(locked);
 
-    // Author A still sees their own note and photo
-    const viewA = projectPlotForBuilder(state, 'A');
-    expect(viewA.surprises[0]?.note).toBe('Meet me at the train station Dec 24!');
-    expect(viewA.surprises[0]?.photoObjectKey).toBe('plot-surprise/s-sealed.webp');
-    expect(viewA.surprises[0]?.isSealed).toBe(true);
-    expect(canViewerReadSurprisePhoto(state, 's-sealed', 'A')).toBe(true);
-
-    // Partner B gets strict anti-spoiler redaction before Stage 4 completes
-    const viewBBefore = projectPlotForBuilder(state, 'B');
-    expect(viewBBefore.surprises[0]?.note).toBeNull();
-    expect(viewBBefore.surprises[0]?.photoObjectKey).toBeNull();
-    expect(viewBBefore.surprises[0]?.isSealed).toBe(true);
-    expect(viewBBefore.surprises[0]?.canUnwrap).toBe(false);
-    expect(JSON.stringify(viewBBefore)).not.toContain('Meet me at the train station');
-    expect(JSON.stringify(viewBBefore)).not.toContain('s-sealed.webp');
-    expect(JSON.stringify(viewBBefore)).not.toContain('super-secret-pair-key-hash');
-    expect(canViewerReadSurprisePhoto(state, 's-sealed', 'B')).toBe(false);
-
-    // Partner B cannot unwrap while sealed
-    const blockedUnwrap = unwrapSurprise(state, {
-      surpriseId: 's-sealed',
-      actorSlot: 'B',
-      now: NOW,
-    });
-    expect(blockedUnwrap.ok).toBe(false);
-    if (!blockedUnwrap.ok) expect(blockedUnwrap.error.code).toBe('SURPRISE_SEALED');
-
-    // Finish all 4 Stages -> Lights On finale automatically unseals it!
-    state = finishAllStages(state);
-    expect(state.lightsOnFinaleTriggered).toBe(true);
-
-    const viewBAfterFinale = projectPlotForBuilder(state, 'B');
-    expect(viewBAfterFinale.surprises[0]?.isSealed).toBe(false);
-    expect(viewBAfterFinale.surprises[0]?.canUnwrap).toBe(true);
-    // Still redacted until B actually clicks unwrap!
-    expect(viewBAfterFinale.surprises[0]?.note).toBeNull();
-
-    // Now Partner B unwraps cleanly
-    const unwrapped = unwrapSurprise(state, {
-      surpriseId: 's-sealed',
-      actorSlot: 'B',
-      now: NOW,
-    });
-    expect(unwrapped.ok).toBe(true);
-    if (!unwrapped.ok) return;
-    state = unwrapped.value.state;
-
-    const viewBUnwrapped = projectPlotForBuilder(state, 'B');
-    expect(viewBUnwrapped.surprises[0]?.note).toBe('Meet me at the train station Dec 24!');
-    expect(viewBUnwrapped.surprises[0]?.photoObjectKey).toBe('plot-surprise/s-sealed.webp');
-    expect(canViewerReadSurprisePhoto(state, 's-sealed', 'B')).toBe(true);
+    const draft = { ...author, surpriseId: 's-temp' };
+    const second = value(placeSurprise(opened.state, {
+      ...draft, vessel: 'keepsake_box', anchorId: left, note: 'Draft note',
+    }));
+    const deleted = value(deleteSurprise(second.state, draft));
+    expect(deleted.state.surprises.map(s => s.surpriseId)).toEqual(['s-1']);
   });
 
-  it('strictly strips ALL Surprises, notes, photos, and pairKeyHash from PublicHouse projection (ADR 0001)', () => {
-    let state = makeClaimedPlot();
+  it('keeps the contents private until the partner unwraps the gift after the finale', () => {
+    const surpriseId = 's-sealed';
+    const contents = { note: 'Meet me at the train station Dec 24!', photoObjectKey: 'plot-surprise/s-sealed.webp' };
+    const { state } = value(placeSurprise(makeClaimedPlot(), {
+      ...author, surpriseId, vessel: 'keepsake_box', anchorId: left, ...contents, sealedUntilLightsOn: true,
+    }));
+    expect(projectPlotForBuilder(state, 'A').surprises[0]).toMatchObject({ ...contents, isSealed: true });
+    expect(canViewerReadSurprisePhoto(state, surpriseId, 'A')).toBe(true);
 
-    const s1 = placeSurprise(state, {
-      surpriseId: 'priv-s1',
-      actorSlot: 'A',
-      vessel: 'photo_frame',
-      anchorId: 'anchor_interior_hearth_left',
-      note: 'PRIVATE_NOTE_ALPHA_SECRET',
-      photoObjectKey: 'plot-surprise/priv-s1.webp',
-      sealedUntilLightsOn: false,
-      now: NOW,
+    const before = projectPlotForBuilder(state, 'B');
+    const hidden = { note: null, photoObjectKey: null };
+    expect(before.surprises[0]).toMatchObject({ ...hidden, isSealed: true, canUnwrap: false });
+    for (const secret of ['Meet me at the train station', 's-sealed.webp', 'super-secret-pair-key-hash']) {
+      expect(JSON.stringify(before)).not.toContain(secret);
+    }
+    expect(canViewerReadSurprisePhoto(state, surpriseId, 'B')).toBe(false);
+    const request = { ...partner, surpriseId };
+    expect(unwrapSurprise(state, request)).toMatchObject({ ok: false, error: { code: 'SURPRISE_SEALED' } });
+
+    const finished = finishAllStages(state);
+    expect(finished.lightsOnFinaleTriggered).toBe(true);
+    expect(projectPlotForBuilder(finished, 'B').surprises[0]).toMatchObject({
+      ...hidden, isSealed: false, canUnwrap: true,
     });
-    if (!s1.ok) throw new Error(s1.error.message);
-    state = s1.value.state;
+    expect(canViewerReadSurprisePhoto(finished, surpriseId, 'B')).toBe(false);
+    const opened = value(unwrapSurprise(finished, request)).state;
+    expect(projectPlotForBuilder(opened, 'B').surprises[0]).toMatchObject(contents);
+    expect(canViewerReadSurprisePhoto(opened, surpriseId, 'B')).toBe(true);
+  });
 
-    const unwrapped = unwrapSurprise(state, { surpriseId: 'priv-s1', actorSlot: 'B', now: NOW });
-    if (!unwrapped.ok) throw new Error(unwrapped.error.message);
-    state = unwrapped.value.state;
-
-    const s2 = placeSurprise(state, {
-      surpriseId: 'priv-s2',
-      actorSlot: 'B',
-      vessel: 'folded_letter',
-      anchorId: 'anchor_exterior_porch',
-      note: 'PRIVATE_NOTE_BETA_SEALED',
-      photoObjectKey: 'plot-surprise/priv-s2.webp',
-      sealedUntilLightsOn: true,
-      now: NOW,
-    });
-    if (!s2.ok) throw new Error(s2.error.message);
-    state = s2.value.state;
-
-    const pubRes = setPlotPublished(state, { isPublished: true, now: NOW });
-    expect(pubRes.ok).toBe(true);
-    if (!pubRes.ok) return;
-
-    const publicHouse = projectPublicHouse(pubRes.value);
-    const serialized = JSON.stringify(publicHouse);
-
-    expect(publicHouse.publicId).toBe('pub-surprise');
-    expect(publicHouse.isPublished).toBe(true);
-    expect(publicHouse.isSeededSample).toBe(false);
-    expect('surprises' in publicHouse).toBe(false);
-    expect('pairKeyHash' in publicHouse).toBe(false);
-    expect('plotId' in publicHouse).toBe(false);
-    expect('events' in publicHouse).toBe(false);
-    expect(serialized).not.toContain('priv-s1');
-    expect(serialized).not.toContain('priv-s2');
-    expect(serialized).not.toContain('PRIVATE_NOTE_ALPHA_SECRET');
-    expect(serialized).not.toContain('PRIVATE_NOTE_BETA_SEALED');
-    expect(serialized).not.toContain('super-secret-pair-key-hash');
-    expect(serialized).not.toContain('plot-surprise');
+  it('keeps both opened and sealed surprises out of the public house', () => {
+    const first = value(placeSurprise(makeClaimedPlot(), {
+      ...author, surpriseId: 'priv-s1', vessel: 'photo_frame', anchorId: left,
+      note: 'PRIVATE_NOTE_ALPHA_SECRET', photoObjectKey: 'plot-surprise/priv-s1.webp', sealedUntilLightsOn: false,
+    }));
+    const opened = value(unwrapSurprise(first.state, { ...partner, surpriseId: 'priv-s1' }));
+    const second = value(placeSurprise(opened.state, {
+      ...partner, surpriseId: 'priv-s2', vessel: 'folded_letter', anchorId: 'anchor_exterior_porch',
+      note: 'PRIVATE_NOTE_BETA_SEALED', photoObjectKey: 'plot-surprise/priv-s2.webp', sealedUntilLightsOn: true,
+    }));
+    const house = projectPublicHouse(value(setPlotPublished(second.state, { isPublished: true, now: NOW })));
+    expect(house).toMatchObject({ publicId: 'pub-surprise', isPublished: true, isSeededSample: false });
+    for (const key of ['surprises', 'pairKeyHash', 'plotId', 'events']) expect(key in house).toBe(false);
+    const serialized = JSON.stringify(house);
+    for (const secret of ['priv-s1', 'priv-s2', 'PRIVATE_NOTE_ALPHA_SECRET', 'PRIVATE_NOTE_BETA_SEALED',
+      'super-secret-pair-key-hash', 'plot-surprise']) {
+      expect(serialized).not.toContain(secret);
+    }
   });
 });

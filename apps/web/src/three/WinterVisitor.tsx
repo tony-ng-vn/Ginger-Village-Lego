@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import type { Group } from 'three';
 import { useReducedMotion } from '../lib/useReducedMotion';
@@ -60,25 +60,29 @@ function makeVisitor(index: number) {
   return { head: head.finish()!, body: body.finish()! };
 }
 
-export function WinterVisitor({ index }: { index: number }) {
+export function WinterVisitor({ index, walking = false }: { index: number; walking?: boolean }) {
   const model = useMemo(() => makeVisitor(index), [index]);
+  useEffect(() => () => {
+    model.head.dispose();
+    model.body.dispose();
+  }, [model]);
   const root = useRef<Group>(null!);
   const face = useRef<Group>(null!);
   const still = useReducedMotion();
   useFrame(({ clock }) => {
     const t = still ? 0 : clock.elapsedTime;
     const beat = (t + index * 3.75) % 8;
-    root.current.position.y = !still && beat < 1 ? .216 * Math.abs(Math.sin(beat * Math.PI * 2)) : 0;
+    root.current.position.y = !walking && !still && beat < 1 ? .216 * Math.abs(Math.sin(beat * Math.PI * 2)) : 0;
     face.current.rotation.y = still ? 0 : .32 * Math.sin(.98 * t + index);
     face.current.rotation.z = still ? -.09 : .143 * Math.sin(1.48 * t + index);
   });
   return (
     <group ref={root}>
-      <mesh geometry={model.body} castShadow>
+      <mesh geometry={model.body} castShadow={!walking}>
         <meshStandardMaterial vertexColors roughness={.6} />
       </mesh>
       <group ref={face} position={[0, 1.41, .058]} rotation={[-.28, 0, 0]}>
-        <mesh geometry={model.head} castShadow>
+        <mesh geometry={model.head} castShadow={!walking}>
           <meshStandardMaterial vertexColors roughness={.48} />
         </mesh>
       </group>

@@ -1,3 +1,4 @@
+import { failure } from './failure.js';
 import { planBook, planById } from './housePlans.js';
 import type { PlotTransition } from './state.js';
 import type { BuilderSlot, DomainResult, PictureBook, PlotEvent, PlotState } from './types.js';
@@ -17,7 +18,7 @@ function rewind(state: PlotState, book: PictureBook, command: BookCommand & { ty
   const first = (step - 1) * 2;
   const page = plan && planBook(plan)[first];
   if (!Number.isSafeInteger(step) || !page || first >= state.placedBricks.length) {
-    return { ok: false, error: { code: 'INVALID_BOOK', message: 'Choose a step you have already started.' } };
+    return failure('INVALID_BOOK', 'Choose a step you have already started.');
   }
   // A picture book always saves two pieces per page, in either order.
   // Reverse the removals so replay restores the wall before the roof.
@@ -45,11 +46,11 @@ export function editBook(state: PlotState, command: BookCommand): DomainResult<P
   const book = state.pictureBook;
   const { actorSlot, now } = command;
   if (!book || state.mode !== 'guided' || command.expectedSeq !== state.latestSeq) {
-    return { ok: false, error: { code: 'BOOK_CHANGED', message: 'The house changed. Check it together first.' } };
+    return failure('BOOK_CHANGED', 'The house changed. Check it together first.');
   }
   if (command.type === 'rewind_book') return rewind(state, book, command);
   if (!state.builders.A || !state.builders.B || state.placedBricks.length < 2) {
-    return { ok: false, error: { code: 'FINISH_NOT_READY', message: 'Place at least one brick each before you finish.' } };
+    return failure('FINISH_NOT_READY', 'Place at least one brick each before you finish.');
   }
   if (!command.ready || !book.readyBy || book.readyBy === actorSlot) {
     const withdrawal = book.readyBy === actorSlot ? null : book.readyBy;

@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { StartHouseModal } from '../components/StartHouseModal';
-import { districts, townStatus } from '../lib/album';
+import { deliveries, districts, townStatus } from '../lib/album';
 import { cozyAudio } from '../lib/audio';
 import { housePlans, type HousePlan } from '../lib/housePlans';
 import { TownScene } from '../three/TownScene';
@@ -8,11 +8,25 @@ import { visitors } from '../three/WinterVisitor';
 import '../styles/plans.css';
 import '../styles/town.css';
 
-export function TownPage({ onCreate, muted, toggleMute }: {
+const Railway = lazy(() => import('./RailwayPage'));
+interface TownProps {
   onCreate: (name: string, title: string, plan: HousePlan) => Promise<void>;
   muted: boolean;
   toggleMute: () => void;
-}) {
+}
+
+export function TownPage(props: TownProps) {
+  if (new URLSearchParams(location.search).has('railway')) {
+    return <Suspense fallback={<main className="album" role="status">Opening the railway...</main>}>
+      <Railway muted={props.muted} toggleMute={props.toggleMute} />
+    </Suspense>;
+  }
+  return <Town {...props} />;
+}
+
+function Town({ onCreate, muted, toggleMute }: TownProps) {
+  const [gifts, setGifts] = useState(deliveries);
+  const count = gifts.filter(Boolean).length;
   const [town, setTown] = useState(townStatus);
   const [choice, setChoice] = useState<HousePlan>();
   const [starting, setStarting] = useState<HousePlan>();
@@ -26,7 +40,7 @@ export function TownPage({ onCreate, muted, toggleMute }: {
   useEffect(() => {
     const old = document.title;
     document.title = 'Our town | Gingerbread Village';
-    const reload = () => setTown(townStatus());
+    const reload = () => { setTown(townStatus()); setGifts(deliveries()); };
     const hide = () => { if (document.hidden) setBeat(-1); };
     window.addEventListener('storage', reload);
     window.addEventListener('pageshow', reload);
@@ -62,12 +76,16 @@ export function TownPage({ onCreate, muted, toggleMute }: {
         <section className="town-map" aria-label="Our town">
           <div className="town-snow" role="img"
             aria-label={'Our Christmas tree with ' + visitors.slice(0, level).join(', ') +
+              (count ? '. ' + count + (count === 1 ? ' gift delivered' : ' gifts delivered') : '') +
               (finished ? '. Built here: ' + homes.map(i => housePlans[i]!.name).join(', ') : '')}>
-            <TownScene homes={homes} next={selected && housePlans.indexOf(selected)}
+            <TownScene gifts={gifts} homes={homes} next={selected && housePlans.indexOf(selected)}
               level={level} playing={homes[beat]} />
           </div>
           <div className="town-song">
             <span>{finished} of {entries.length} homes</span>
+            <a href="/village?town&railway" aria-label="Play railway">
+              Play railway{count > 0 && ' ' + count + '/' + gifts.length}
+            </a>
             {finished > 0 && <button type="button" onClick={() => {
               if (playing) setBeat(-1);
               else {

@@ -1,3 +1,4 @@
+import { failure } from './failure.js';
 import { editBook, type BookCommand } from './bookActions.js';
 import { bookIndex, planBook, planById } from './housePlans.js';
 import { fitProblem } from './pictureBook.js';
@@ -101,13 +102,7 @@ export interface PlotTransition {
 export function sanitizeNickname(nickname: string): DomainResult<string> {
   const trimmed = nickname.trim();
   if (trimmed.length < 1 || trimmed.length > MAX_NICKNAME_LENGTH) {
-    return {
-      ok: false,
-      error: {
-        code: 'INVALID_NICKNAME',
-        message: `Nickname must be between 1 and ${MAX_NICKNAME_LENGTH} characters.`,
-      },
-    };
+    return failure('INVALID_NICKNAME', `Nickname must be between 1 and ${MAX_NICKNAME_LENGTH} characters.`);
   }
   return { ok: true, value: trimmed };
 }
@@ -179,23 +174,11 @@ export function claimBuilderSlot(
     input.slot ?? (state.builders.A === null ? 'A' : state.builders.B === null ? 'B' : null);
 
   if (targetSlot === null) {
-    return {
-      ok: false,
-      error: {
-        code: 'ALL_SLOTS_CLAIMED',
-        message: 'Both Builder slots on this Plot have already been claimed.',
-      },
-    };
+    return failure('ALL_SLOTS_CLAIMED', 'Both Builder slots on this Plot have already been claimed.');
   }
 
   if (state.builders[targetSlot] !== null) {
-    return {
-      ok: false,
-      error: {
-        code: 'SLOT_ALREADY_CLAIMED',
-        message: `Builder Slot ${targetSlot} is already claimed.`,
-      },
-    };
+    return failure('SLOT_ALREADY_CLAIMED', `Builder Slot ${targetSlot} is already claimed.`);
   }
 
   const profile: BuilderProfile = {
@@ -237,107 +220,54 @@ export function placeBrick(
 ): DomainResult<PlotTransition> {
   const book = state.pictureBook;
   if (book && (state.mode === 'guided' ? command.edition !== book.edition : command.targetId != null)) {
-    return { ok: false, error: { code: 'BOOK_CHANGED', message: 'The book changed. Pick up your piece again.' } };
+    return failure('BOOK_CHANGED', 'The book changed. Pick up your piece again.');
   }
   // Replay, removals and recolors all identify a piece by this id.
   if (state.placedBricks.some(brick => brick.brickId === command.brickId)) {
-    return {
-      ok: false,
-      error: { code: 'BRICK_ID_IN_USE', message: 'That piece is already in the house.' },
-    };
+    return failure('BRICK_ID_IN_USE', 'That piece is already in the house.');
   }
   const brickDef = getBrickDefinition(command.brickKind);
   if (!brickDef) {
-    return {
-      ok: false,
-      error: {
-        code: 'INVALID_BRICK_KIND',
-        message: `Unknown brickKind "${String(command.brickKind)}".`,
-      },
-    };
+    return failure('INVALID_BRICK_KIND', `Unknown brickKind "${String(command.brickKind)}".`);
   }
 
   if (!isValidRotation(command.rotation)) {
-    return {
-      ok: false,
-      error: {
-        code: 'INVALID_ROTATION',
-        message: `Rotation must be 0, 90, 180, or 270.`,
-      },
-    };
+    return failure('INVALID_ROTATION', `Rotation must be 0, 90, 180, or 270.`);
   }
 
   const colorVariant = command.colorVariant ?? brickDef.defaultColorVariant;
   if (!isColorVariantValid(command.brickKind, colorVariant)) {
-    return {
-      ok: false,
-      error: {
-        code: 'INVALID_COLOR_VARIANT',
-        message: `Color variant "${colorVariant}" is not valid for "${command.brickKind}".`,
-      },
-    };
+    return failure('INVALID_COLOR_VARIANT',
+      `Color variant "${colorVariant}" is not valid for "${command.brickKind}".`);
   }
 
   if (state.mode === 'guided') {
     if (!command.targetId) {
-      return {
-        ok: false,
-        error: {
-          code: 'TARGET_REQUIRED',
-          message: 'A blueprint targetId is required while in guided mode.',
-        },
-      };
+      return failure('TARGET_REQUIRED', 'A blueprint targetId is required while in guided mode.');
     }
 
     const target = BLUEPRINT_BY_TARGET_ID[command.targetId];
     if (!target || target.targetId !== command.targetId) {
-      return {
-        ok: false,
-        error: {
-          code: 'TARGET_NOT_FOUND',
-          message: `Blueprint target "${command.targetId}" does not exist.`,
-        },
-      };
+      return failure('TARGET_NOT_FOUND', `Blueprint target "${command.targetId}" does not exist.`);
     }
 
     if (target.stage !== state.stage) {
-      return {
-        ok: false,
-        error: {
-          code: 'TARGET_WRONG_STAGE',
-          message: `Target "${target.targetId}" belongs to Stage ${target.stage}, not Stage ${state.stage}.`,
-        },
-      };
+      return failure('TARGET_WRONG_STAGE',
+        `Target "${target.targetId}" belongs to Stage ${target.stage}, not Stage ${state.stage}.`);
     }
 
     if (target.kit !== command.actorSlot) {
-      return {
-        ok: false,
-        error: {
-          code: 'TARGET_WRONG_KIT',
-          message: `Target "${target.targetId}" belongs to Kit ${target.kit} and cannot be placed by Kit ${command.actorSlot}.`,
-        },
-      };
+      return failure('TARGET_WRONG_KIT',
+        `Target "${target.targetId}" belongs to Kit ${target.kit} and cannot be placed by Kit ${command.actorSlot}.`);
     }
 
     if (state.placedBricks.some((b) => b.targetId === target.targetId)) {
-      return {
-        ok: false,
-        error: {
-          code: 'TARGET_OCCUPIED',
-          message: `Target "${target.targetId}" has already been placed.`,
-        },
-      };
+      return failure('TARGET_OCCUPIED', `Target "${target.targetId}" has already been placed.`);
     }
 
     if (!book && command.brickKind !== target.brickKind) {
-      return {
-        ok: false,
-        error: {
-          code: 'TARGET_BRICK_MISMATCH',
-          message: `Target "${target.targetId}" requires "${target.brickKind}", got "${command.brickKind}".`,
-        },
-      };
+      return failure('TARGET_BRICK_MISMATCH',
+        `Target "${target.targetId}" requires "${target.brickKind}", got "${command.brickKind}".`);
     }
 
     if (!book && (
@@ -345,31 +275,18 @@ export function placeBrick(
       command.grid.y !== target.grid.y ||
       command.grid.z !== target.grid.z
     )) {
-      return {
-        ok: false,
-        error: {
-          code: 'TARGET_GRID_MISMATCH',
-          message: `Target "${target.targetId}" expects grid (${target.grid.x},${target.grid.y},${target.grid.z}).`,
-        },
-      };
+      return failure('TARGET_GRID_MISMATCH',
+        `Target "${target.targetId}" expects grid (${target.grid.x},${target.grid.y},${target.grid.z}).`);
     }
 
     if (!book && !isRotationEquivalent(command.rotation, target.requiredRotation, target.rotationSymmetry)) {
-      return {
-        ok: false,
-        error: {
-          code: 'INVALID_ROTATION',
-          message: `Brick rotation ${command.rotation} degrees does not match target orientation ${target.requiredRotation} degrees.`,
-        },
-      };
+      return failure('INVALID_ROTATION',
+        `Brick rotation ${command.rotation} degrees does not match target orientation ${target.requiredRotation} degrees.`);
     }
 
     const step = getBuildStep(state.placedBricks, state.stage);
     if (step?.[command.actorSlot]?.targetId !== target.targetId) {
-      return {
-        ok: false,
-        error: { code: 'TARGET_WRONG_STEP', message: 'Finish the current page together first.' },
-      };
+      return failure('TARGET_WRONG_STEP', 'Finish the current page together first.');
     }
 
     let guide = target;
@@ -377,18 +294,18 @@ export function placeBrick(
       const plan = planById(book.planId);
       const index = bookIndex(command.targetId);
       if (!plan || index === undefined) {
-        return { ok: false, error: { code: 'INVALID_BOOK', message: 'That page is missing from this book.' } };
+        return failure('INVALID_BOOK', 'That page is missing from this book.');
       }
       guide = planBook(plan)[index]!;
       const blocked = fitProblem(state.placedBricks, command);
       if (blocked === 'outside') {
-        return { ok: false, error: { code: 'INVALID_GRID_BOUNDS', message: 'Keep the whole piece inside the table.' } };
+        return failure('INVALID_GRID_BOUNDS', 'Keep the whole piece inside the table.');
       }
       if (blocked === 'occupied') {
-        return { ok: false, error: { code: 'CELL_OCCUPIED', message: 'Those studs are taken. Try another spot.' } };
+        return failure('CELL_OCCUPIED', 'Those studs are taken. Try another spot.');
       }
       if (blocked === 'unsupported') {
-        return { ok: false, error: { code: 'UNSUPPORTED_BRICK', message: 'Connect at least one stud or set it on the base.' } };
+        return failure('UNSUPPORTED_BRICK', 'Connect at least one stud or set it on the base.');
       }
     }
     const guidedColor = command.colorVariant ?? (guide.brickKind === command.brickKind
@@ -470,25 +387,13 @@ export function placeBrick(
 
   // Free Remix placement: any valid Brick on any unoccupied cell inside bounds, zero collapse physics.
   if (!isWithinPlotBounds(command.grid, brickDef.footprint, command.rotation)) {
-    return {
-      ok: false,
-      error: {
-        code: 'INVALID_GRID_BOUNDS',
-        message: 'Brick placement lies outside the 16x16 Plot bounds.',
-      },
-    };
+    return failure('INVALID_GRID_BOUNDS', 'Brick placement lies outside the 16x16 Plot bounds.');
   }
 
   const size = getRotatedFootprint(brickDef.footprint, command.rotation);
   const conflict = firstOccupiedCell(state.placedBricks, command.grid, size);
   if (conflict) {
-    return {
-      ok: false,
-      error: {
-        code: 'CELL_OCCUPIED',
-        message: `Grid cell (${conflict}) is already occupied by another Brick.`,
-      },
-    };
+    return failure('CELL_OCCUPIED', `Grid cell (${conflict}) is already occupied by another Brick.`);
   }
 
   const placedSeq = state.latestSeq + 1;
@@ -533,18 +438,12 @@ export function removeBrick(
 ): DomainResult<PlotTransition> {
   const existing = state.placedBricks.find((b) => b.brickId === command.brickId);
   if (!existing) {
-    return {
-      ok: false,
-      error: {
-        code: 'BRICK_NOT_FOUND',
-        message: `Brick "${command.brickId}" was not found.`,
-      },
-    };
+    return failure('BRICK_NOT_FOUND', `Brick "${command.brickId}" was not found.`);
   }
 
   if (existing.targetId !== null) {
     if (state.pictureBook) {
-      return { ok: false, error: { code: 'BRICK_REMOVE_FORBIDDEN', message: 'Use the book to go back to this step.' } };
+      return failure('BRICK_REMOVE_FORBIDDEN', 'Use the book to go back to this step.');
     }
     // Guided Brick: removable only by its placing Builder while its Stage is still active.
     const target = BLUEPRINT_BY_TARGET_ID[existing.targetId];
@@ -554,23 +453,11 @@ export function removeBrick(
       target.stage !== state.stage ||
       existing.placedBy !== command.actorSlot
     ) {
-      return {
-        ok: false,
-        error: {
-          code: 'BRICK_REMOVE_FORBIDDEN',
-          message:
-            'Guided Bricks can only be removed by the Builder who placed them before the Stage completes.',
-        },
-      };
+      return failure('BRICK_REMOVE_FORBIDDEN',
+        'Guided Bricks can only be removed by the Builder who placed them before the Stage completes.');
     }
   } else if (state.mode !== 'free_remix') {
-    return {
-      ok: false,
-      error: {
-        code: 'BRICK_REMOVE_FORBIDDEN',
-        message: 'Free Remix Bricks can only be removed in Free Remix mode.',
-      },
-    };
+    return failure('BRICK_REMOVE_FORBIDDEN', 'Free Remix Bricks can only be removed in Free Remix mode.');
   }
 
   const nextSeq = state.latestSeq + 1;
@@ -604,34 +491,18 @@ export function recolorBrick(
   command: RecolorBrickCommand,
 ): DomainResult<PlotTransition> {
   if (state.mode !== 'free_remix') {
-    return {
-      ok: false,
-      error: {
-        code: 'RECOLOR_ONLY_IN_FREE_REMIX',
-        message: 'Candy and gingerbread color swaps unlock in Free Remix after Stage 4.',
-      },
-    };
+    return failure('RECOLOR_ONLY_IN_FREE_REMIX',
+      'Candy and gingerbread color swaps unlock in Free Remix after Stage 4.');
   }
 
   const existing = state.placedBricks.find((b) => b.brickId === command.brickId);
   if (!existing) {
-    return {
-      ok: false,
-      error: {
-        code: 'BRICK_NOT_FOUND',
-        message: `Brick "${command.brickId}" was not found.`,
-      },
-    };
+    return failure('BRICK_NOT_FOUND', `Brick "${command.brickId}" was not found.`);
   }
 
   if (!isColorVariantValid(existing.brickKind, command.colorVariant)) {
-    return {
-      ok: false,
-      error: {
-        code: 'INVALID_COLOR_VARIANT',
-        message: `Color variant "${command.colorVariant}" is not valid for "${existing.brickKind}".`,
-      },
-    };
+    return failure('INVALID_COLOR_VARIANT',
+      `Color variant "${command.colorVariant}" is not valid for "${existing.brickKind}".`);
   }
 
   const nextSeq = state.latestSeq + 1;
@@ -667,26 +538,16 @@ export function setPlotPublished(
   input: { readonly isPublished: boolean; readonly title?: string; readonly now: string },
 ): DomainResult<PlotState> {
   if (state.isSoloDemo) {
-    return {
-      ok: false,
-      error: {
-        code: 'SOLO_DEMO_PUBLISH_FORBIDDEN',
-        message: 'Solo Demo Plots are temporary and cannot be published to the Village.',
-      },
-    };
+    return failure('SOLO_DEMO_PUBLISH_FORBIDDEN',
+      'Solo Demo Plots are temporary and cannot be published to the Village.');
   }
 
   let nextTitle = state.title;
   if (input.title !== undefined) {
     const trimmed = input.title.trim();
     if (trimmed.length < 1 || trimmed.length > MAX_HOUSE_TITLE_LENGTH) {
-      return {
-        ok: false,
-        error: {
-          code: 'INVALID_TITLE',
-          message: `House title must be between 1 and ${MAX_HOUSE_TITLE_LENGTH} characters.`,
-        },
-      };
+      return failure('INVALID_TITLE',
+        `House title must be between 1 and ${MAX_HOUSE_TITLE_LENGTH} characters.`);
     }
     nextTitle = trimmed;
   }

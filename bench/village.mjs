@@ -7,6 +7,7 @@ import { gzipSync } from 'node:zlib';
 import { chromium } from '@playwright/test';
 import { setTimeout as delay } from 'node:timers/promises';
 import { observe, readPage as readBrowser } from './observe.mjs';
+import { tour } from './tour.mjs';
 import { finished, game } from './house.mjs';
 
 // Use the exact site bundle against a fresh local database with the site's schema.
@@ -58,9 +59,14 @@ async function readPage(app, published, limit, offset) {
       times.push(ms);
     } else body = text;
   }
+  const response = await app.dispatchFetch(url + '&catalog=' + game.streetCatalog());
+  assert.equal(response.status, 200);
+  const packed = await response.text();
+  assert.deepEqual(game.readStreet(JSON.parse(packed)), JSON.parse(body));
   const medianMs = times.toSorted((a, b) => a - b)[2];
   console.log(published, limit, offset, medianMs.toFixed(2));
   return { published, limit, offset, medianMs, times, digest: hash(body),
+    packedBytes: Buffer.byteLength(packed), packedGzipBytes: gzipSync(packed, { level: 6 }).length,
     rawBytes: Buffer.byteLength(body), gzipBytes: gzipSync(body, { level: 6 }).length };
 }
 
@@ -121,7 +127,9 @@ async function walk(browser, url, published, phone) {
 }
 
 const stillMode = process.argv.includes('--still');
-const walkMode = stillMode || process.argv.includes('--walk');
+const repeat = process.argv.includes('--repeat');
+const tourMode = repeat || process.argv.includes('--tour');
+const walkMode = tourMode || stillMode || process.argv.includes('--walk');
 let browser;
 const app = new Miniflare(convertV4MiniflareOptions({ workers: [{
   name: 'village', modules: true, script, compatibilityDate: '2025-04-01',
@@ -138,9 +146,16 @@ try {
   let size = 0;
   if (walkMode) browser = await chromium.launch({ channel: 'chrome', args: ['--enable-precise-memory-info'] });
   else console.log('Published houses, limit, offset, median ms');
-  for (const n of walkMode ? [0, 400] : [0, 4, 40, 400]) {
+  for (const n of tourMode ? [400] : walkMode ? [0, 400] : [0, 4, 40, 400]) {
     for (; size < n; size += 4) {
       await db.batch(Array.from({ length: 4 }, (_, i) => insert.bind(...listing(size + i))));
+    }
+    if (tourMode) {
+      await db.prepare('UPDATE public_houses SET title = public_id').run();
+      const titles = Array.from({ length: n }, (_, i) => publicId(i));
+      titles.push(...game.SEEDED_SAMPLE_HOUSES.map(h => h.title));
+      rows.push(await tour(browser, await app.ready, titles, repeat));
+      continue;
     }
     if (browser) {
       for (const phone of [false, true]) rows.push(await walk(browser, await app.ready, n, phone));

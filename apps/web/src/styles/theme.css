@@ -682,3 +682,46 @@ select {
   .village-cta-group .btn { padding-inline: 6px; }
   .house-title { font-size: 1rem; }
 }
+
+.village .topbar-brand { color: inherit; text-decoration: none; }
+.village .topbar-brand.night-theme { color: #fff3d8; }
+.village .brand-title, .village .house-title { font-family: var(--story); letter-spacing: -.02em; }
+.village .viewfinder { padding: 0; }
+.viewfinder .topbar, .lens-actions {
+  background: #091b33;
+  color: #fff7e2;
+  padding: 8px max(12px, env(safe-area-inset-right));
+}
+.viewfinder .topbar { padding-top: max(8px, env(safe-area-inset-top)); }
+.lens-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding-bottom: max(10px, env(safe-area-inset-bottom));
+}
+.lens-actions > div { display: flex; align-items: center; justify-content: space-between; }
+.lens-actions span { width: 9em; text-align: center; font: 700 1.04rem var(--story); }
+.lens-actions > div button {
+  width: 44px;
+  height: 44px;
+  border: none;
+  background: none;
+  color: #fff5de;
+  cursor: pointer;
+}
+.lens-actions > div button:hover { color: #ffd174; }
+@media (max-width: 460px) {
+  .village .topbar-brand { padding: 6px 8px; }
+  .village .brand-title { font-size: .92rem; }
+  .village .topbar-controls { gap: 5px; }
+  .lens-actions { gap: 2px; padding-inline: 4px; }
+  .lens-actions span { font-size: .86rem; width: min(30vw, 116px); }
+  .lens-actions .btn { padding: 6px 10px; flex-shrink: 0; }
+}
+@media (max-width: 355px) {
+  .village .hud-layer:not(.viewfinder) { padding-inline: 7px; }
+  .village .brand-title { font-size: .82rem; }
+  .village .topbar .btn-amber { padding-inline: 7px; }
+  .lens-actions .btn svg { display: none; }
+}

@@ -281,6 +281,30 @@ The initial response still includes 20 homes.
 Eight fixed day and night PNGs matched byte for byte across the empty and mixed streets.
 Moving snow and the camera made unrestricted recordings differ between runs.
 
+### Check a complete walk
+
+Run `node bench/village.mjs bench-results/tour.json --mixed --tour` after the site build.
+It walks through 400 published houses and four samples in both directions.
+Each of the 806 moves checks the title and waits for two animation frames before recording the time.
+The script waits at each house so the camera can settle before the next tap.
+The complete walk takes about 16 minutes.
+The samples include decoded listing bytes and outstanding WebGL handles.
+Decoded bytes measure how much JSON the browser receives after decompression.
+Use the separate response benchmark for gzip sizes.
+
+For a shorter check, use `node bench/village.mjs bench-results/loops.json --mixed --repeat`.
+This revisits the same houses four times and checks the buffer count at the first house after each return.
+An increase after the second loop can indicate that a mesh left the scene without releasing its buffers.
+
+### Check the railway
+
+Build the site and serve the web build with `pnpm --filter @gingerbread/web exec vite preview --outDir build --port 4173 --strictPort`.
+In another terminal, run `node bench/railway.mjs http://127.0.0.1:4173` with Chrome installed.
+It loads a completed local stamp book, visits all eight stations four times and compares live WebGL buffer counts.
+It counts frames drawn to the visible canvas with reduced motion, at the platform, behind the editor and during a ride.
+These counts exclude shadow passes, CSS animation and browser compositing.
+They do not measure power consumption.
+
 ### Finding the next pair
 
 Run `node bench/book.mjs bench-results/book.json` at ba54646 and again on the current checkout.

@@ -1,6 +1,8 @@
 import {
   isAllowedPhotoMimeType,
   planById,
+  packStreet,
+  streetCatalog,
   isValidReactionKind,
   MAX_SURPRISE_PHOTO_BYTES,
   readPairKey,
@@ -289,6 +291,8 @@ export default {
           houses: result.houses,
           nextCursor: result.nextCursor,
         };
+        const catalog = url.searchParams.get('catalog');
+        if (catalog && catalog === streetCatalog()) return jsonResponse(request, env, packStreet(payload));
         return jsonResponse(request, env, payload);
       }
 

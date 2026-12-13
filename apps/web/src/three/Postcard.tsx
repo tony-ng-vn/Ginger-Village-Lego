@@ -4,7 +4,7 @@ import type { BuilderTrack } from './builderTrack';
 import type { PlacedBrick } from '@gingerbread/domain';
 import { postcardCamera, postcardSize } from './coords';
 import { useFrame } from '@react-three/fiber';
-import { SRGBColorSpace, WebGLRenderTarget, type Scene, type WebGLRenderer } from 'three';
+import { SRGBColorSpace, WebGLRenderTarget, type Camera, type Scene, type WebGLRenderer } from 'three';
 
 export interface PostcardPrinter {
   save: (first: string, second: string, count: number, bricks: readonly PlacedBrick[]) => void;
@@ -14,8 +14,7 @@ const { width, height } = postcardSize;
 
 // Render one frame at print resolution. The player's camera and the live drawing
 // buffer stay untouched, and neither the invitation nor the interface is in the shot.
-function photograph(renderer: WebGLRenderer, scene: Scene, bricks: readonly PlacedBrick[]) {
-  const camera = postcardCamera(bricks);
+export function photograph(renderer: WebGLRenderer, scene: Scene, camera: Camera, width: number, height: number) {
   const target = new WebGLRenderTarget(width, height, { colorSpace: SRGBColorSpace, samples: 4 });
   const previous = renderer.getRenderTarget();
   const pixels = new Uint8Array(width * height * 4);
@@ -139,7 +138,7 @@ export function Postcard({ tracks, onReady }: {
     if (ready.current === together) return;
     ready.current = together;
     onReady(together ? {
-      save: (first, second, count, bricks) => printCard(photograph(gl, scene, bricks), first, second, count),
+      save: (first, second, count, bricks) => printCard(photograph(gl, scene, postcardCamera(bricks), width, height), first, second, count),
     } : null);
   });
   useEffect(() => () => {

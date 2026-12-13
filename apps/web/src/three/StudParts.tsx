@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, type RefObject } from 'react';
+import { useLayoutEffect, useRef, type RefObject } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
@@ -135,20 +135,22 @@ export function StudBrick({ kind, width, variant, night }: {
   );
 }
 
+// Every bulb on every lot has the same silhouette. Only its material changes.
+const lightBoard = new THREE.BoxGeometry(1.99, .21, .34);
+const bulb = new THREE.SphereGeometry(.184, 12, 8);
+
 export function LightStrip({ variant, night }: { variant: ColorVariantSpec; night: boolean }) {
   const colors = variant.key === 'festive_multicolor'
     ? ['#ff3833', '#ffb72b', '#41f3b1']
     : [variant.accentHex, variant.emissiveHex!, variant.accentHex];
   return (
     <group position={[0, 0, -0.34]}>
-      <mesh castShadow>
-        <boxGeometry args={[1.99, 0.21, 0.34]} />
+      <mesh geometry={lightBoard} castShadow>
         <meshStandardMaterial color={variant.primaryHex} />
       </mesh>
       {night && <group position={[0, -.26, -.37]}><CandleGlow size={2.76} power={.52} /></group>}
       {colors.map((color, i) => (
-        <mesh key={i} position={[(i - 1) * 0.67, -0.2, 0.15]}>
-          <sphereGeometry args={[0.184, 12, 8]} />
+        <mesh key={i} geometry={bulb} position={[(i - 1) * 0.67, -0.2, 0.15]}>
           <meshStandardMaterial color={color} emissive={color} emissiveIntensity={night ? 1.7 : 0.14} />
         </mesh>
       ))}

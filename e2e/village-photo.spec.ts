@@ -1,0 +1,35 @@
+import { test, expect } from '@playwright/test';
+
+test('a visitor can open the roof, save the framed photo and return to the same doorstep', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  const title = page.getByTestId('focused-house-title');
+  const response = page.waitForResponse(r => r.url().includes('/api/village/houses?'));
+  await page.goto('/village');
+  await response;
+  await button('Next House').click();
+  const house = await title.innerText();
+  await button('Photo mode').click();
+  await expect(title).toBeHidden();
+  await page.keyboard.press('ArrowRight');
+  await button('Next view').click();
+  await expect(page.getByText('Inside', { exact: true })).toBeVisible();
+  await page.getByTestId('day-night-toggle').click();
+  const [download] = await Promise.all([page.waitForEvent('download'), button('Save photo').click()]);
+  expect(download.suggestedFilename()).toBe('gingerbread-village.png');
+  const stream = await download.createReadStream();
+  const chunks: Buffer[] = [];
+  for await (const chunk of stream) chunks.push(chunk);
+  const file = Buffer.concat(chunks);
+  expect(file.subarray(1, 4).toString()).toBe('PNG');
+  const width = file.readUInt32BE(16), height = file.readUInt32BE(20);
+  const frame = await page.locator('.scene-space').boundingBox();
+  expect(Math.max(width, height)).toBe(1600);
+  expect(width / height).toBeCloseTo(390 / frame!.height, 2);
+  await button('Previous view').click();
+  await expect(page.getByText('At the door', { exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(title).toHaveText(house);
+  await expect(button('Photo mode')).toBeFocused();
+});

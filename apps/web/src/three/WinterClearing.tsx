@@ -4,7 +4,6 @@ import type { LastPress } from './builderGesture';
 import { useLayoutEffect, useMemo } from 'react';
 import { useThree } from '@react-three/fiber';
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { CookieBuilder } from './CookieBuilder';
 import { WindowGlow } from './HeartWindow';
 import { bookView, frameBook, porchFrame, type SceneFrame } from './coords';
@@ -13,53 +12,6 @@ import { DioramaCamera } from './DioramaCamera';
 import { Garland, Lantern } from './Lanterns';
 import { Fir } from './Fir';
 import { Snowbanks } from './Valley';
-
-const pine = '#204649';
-
-// Bake the evergreen rings into one static mesh to keep the clearing cheap on phones.
-export function Pines({ lane = false }: { lane?: boolean }) {
-  const geometry = useMemo(() => {
-    const parts: THREE.BufferGeometry[] = [];
-    function cone(x: number, y: number, z: number, radius: number, height: number, color: string) {
-      const part = new THREE.CylinderGeometry(radius * 0.08, radius, height, 7);
-      part.translate(x, y, z);
-      const tint = new THREE.Color(color);
-      const colors = new THREE.BufferAttribute(new Float32Array(part.attributes.position!.count * 3), 3);
-      for (let i = 0; i < colors.count; i++) colors.setXYZ(i, tint.r, tint.g, tint.b);
-      part.setAttribute('color', colors);
-      parts.push(part);
-    }
-    for (let i = 0; i < 70; i++) {
-      const angle = i * 2.4;
-      const radius = 14 + (i % 4) * 4.2;
-      const x = Math.sin(angle) * radius;
-      const z = Math.cos(angle) * radius;
-      if (lane && z > -12) continue;
-      if (z > 0 && (Math.abs(x) < 13 || radius < 18)) continue;
-      if (z < 0 && Math.abs(x) < 8 && radius > 17) continue;
-      const scale = 0.78 + ((i * 31) % 13) / 14;
-      for (let j = 0; j < 4; j++) {
-        const y = (0.84 + j * 0.99) * scale - 0.6;
-        cone(x, y, z, (1.58 - j * 0.29) * scale, 1.72 * scale, j % 2 ? '#316262' : pine);
-        cone(x, y + 0.44 * scale, z, (1.29 - j * 0.21) * scale, 1.44 * scale, '#ecf6ff');
-      }
-    }
-    for (let i = 0; i < 16; i++) {
-      const x = (i - 7.5) * 6;
-      const height = 4.9 + 1.6 * Math.sin(i * 2.6) + 1.6 * Math.cos(i * 0.72);
-      cone(x, height * 0.5 - 1.4, -26 - i % 3, 10, height + 1, '#b4cfeb');
-      cone(x, height * 0.84 - 0.68, -26 - i % 3, 4.5, height * 0.41, '#fff9f1');
-    }
-    const merged = mergeGeometries(parts);
-    parts.forEach((part) => part.dispose());
-    return merged;
-  }, [lane]);
-  return (
-    <mesh geometry={geometry} castShadow receiveShadow>
-      <meshStandardMaterial vertexColors />
-    </mesh>
-  );
-}
 
 export function WinterClearing({
   footsteps,

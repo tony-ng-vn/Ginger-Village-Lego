@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { useReducedMotion } from '../lib/useReducedMotion';
@@ -32,6 +32,8 @@ export function Steam({ cocoa = false }: { cocoa?: boolean }) {
     geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(8 * samples), 4));
     return geo;
   }, []);
+  // The points receive an external geometry, so the owner must release both attributes.
+  useEffect(() => () => cloud.dispose(), [cloud]);
   useFrame((_, dt) => {
     if (still) return;
     const t = elapsed.current += Math.min(dt, .06);

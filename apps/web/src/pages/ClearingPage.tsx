@@ -42,7 +42,12 @@ export function ClearingPage({ onCreate, onResume }: {
               </button>
             )}
             <a href="/village?town" className="text-link">Our town</a>
-            <a href="/village" className="text-link">Visit the village</a>
+            <a href="/village?town&railway" aria-label="Play railway" className="text-link train-link">
+              <span>Play&nbsp;</span>Railway
+            </a>
+            <a href="/village" aria-label="Visit the village" className="text-link">
+              <span>Visit the&nbsp;</span>Village
+            </a>
           </div>
         </footer>
       </div>
