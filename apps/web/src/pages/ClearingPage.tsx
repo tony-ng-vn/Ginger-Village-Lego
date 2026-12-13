@@ -28,10 +28,12 @@ export function ClearingPage({ onCreate, onResume }: {
             <picture>
               <source type="image/avif" sizes={titleSizes}
                 srcSet={`${titleCompactAvif} 640w, ${titleSmallAvif} 768w, ${titleMediumAvif} 1120w, ${titleAvif} 1400w`} />
+              {/* A detached img with srcSet downloads the fallback in WebKit
+                  before React can attach it to this picture. */}
+              <source type="image/webp" sizes={titleSizes}
+                srcSet={`${titleSmall} 768w, ${titleMedium} 1120w, ${titleArt} 1400w`} />
               <img
-                sizes={titleSizes}
-                srcSet={`${titleSmall} 768w, ${titleMedium} 1120w, ${titleArt} 1400w`}
-                src={titleArt}
+                src={typeof HTMLPictureElement === 'undefined' ? titleArt : undefined}
                 alt="Gingerbread Village"
                 width="1400"
                 height="596"
