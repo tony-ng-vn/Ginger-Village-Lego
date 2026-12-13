@@ -12,7 +12,7 @@ export interface RailTile {
   turn: number;
 }
 
-function station(path: string, scramble: string) {
+export function station(path: string, scramble: string) {
   let x = 0, z = 3, from = 3;
   const tiles: RailTile[] = [];
   const cells = new Map<number, number>();
