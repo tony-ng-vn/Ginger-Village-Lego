@@ -399,7 +399,7 @@ export function PlotScene({
     >
       {mode === 'free_remix' && <Postcard tracks={grips} onReady={onPostcardReady} />}
       {step && <PrintAhead plan={plan} page={step.number} />}
-      <PrepareGuide />
+      {step && <PrepareGuide />}
       <LightingRig evening
         isNight={isNight || windowLit || Boolean(heart.frame?.joining)}
         hearthPosition={hearthLit ? hearthPos : null}

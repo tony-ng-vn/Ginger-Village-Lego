@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import {
   CircleGeometry, Color, Float32BufferAttribute, LatheGeometry, MathUtils,
-  Matrix4, Vector2, type Group, type InstancedMesh, type MeshBasicMaterial, type MeshStandardMaterial,
+  Matrix4, Vector2, type InstancedMesh, type MeshBasicMaterial, type MeshStandardMaterial,
 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { useReducedMotion } from '../lib/useReducedMotion';
@@ -66,11 +66,10 @@ function socketRim() {
 // for their status on the first tap.
 export function PrepareGuide() {
   const { gl, camera, scene } = useThree();
-  const sample = useRef<Group>(null);
-  useEffect(() => {
-    if (sample.current) gl.compile(sample.current, camera, scene);
+  useLayoutEffect(() => {
+    gl.compile(scene, camera);
   }, [gl, camera, scene]);
-  return <group ref={sample} visible={false}>
+  return <group visible={false}>
     <PlaceGuide w={1} h={1} d={1} />
   </group>;
 }
@@ -119,7 +118,7 @@ export function PlaceGuide({ w, h, d, aligned }: PlaceGuideProps) {
   }, [columns, rows, top, socketScale]);
 
   useFrame((_, delta) => {
-    if (!glaze.current || !icing.current || !mint.current || !seated.current) return;
+    if (!aligned || !glaze.current || !icing.current || !mint.current || !seated.current) return;
     const goal = aligned?.() ? 1 : 0;
     const next = still ? goal : MathUtils.damp(fit.current, goal, 20, Math.min(delta, .05));
     const amount = Math.abs(next - goal) < .002 ? goal : next;
