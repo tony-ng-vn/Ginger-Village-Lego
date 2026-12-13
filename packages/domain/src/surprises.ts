@@ -10,7 +10,6 @@ import type {
   PlotEvent,
   PlotState,
   ProjectedSurprise,
-  PublicHouse,
   RotationDeg,
   Surprise,
   SurpriseLayer,
@@ -458,40 +457,5 @@ export function projectRoomDetails(state: PlotState, viewerSlot: BuilderSlot) {
     reactionCounts: { ...state.reactionCounts },
     createdAt: state.createdAt,
     updatedAt: state.updatedAt,
-  };
-}
-
-/**
- * Projects a PlotState into the strictly public Village `PublicHouse` representation (ADR 0001).
- * Strips ALL Surprises, pairKeyHash, plotId, builder profiles, and private events.
- */
-export function projectPublicHouse(state: PlotState): PublicHouse {
-  const nicknameA = state.builders.A?.nickname;
-  const nicknameB = state.builders.B?.nickname;
-  let creatorsLabel: string | undefined;
-  if (nicknameA && nicknameB) {
-    creatorsLabel = `${nicknameA} & ${nicknameB}`;
-  } else if (nicknameA) {
-    creatorsLabel = nicknameA;
-  } else if (nicknameB) {
-    creatorsLabel = nicknameB;
-  }
-
-  return {
-    publicId: state.publicId,
-    title: state.title,
-    ...(creatorsLabel !== undefined ? { creatorsLabel } : {}),
-    isPublished: state.isPublished,
-    isSeededSample: false,
-    ...(state.pictureBook ? { picturePlan: state.pictureBook.planId } : {}),
-    stage: state.stage,
-    mode: state.mode,
-    lightsOnFinaleTriggered: state.lightsOnFinaleTriggered,
-    placedBricks: state.placedBricks.map((brick) => ({ ...brick, grid: { ...brick.grid } })),
-    reactionCounts: {
-      doorbell: state.reactionCounts.doorbell,
-      snowSparkles: state.reactionCounts.snowSparkles,
-    },
-    publishedAt: state.publishedAt,
   };
 }

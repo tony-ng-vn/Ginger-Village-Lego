@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   canViewerReadSurprisePhoto, deleteSurprise, placeSurprise, projectPlotForBuilder,
-  projectPublicHouse, setPlotPublished, unwrapSurprise, updateSurprise,
+  unwrapSurprise, updateSurprise,
 } from '../index.js';
 import { NOW, makeClaimedPlot, finishAllStages, value } from './house.js';
 
@@ -79,25 +79,5 @@ describe('Wrapped surprises and privacy', () => {
     const opened = value(unwrapSurprise(finished, request)).state;
     expect(projectPlotForBuilder(opened, 'B').surprises[0]).toMatchObject(contents);
     expect(canViewerReadSurprisePhoto(opened, surpriseId, 'B')).toBe(true);
-  });
-
-  it('keeps both opened and sealed surprises out of the public house', () => {
-    const first = value(placeSurprise(makeClaimedPlot(), {
-      ...author, surpriseId: 'priv-s1', vessel: 'photo_frame', anchorId: left,
-      note: 'PRIVATE_NOTE_ALPHA_SECRET', photoObjectKey: 'plot-surprise/priv-s1.webp', sealedUntilLightsOn: false,
-    }));
-    const opened = value(unwrapSurprise(first.state, { ...partner, surpriseId: 'priv-s1' }));
-    const second = value(placeSurprise(opened.state, {
-      ...partner, surpriseId: 'priv-s2', vessel: 'folded_letter', anchorId: 'anchor_exterior_porch',
-      note: 'PRIVATE_NOTE_BETA_SEALED', photoObjectKey: 'plot-surprise/priv-s2.webp', sealedUntilLightsOn: true,
-    }));
-    const house = projectPublicHouse(value(setPlotPublished(second.state, { isPublished: true, now: NOW })));
-    expect(house).toMatchObject({ publicId: 'pub-surprise', isPublished: true, isSeededSample: false });
-    for (const key of ['surprises', 'pairKeyHash', 'plotId', 'events']) expect(key in house).toBe(false);
-    const serialized = JSON.stringify(house);
-    for (const secret of ['priv-s1', 'priv-s2', 'PRIVATE_NOTE_ALPHA_SECRET', 'PRIVATE_NOTE_BETA_SEALED',
-      'super-secret-pair-key-hash', 'plot-surprise']) {
-      expect(serialized).not.toContain(secret);
-    }
   });
 });
