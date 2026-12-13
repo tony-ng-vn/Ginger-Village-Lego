@@ -29,6 +29,18 @@ The last command prints one JSON object per run.
 The files contain the individual requests, timings, actions and frame samples so a slow run can be investigated.
 Never check in private room data or real invites.
 
+Use `NBR_PHONES=1` with a build or idle room to use two separate phone contexts.
+Both seats use Playwright tap input for pickup and placement.
+The runner verifies a touch pointer for every pickup on both pages.
+Add `NBR_DRAG=1` for two simultaneous touch drags in Chrome.
+For instance, this compares a complete game on two simulated phones using the driver below.
+
+```sh
+NBR_PHONES=1 node bench/pair.mjs ../ginger-before ../ginger-after bench-results/two-touch 3 hosted build 115
+```
+
+See the [performance scorecard](performance-scorecard.md) for a comparison of the original game and the first group of changes.
+
 ## Choosing the workload
 
 The arguments are the file name, connection, scenario, length, browser and added HTTP round trip in milliseconds.
@@ -91,6 +103,46 @@ To measure the original v0.32.0 game, copy the `bench` directory into that check
 Run each scenario at least three times, alternate revisions for close comparisons, and inspect median and tail times.
 Look at dropped hand signals, the final saved count and gameplay screenshots before accepting a faster result.
 A quicker turn that lost the other player's motion is a regression.
+
+### Running the same game twice
+
+Use an output directory outside the two source trees, or put results under the ignored `bench-results/`.
+Run the driver from a checkout containing `bench/pair.mjs`.
+The driver launches the same browser probes in each application directory, alternates the starting revision and compares the traces.
+Build both revisions from their own locked dependencies before running it.
+Keep both checkouts unchanged until the last pair has finished.
+
+```sh
+git clone --no-local . ../ginger-before
+git clone --no-local . ../ginger-after
+git -C ../ginger-before switch --detach 1f760bb
+git -C ../ginger-after switch --detach 0817bfa
+for game in ../ginger-before ../ginger-after
+do
+  (cd "$game" && pnpm install --frozen-lockfile && pnpm build && pnpm build:vercel) || exit 1
+done
+node bench/pair.mjs ../ginger-before ../ginger-after bench-results/direct 3 hosted build 115
+node bench/pair.mjs ../ginger-before ../ginger-after bench-results/relay 3 relay build 115
+node bench/pair.mjs ../ginger-before ../ginger-after bench-results/socket 3 socket build 115
+node bench/pair.mjs ../ginger-before ../ginger-after bench-results/direct80 3 hosted build 115 chrome 80
+node bench/pair.mjs ../ginger-before ../ginger-after bench-results/relay80 3 relay build 115 chrome 80
+node bench/pair.mjs ../ginger-before ../ginger-after bench-results/scenes 3 hosted scenes
+node bench/pair.mjs ../ginger-before ../ginger-after bench-results/webkit 3 relay build 10 webkit
+node bench/compare.mjs 1f760bb 0817bfa bench-results/*/*.json
+```
+
+The two commit prefixes specify the order of comparison.
+Use the revision you want to measure in place of `0817bfa` in both commands that name it.
+The last command recomputes the comparisons from saved files without repeating any gameplay.
+It refuses duplicate traces, unexpected commits and unequal sample counts within any browser, workload or machine configuration.
+Each line is a separate workload.
+Every numeric field reports the median of the per-run values.
+For example, `play.normalTurns.p95` compares the median of the runs' individual 95th percentiles.
+A positive `reductionPct` means the number decreased.
+A decrease in frames per second or pickups visible for a frame is bad.
+A missing measurement or a zero baseline has no percentage.
+Use `bench/report.mjs` to inspect individual runs, including outliers, per-direction bytes and header costs.
+The medians of individual routes need not add up to the median session size.
 
 ## Checking the cost of one reply
 

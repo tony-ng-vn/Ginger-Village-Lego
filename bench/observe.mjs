@@ -1,7 +1,7 @@
 // Installed by the runner before the production bundle. There is no benchmark branch in the game.
 export function observe({ relay, drag }) {
   const metrics = window.readTable = {
-    events: [], frames: [], tasks: [], heap: [], sent: 0, packets: 0, direct: false, lost: 0,
+    events: [], inputs: {}, frames: [], tasks: [], heap: [], sent: 0, packets: 0, direct: false, lost: 0,
   };
   if (relay) Object.defineProperty(window, 'RTCPeerConnection', { value: undefined });
   if (window.RTCDataChannel) {
@@ -42,6 +42,10 @@ export function observe({ relay, drag }) {
     document.addEventListener(event, e => {
       const id = e.target.closest('[data-testid]')?.dataset.testid;
       if (id) mark(event + ':' + id);
+      if (event === 'pointerdown' && id === 'pick-brick') {
+        const key = e.pointerType;
+        metrics.inputs[key] = (metrics.inputs[key] ?? 0) + 1;
+      }
     }, true);
   }
   const states = {
