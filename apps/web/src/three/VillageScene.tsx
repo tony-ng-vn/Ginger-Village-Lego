@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { BoxGeometry } from 'three';
 import { Canvas } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import type { PublicHouse } from '@gingerbread/domain';
@@ -32,16 +33,17 @@ interface VillageSceneProps {
   bursts: readonly JuiceBurst[];
 }
 
+const top = new BoxGeometry(17.2, .7, 17.2);
+const edge = new BoxGeometry(17.36, .32, 17.36);
+
 function SnowyBaseplate({ isFocused, onClick }: { isFocused: boolean; onClick: () => void }) {
   const snowTex = useMemo(() => getPixelTexture('snow_ground', '#F2F8FF', '#DCEBFF', '#FFFFFF', 4, 4), []);
   return (
     <group onClick={onClick}>
-      <mesh position={[0, -0.35, 0]} receiveShadow>
-        <boxGeometry args={[17.2, 0.7, 17.2]} />
+      <mesh geometry={top} position={[0, -0.35, 0]} receiveShadow>
         <meshStandardMaterial map={snowTex} roughness={0.85} />
       </mesh>
-      <mesh position={[0, -0.57, 0]}>
-        <boxGeometry args={[17.36, 0.32, 17.36]} />
+      <mesh geometry={edge} position={[0, -0.57, 0]}>
         <meshStandardMaterial color={isFocused ? '#914525' : '#5a4035'} />
       </mesh>
     </group>
