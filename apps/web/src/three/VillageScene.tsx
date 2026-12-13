@@ -8,6 +8,7 @@ import { Landmark } from './plans/Landmark';
 import { SettledStuds } from './StudParts';
 import { groupStuds } from './studGroups';
 import { BrickMesh } from './BrickMesh';
+import { VillageLens, type Shutter } from './VillageLens';
 import { DioramaCamera } from './DioramaCamera';
 import { Pines } from './WinterClearing';
 import { LightingRig } from './LightingRig';
@@ -21,6 +22,8 @@ interface VillageSceneProps {
   houses: readonly PublicHouse[];
   focusedIndex: number;
   offset: number;
+  shot: number | null;
+  shutter: Shutter;
   onSelectHouse: (index: number) => void;
   isNight: boolean;
   bursts: readonly JuiceBurst[];
@@ -126,15 +129,15 @@ function VillageLaneDecor({
   );
 }
 
-function Cottage({ house, isNight }: { house: PublicHouse; isNight: boolean }) {
+function Cottage({ house, isNight, lifted }: { house: PublicHouse; isNight: boolean; lifted: boolean }) {
   const plan = planForRoom(house.placedBricks);
   const progress = useMemo(() => plan === cottage ? 0 : landmarkStage(house.placedBricks), [plan, house.placedBricks]);
   const { groups, individual } = useMemo(() => groupStuds(displayBricks(plan, house.placedBricks)),
     [plan, house.placedBricks]);
   return (
     <>
-      <SettledStuds groups={groups} />
-      {progress > 0 && <Landmark id={plan.id} stage={progress} />}
+      <SettledStuds groups={groups} lifted={lifted} />
+      {progress > 0 && <Landmark id={plan.id} stage={progress} raised={lifted} />}
       {individual.map(brick => (
         <BrickMesh
           key={brick.brickId}
@@ -143,6 +146,7 @@ function Cottage({ house, isNight }: { house: PublicHouse; isNight: boolean }) {
           rotation={brick.rotation}
           colorVariant={brick.colorVariant}
           layer={brick.layer}
+          roofLifted={lifted}
           isNight={isNight}
         />
       ))}
@@ -153,7 +157,7 @@ function Cottage({ house, isNight }: { house: PublicHouse; isNight: boolean }) {
 export function VillageScene({
   frame,
   houses,
-  focusedIndex, offset,
+  focusedIndex, offset, shot, shutter,
   onSelectHouse,
   isNight,
   bursts,
@@ -202,7 +206,9 @@ export function VillageScene({
         centerX={focusedPlacement.position[0]}
         isNight={isNight}
       />
-      <DioramaCamera tall={tall} target={cameraTarget} villageFrame={frame} minDistance={12} maxDistance={85} />
+      {shot === null
+        ? <DioramaCamera tall={tall} target={cameraTarget} villageFrame={frame} minDistance={12} maxDistance={85} />
+        : <VillageLens frame={frame} placement={focusedPlacement} tall={tall} shot={shot} shutter={shutter} />}
       <VillageLaneDecor offset={offset} count={houses.length} isNight={isNight} />
 
       {houses.map((house, idx) => {
@@ -210,19 +216,19 @@ export function VillageScene({
         const isFocused = idx === safeIndex;
         return (
           <group key={house.publicId} position={position} rotation={[0, yaw, 0]}>
-            <SnowyBaseplate isFocused={isFocused} onClick={() => onSelectHouse(idx)} />
+            <SnowyBaseplate isFocused={isFocused} onClick={() => { if (shot === null) onSelectHouse(idx); }} />
             <group onClick={event => {
               event.stopPropagation();
-              if (!isFocused && event.delta < 7) onSelectHouse(idx);
+              if (shot === null && !isFocused && event.delta < 7) onSelectHouse(idx);
             }}>
-              <Cottage house={house} isNight={isNight} />
+              <Cottage house={house} isNight={isNight} lifted={isFocused && shot === 2} />
             </group>
-            {!isFocused && (
+            {shot === null && !isFocused && (
               <Html center position={[0, 12, 0]} distanceFactor={28}>
                 <button
                   type="button"
                   className="village-house-pin"
-                  onClick={() => onSelectHouse(idx)}
+                  onClick={() => { if (shot === null) onSelectHouse(idx); }}
                 >
                   {house.title}
                 </button>
