@@ -1,28 +1,6 @@
 import assert from 'node:assert/strict';
 import { setTimeout as pause } from 'node:timers/promises';
-
-// Count live handles on the browser side without retaining the objects under test.
-function capture() {
-  const proto = WebGL2RenderingContext.prototype;
-  window.resources = {};
-  window.losses = 0;
-  for (const kind of ['Buffer', 'Texture', 'Program', 'VertexArray']) {
-    const live = new WeakSet();
-    window.resources[kind] = 0;
-    const create = proto['create' + kind], remove = proto['delete' + kind];
-    proto['create' + kind] = function (...args) {
-      const obj = create.apply(this, args);
-      if (obj) { live.add(obj); window.resources[kind]++; }
-      return obj;
-    };
-    proto['delete' + kind] = function (obj) {
-      if (live.delete(obj)) window.resources[kind]--;
-      return remove.call(this, obj);
-    };
-  }
-  document.addEventListener('webglcontextlost', () => window.losses++, true);
-  performance.setResourceTimingBufferSize(2000);
-}
+import { afterPaint, countResources } from './webgl.mjs';
 
 export async function tour(browser, url, titles, repeat) {
   const page = await browser.newPage({
@@ -34,7 +12,7 @@ export async function tour(browser, url, titles, repeat) {
   page.setDefaultTimeout(8000);
   page.on('pageerror', err => errors.push(err.message));
   page.on('console', msg => { if (msg.type() === 'error') errors.push(msg.text()); });
-  await page.addInitScript(capture);
+  await page.addInitScript(countResources, ['Buffer', 'Texture', 'Program', 'VertexArray']);
   await page.goto(new URL('/village', url).href);
   const title = page.getByTestId('focused-house-title');
   const previous = page.getByTestId('prev-house-btn');
@@ -84,7 +62,7 @@ export async function tour(browser, url, titles, repeat) {
       if (step < 0 || i) await (step > 0 ? next : previous).tap();
       await page.getByText(titles[i], { exact: true }).and(title).waitFor();
       assert.equal(await title.innerText(), titles[i]);
-      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      await afterPaint(page);
       const elapsed = performance.now() - start;
       if (step < 0 || i) times.push(elapsed);
       if (i % 50 === 25) await page.getByTestId('day-night-toggle').tap();
