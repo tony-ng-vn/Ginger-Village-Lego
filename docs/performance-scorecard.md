@@ -13,6 +13,7 @@ The runner checked the server's saved brick count after every game.
 | Keep the partner's hands in view | Direct and socket builds saw every pickup in the standard run. Brief relay pickups can still be missed. |
 
 [Repeat the comparison](performance.md#running-the-same-game-twice) or check the [individual runs](performance-runs.csv) and [individual cold pages](performance-pages.csv).
+The [code and test audit](code-audit.md) records what changed and what the tests protect.
 The [NBR pull requests](https://github.com/tony-ng-vn/Ginger-Village-Lego/pulls?q=is%3Apr+is%3Amerged+NBR+in%3Atitle) separate the changes.
 
 ## What went over the wire
