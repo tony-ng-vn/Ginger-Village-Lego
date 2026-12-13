@@ -1,7 +1,9 @@
-import { useMemo } from 'react';
-import { AdditiveBlending, LatheGeometry, PlaneGeometry, Vector2, type BufferGeometry } from 'three';
+import { useMemo, useRef } from 'react';
+import { useFrame } from '@react-three/fiber';
+import { AdditiveBlending, LatheGeometry, MathUtils, PlaneGeometry, Vector2, type BufferGeometry, type Group } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Lantern, glowMap } from './Lanterns';
+import { pawprint } from './welcome';
 import { Fir } from './Fir';
 import { getVillageHousePlacement } from './coords';
 import { biscuit, paint, randomSequence } from './miniatures';
@@ -9,12 +11,11 @@ import { Parts, red, snow, wood } from './plans/parts';
 
 // Each stretch is anchored to an address. Crossing a page boundary never moves
 // the trees behind the house in view. One batch covers both sides of the lane.
-function treeLine() {
-  const random = randomSequence(1983);
+function treeLine(front: boolean) {
+  const random = randomSequence(front ? 114 : 1983);
   const shapes: BufferGeometry[] = [];
-  for (let i = 0; i < 32; i++) {
-    const front = i >= 24;
-    const x = -11 + (i % 8) * 2.75 + random() * 1.8;
+  for (let i = 0; i < (front ? 11 : 24); i++) {
+    const x = -11 + (front ? i * 2 : (i % 8) * 2.75) + random() * 1.8;
     const z = front ? 21 + random() * 5 : -19 - Math.floor(i / 8) * 4 - random() * 3;
     const h = (front ? .76 : .87) + random() * (front ? .57 : .85);
     const tint = random() > .48 ? '#205256' : '#153b44';
@@ -71,10 +72,7 @@ function gate() {
   }
   // Little tracks lead from the lane to the steps. They sit in shallow impressions.
   for (let i = 0; i < 9; i++) {
-    const a = i / 8 * 1.25;
-    const foot = .145 * (i % 2 ? -1 : 1);
-    const x = 4.7 - (4.4 + foot) * Math.cos(a);
-    const z = 10.72 + (3.4 + foot) * Math.sin(a);
+    const { x, z, a } = pawprint(i);
     p.ball('#b2c4d9', x, .016, z, .148, .026, .168);
     for (let j = -1; j <= 1; j++) {
       p.ball('#a9b8ce', x - .192 * Math.sin(a) + .1 * j * Math.cos(a), .018,
@@ -105,22 +103,33 @@ function powder() {
 }
 
 // The repeated pattern, trees and furniture share their GPU buffers across all pages.
-const forest = treeLine(), border = gate(), field = powder();
+const north = treeLine(false), south = treeLine(true), border = gate(), field = powder();
 export function SnowLane({ offset, count }: { offset: number; count: number }) {
   const addresses = useMemo(() => Array.from({ length: count + 6 }, (_, i) => offset + i - 3), [offset, count]);
-  return <>
-    {addresses.map(i => {
-      const { position: [x, , z] } = getVillageHousePlacement(i);
-      return <group key={i} position={[x, -.75, 0]}>
-        <mesh geometry={field} receiveShadow>
-          <meshStandardMaterial vertexColors roughness={.97} bumpMap={biscuit} bumpScale={.049} />
-        </mesh>
-        <mesh geometry={forest} position={[0, 0, z * .33]}>
-          <meshStandardMaterial vertexColors roughness={.86} />
-        </mesh>
-      </group>;
-    })}
-  </>;
+  const back = useRef<Group>(null!);
+  const front = useRef<Group>(null!);
+  useFrame(({ camera }) => {
+    // Lower the near treeline as the camera swings through it. A narrow phone
+    // puts the lens far beyond the trees, even on the close-up of the door.
+    const z = camera.matrixWorld.elements[10]!;
+    back.current.scale.y = 1 - MathUtils.smoothstep(-z, .06, .42);
+    front.current.scale.y = 1 - MathUtils.smoothstep(z, .06, .42);
+    back.current.visible = back.current.scale.y > 0;
+    front.current.visible = front.current.scale.y > 0;
+  });
+  const stretch = (geometry: BufferGeometry) => addresses.map(i => {
+    const { position: [x, , z] } = getVillageHousePlacement(i);
+    return <mesh key={i} position={[x, 0, z * .33]} geometry={geometry}>
+      <meshStandardMaterial vertexColors roughness={.86} />
+    </mesh>;
+  });
+  return <group position-y={-.75}>
+    <group ref={back}>{stretch(north)}</group>
+    <group ref={front}>{stretch(south)}</group>
+    {addresses.map(i => <mesh key={i} position-x={getVillageHousePlacement(i).position[0]} geometry={field} receiveShadow>
+      <meshStandardMaterial vertexColors roughness={.97} bumpMap={biscuit} bumpScale={.049} />
+    </mesh>)}
+  </group>;
 }
 
 export function FrontGarden({ night }: { night: boolean }) {

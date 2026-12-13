@@ -22,6 +22,9 @@ import {
   ApiClientError, listVillageHouses, streetSize,
   postHouseReaction,
 } from '../lib/api';
+import { districtFor, districts } from '../lib/album';
+import { planForRoom } from '../lib/housePlans';
+import { visitors } from '../three/WinterVisitor';
 import { cozyAudio } from '../lib/audio';
 import { CanvasErrorBoundary } from '../components/CanvasErrorBoundary';
 import { StartHouseModal } from '../components/StartHouseModal';
@@ -55,6 +58,7 @@ export function VillagePage({
   const [toast, setToast] = useState<string | null>(null);
   const reaction = useRef<AbortController | null>(null);
   const cooldown = useRef<number>();
+  const [welcome, setWelcome] = useState<{ house: string; index: number; ring: number }>();
   const [reacting, setReacting] = useState(false);
 
   const [shot, setShot] = useState<number | null>(null);
@@ -156,7 +160,10 @@ export function VillagePage({
     if (kind === 'doorbell') {
       cozyAudio.playDoorbell();
       addBurst({ kind: 'doorbell', position: [position[0], 2.2, position[2] + 4.0] });
-      showToast(`Ding-dong! Rang ${focusedHouse.title}'s doorbell!`);
+      const sample = SEEDED_SAMPLE_HOUSES.findIndex(h => h.publicId === focusedHouse.publicId);
+      const index = sample >= 0 ? sample : districts.indexOf(districtFor(planForRoom(focusedHouse.placedBricks)));
+      setWelcome(last => ({ house: focusedHouse.publicId, index, ring: (last?.ring ?? 0) + 1 }));
+      showToast('Ding-dong! A ' + visitors[index] + ' answers the bell.');
     } else {
       cozyAudio.playSnowSparkles();
       addBurst({ kind: 'sparkle', position: [position[0], 4.8, position[2] + 1.5] });
@@ -200,6 +207,7 @@ export function VillagePage({
             onSelectHouse={index => { if (!loading) setFocusedIndex(index); }}
             isNight={isNight}
             bursts={bursts}
+            welcome={welcome?.house === focusedHouse.publicId ? welcome : undefined}
           />
         </CanvasErrorBoundary>
       </div>

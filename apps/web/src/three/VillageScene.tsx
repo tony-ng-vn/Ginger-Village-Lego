@@ -10,6 +10,7 @@ import { groupStuds } from './studGroups';
 import { BrickMesh } from './BrickMesh';
 import { VillageLens, type Shutter } from './VillageLens';
 import { DioramaCamera } from './DioramaCamera';
+import { GateVisitor } from './GateVisitor';
 import { SnowLane, FrontGarden } from './SnowLane';
 import { LightingRig } from './LightingRig';
 import { Snowfall } from './Snowfall';
@@ -26,6 +27,7 @@ interface VillageSceneProps {
   shutter: Shutter;
   onSelectHouse: (index: number) => void;
   isNight: boolean;
+  welcome?: { index: number; ring: number };
   bursts: readonly JuiceBurst[];
 }
 
@@ -76,7 +78,7 @@ export function VillageScene({
   focusedIndex, offset, shot, shutter,
   onSelectHouse,
   isNight,
-  bursts,
+  bursts, welcome,
 }: VillageSceneProps) {
   const safeIndex = Math.max(0, Math.min(focusedIndex, Math.max(0, houses.length - 1)));
   const focusedPlacement = useMemo(
@@ -132,6 +134,7 @@ export function VillageScene({
         return (
           <group key={house.publicId} position={position} rotation={[0, yaw, 0]}>
             <FrontGarden night={isNight} />
+            {isFocused && welcome && <GateVisitor index={welcome.index} ring={welcome.ring} />}
             <SnowyBaseplate isFocused={isFocused} onClick={() => { if (shot === null) onSelectHouse(idx); }} />
             <group onClick={event => {
               event.stopPropagation();

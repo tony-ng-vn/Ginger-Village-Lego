@@ -34,14 +34,14 @@ export function VillageLens({ frame, shot, shutter, placement, tall }: {
       const focal = height / (2 * Math.tan(MathUtils.degToRad(camera.fov / 2)));
       // Span the facade, the open room, then the back of the model.
       const close = shot === 1, inside = shot === 2;
-      const span = close ? 9.6 : inside ? 11.2 : tall ? 20 : 17;
-      const rise = close ? 7.5 : inside ? 12.3 : tall ? 21 : 15;
-      const forward = close ? 3.4 : 0;
-      aim.set(x + forward * Math.sin(placement.yaw), close ? 3.04 : inside ? 1.23 : origin.y,
+      const span = close ? 10.6 : inside ? 11.2 : tall ? 20 : 17;
+      const rise = close ? 10.25 : inside ? 12.3 : tall ? 21 : 15;
+      const forward = close ? 7.4 : 0;
+      aim.set(x + forward * Math.sin(placement.yaw), close ? 2.4 : inside ? 1.23 : origin.y,
         z + forward * Math.cos(placement.yaw));
       end.radius = 3 + Math.max(10, focal * span / width, focal * rise / Math.max(90, bottom - top));
-      end.phi = Math.PI / 2 - (close ? .115 : inside ? 1.22 : .56);
-      end.theta = placement.yaw + (close ? -.22 : inside ? -.07 : -2.45);
+      end.phi = Math.PI / 2 - (close ? .16 : inside ? 1.22 : .56);
+      end.theta = placement.yaw + (close ? .17 : inside ? -.07 : -2.45);
     }
     camera.setViewOffset(width, height, 0, (height - top - bottom) / 2, width, height);
     // Orbit around the house. A straight line between opposite views crosses the roof.
