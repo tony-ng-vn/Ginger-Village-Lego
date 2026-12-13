@@ -1,26 +1,23 @@
 import { describe, expect, it } from 'vitest';
 import {
-  ALLOWED_PHOTO_MIME_TYPES, applyPlotCommand, applyReplayEventToBricks, computeReplayBaselineBricks,
-  EMOTE_KINDS, getBuildStep, getStageProgress, getStageTargets, getUnseenReplayEvents, incrementReactionCount,
-  isAllowedPhotoMimeType, isValidEmoteKind, isValidReactionKind, MAX_SURPRISE_PHOTO_BYTES, REACTION_KINDS,
+  applyPlotCommand, applyReplayEventToBricks, computeReplayBaselineBricks,
+  getBuildStep, getStageProgress, getStageTargets, getUnseenReplayEvents,
+  isAllowedPhotoMimeType, isValidEmoteKind, isValidReactionKind, MAX_SURPRISE_PHOTO_BYTES,
   type BlueprintTarget,
 } from '../index.js';
 import { NOW, makeClaimedPlot, finishAllStages, placement, value } from './house.js';
 
 describe('Room commands and progress', () => {
   it('validates reaction kinds, emote kinds, and photo upload guardrails', () => {
-    expect(REACTION_KINDS).toEqual(['doorbell', 'snow_sparkles']);
     expect(isValidReactionKind('doorbell')).toBe(true);
     expect(isValidReactionKind('snow_sparkles')).toBe(true);
     expect(isValidReactionKind('free_text_comment')).toBe(false);
 
-    expect(EMOTE_KINDS).toEqual(['wave', 'sparkle', 'cheer', 'heart', 'cocoa']);
-    expect(isValidEmoteKind('cocoa')).toBe(true);
+    for (const name of ['wave', 'sparkle', 'cheer', 'heart', 'cocoa']) expect(isValidEmoteKind(name)).toBe(true);
     expect(isValidEmoteKind('invalid')).toBe(false);
 
     expect(MAX_SURPRISE_PHOTO_BYTES).toBe(1_572_864);
-    expect(ALLOWED_PHOTO_MIME_TYPES).toEqual(['image/jpeg', 'image/png', 'image/webp']);
-    expect(isAllowedPhotoMimeType('image/webp')).toBe(true);
+    for (const image of ['image/jpeg', 'image/png', 'image/webp']) expect(isAllowedPhotoMimeType(image)).toBe(true);
     expect(isAllowedPhotoMimeType('image/svg+xml')).toBe(false);
     expect(isAllowedPhotoMimeType('application/pdf')).toBe(false);
   });
@@ -84,7 +81,5 @@ describe('Room commands and progress', () => {
     expect(applyPlotCommand(state, {
       ...actor, type: 'remove_brick', brickId: rug.brickId,
     })).toMatchObject({ ok: false, error: { code: 'BRICK_REMOVE_FORBIDDEN' } });
-    const rang = incrementReactionCount(state, 'doorbell');
-    expect(incrementReactionCount(rang, 'snow_sparkles').reactionCounts).toEqual({ doorbell: 1, snowSparkles: 1 });
   });
 });

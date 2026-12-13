@@ -273,8 +273,6 @@ export const BRICK_CATALOG_BY_KIND: Readonly<Record<BrickKind, BrickCatalogEntry
     BrickCatalogEntry
   >;
 
-export const BRICK_KINDS: readonly BrickKind[] = BRICK_CATALOG.map((entry) => entry.brickKind);
-
 export function getBrickDefinition(brickKind: unknown): BrickCatalogEntry | undefined {
   if (typeof brickKind !== 'string' || !Object.hasOwn(BRICK_CATALOG_BY_KIND, brickKind)) return undefined;
   return BRICK_CATALOG_BY_KIND[brickKind as BrickKind];

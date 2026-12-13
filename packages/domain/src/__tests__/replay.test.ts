@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import {
   acknowledgeReplay, applyReplayEventToBricks, computeReplayBaselineBricks, computeReplayStepDelayMs,
-  getStageKitTargets, getUnseenReplayEvents, hasUnseenPartnerReplay, placeBrick, placeSurprise, removeBrick,
+  getStageKitTargets, getUnseenReplayEvents, placeBrick, placeSurprise, removeBrick,
   type BlueprintTarget,
 } from '../index.js';
 import { NOW, makeClaimedPlot, placement, value } from './house.js';
@@ -28,10 +28,11 @@ it('replays only unseen partner changes in order and reconstructs the exact star
     anchorId: 'anchor_interior_hearth_left', note: 'Surprise while you slept!', now: NOW,
   })).state;
 
-  const unseen = getUnseenReplayEvents(state.events, 'B', lastSeen);
+  // A reconnect can deliver overlapping batches out of order.
+  const inbox = [...state.events.slice(3), ...state.events];
+  const unseen = getUnseenReplayEvents(inbox, 'B', lastSeen);
   expect(unseen.map(event => event.seq)).toEqual([3, 4, 5, 6]);
   expect(unseen.every(event => event.actorSlot === 'A')).toBe(true);
-  expect(hasUnseenPartnerReplay(state.events, 'B', lastSeen)).toBe(true);
   const baseline = computeReplayBaselineBricks(state.placedBricks, unseen);
   expect(baseline.map(b => b.brickId)).toEqual(['a1', 'b1']);
   expect(baseline).toEqual(before);
@@ -40,7 +41,6 @@ it('replays only unseen partner changes in order and reconstructs the exact star
   state = acknowledgeReplay(state, 'B', state.latestSeq, NOW);
   const through = state.builders.B!.lastSeenSeq;
   expect(getUnseenReplayEvents(state.events, 'B', through)).toEqual([]);
-  expect(hasUnseenPartnerReplay(state.events, 'B', through)).toBe(false);
 });
 
 it('keeps large replays brisk without skipping the steps', () => {

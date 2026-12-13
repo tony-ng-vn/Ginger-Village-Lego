@@ -33,7 +33,6 @@ import type {
   PlotEvent,
   PlotMode,
   PlotState,
-  ReactionKind,
   RotationDeg,
   StageNumber,
 } from './types.js';
@@ -591,16 +590,6 @@ export function acknowledgeReplay(
       B: slot === 'B' ? updatedProfile : state.builders.B,
     },
     updatedAt: now,
-  };
-}
-
-export function incrementReactionCount(state: PlotState, kind: ReactionKind): PlotState {
-  return {
-    ...state,
-    reactionCounts: {
-      doorbell: state.reactionCounts.doorbell + (kind === 'doorbell' ? 1 : 0),
-      snowSparkles: state.reactionCounts.snowSparkles + (kind === 'snow_sparkles' ? 1 : 0),
-    },
   };
 }
 

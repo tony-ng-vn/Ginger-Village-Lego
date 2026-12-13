@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import {
   applyPlotCommand, claimBuilderSlot, cottage, createInitialPlotState, getBuildStep, housePlans, planBook,
-  projectPlotForBuilder, projectPublicHouse, readRoomUpdate, roomChanges, verifyBook,
+  projectPlotForBuilder, readRoomUpdate, roomChanges, verifyBook,
   type BuilderSlot, type DomainResult, type HousePlan, type PlotState,
 } from '../index.js';
 
@@ -58,8 +58,6 @@ it('keeps the page and seat rules but lets a pair create a different shape on re
   expect(finished.mode).toBe('free_remix');
   expect(finished.lightsOnFinaleTriggered).toBe(true);
   expect(finished.placedBricks).toEqual(two.placedBricks);
-  expect(projectPublicHouse(finished)).not.toHaveProperty('pictureBook');
-  expect(projectPublicHouse(finished).picturePlan).toBe(cottage.id);
 });
 
 it('withdraws a finish request on either screen when the house changes', () => {

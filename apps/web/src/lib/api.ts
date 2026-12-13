@@ -5,16 +5,20 @@ import {
   type StreetResponse,
   type BuilderPlotView,
   type CommandChanges,
+  type AckReplayRequest,
   type AckReplayResponse,
   type ApiErrorResponse,
   type BuilderSlot,
   type ClaimPlotSlotRequest,
   type ClaimPlotSlotResponse,
+  type CreatePlotRequest,
   type CreatePlotResponse,
+  type ExecutePlotCommandRequest,
   type ExecutePlotCommandResponse,
   type GetPlotResponse,
-  type PlotCommand,
+  type PostHouseReactionRequest,
   type PostHouseReactionResponse,
+  type PublishPlotRequest,
   type PublishPlotResponse,
   type ReactionKind,
   type UploadSurprisePhotoResponse,
@@ -71,7 +75,7 @@ export async function postHouseReaction(
     method: 'POST',
     headers: jsonHeaders,
     signal,
-    body: JSON.stringify({ kind }),
+    body: JSON.stringify({ kind } satisfies PostHouseReactionRequest),
   });
   return parseResponse<PostHouseReactionResponse>(res);
 }
@@ -87,7 +91,7 @@ export async function createPlot(
   const res = await fetch('/api/plots', {
     method: 'POST',
     headers: jsonHeaders,
-    body: JSON.stringify({ nickname, personal: true, ...(title ? { title } : {}) }),
+    body: JSON.stringify({ nickname, personal: true, ...(title ? { title } : {}) } satisfies CreatePlotRequest),
   });
   return parseResponse<CreatePlotResponse>(res);
 }
@@ -143,9 +147,7 @@ export function forgetDevice(pairKey: string, slot: BuilderSlot) {
   return builderAccess(pairKey, 'leave', { slot });
 }
 
-// Both builders use the time assigned by the room when a brick is saved.
-type Placement = Extract<PlotCommand, { type: 'place_brick' }>;
-export type BrowserCommand = Exclude<PlotCommand, Placement> | Omit<Placement, 'now'>;
+export type BrowserCommand = ExecutePlotCommandRequest['command'];
 
 export async function executePlotCommand(
   pairKey: string,
@@ -157,7 +159,9 @@ export async function executePlotCommand(
   const reply = await roomRequest<ExecutePlotCommandResponse | CommandChanges>(`/api/plots/${encodeURIComponent(pairKey)}/commands`, {
     method: 'POST',
     headers: jsonHeaders,
-    body: JSON.stringify({ slot, command, after: base?.latestSeq, revision: base?.revision, seenSeq }),
+    body: JSON.stringify({
+      slot, command, after: base?.latestSeq, revision: base?.revision, seenSeq,
+    } satisfies ExecutePlotCommandRequest),
   }, command.type === 'place_brick' ? 5000 : undefined);
   if ('plot' in reply) return reply;
   const update = base && readRoomUpdate(base, reply.changes);
@@ -175,7 +179,7 @@ export async function publishPlot(
   const res = await fetch(`/api/plots/${encodeURIComponent(pairKey)}/publish`, {
     method: 'POST',
     headers: jsonHeaders,
-    body: JSON.stringify({ slot, isPublished, ...(title ? { title } : {}) }),
+    body: JSON.stringify({ slot, isPublished, ...(title ? { title } : {}) } satisfies PublishPlotRequest),
   });
   return parseResponse<PublishPlotResponse>(res);
 }
@@ -189,7 +193,7 @@ export async function ackReplay(
     method: 'POST',
     keepalive: true,
     headers: jsonHeaders,
-    body: JSON.stringify({ slot, lastSeenSeq }),
+    body: JSON.stringify({ slot, lastSeenSeq } satisfies AckReplayRequest),
   });
   return parseResponse<AckReplayResponse>(res);
 }

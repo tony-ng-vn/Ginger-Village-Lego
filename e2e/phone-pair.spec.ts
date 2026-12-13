@@ -1,5 +1,5 @@
 import { listenToTable } from './tableSounds';
-import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { expect, test, type APIRequestContext, type Browser, type Page } from '@playwright/test';
 import { buildTogether } from './helpers';
 
 if (process.env.GINGER_HOSTED === '1') {
@@ -38,7 +38,11 @@ if (process.env.GINGER_HOSTED === '1') {
     await page.getByRole('button', { name: 'Send ' + kind + ' emote' }).tap();
   }
 
-  test('builders exchange gestures without a cursor while room requests are stalled', async ({ browser, request }) => {
+  async function withStalledRoom(
+    browser: Browser,
+    request: APIRequestContext,
+    play: (left: Page, right: Page, unblock: () => void) => Promise<void>,
+  ) {
     const left = await browser.newPage(phone);
     const right = await browser.newPage(phone);
     let unblock!: () => void;
@@ -48,6 +52,15 @@ if (process.env.GINGER_HOSTED === '1') {
       for (const page of [left, right]) {
         await page.route('**/sync', async route => { await wait; await route.continue(); });
       }
+      await play(left, right, unblock);
+    } finally {
+      unblock();
+      await Promise.all([left.context().close(), right.context().close()]);
+    }
+  }
+
+  test('builders exchange gestures without a cursor while room requests are stalled', async ({ browser, request }) => {
+    await withStalledRoom(browser, request, async (left, right, unblock) => {
       await gesture(left, 'wave');
       await expect(right.getByText('Lena waves.', { exact: true })).toHaveCount(1, { timeout: 1500 });
       await gesture(right, 'heart');
@@ -58,10 +71,7 @@ if (process.env.GINGER_HOSTED === '1') {
       unblock();
       await expect(right.getByText('Lena waves.', { exact: true })).toHaveCount(0);
       await expect(left.getByText('Milo sends a heart.', { exact: true })).toHaveCount(0);
-    } finally {
-      unblock();
-      await Promise.all([left.context().close(), right.context().close()]);
-    }
+    });
   });
 
   test('a gesture reaches a partner while holding a piece without a direct link', async ({ browser, request }) => {
@@ -179,15 +189,7 @@ if (process.env.GINGER_HOSTED === '1') {
   }
 
   test('two phones see pickups during a stalled room check and keep playing after the direct link closes', async ({ browser, request }) => {
-    const left = await browser.newPage(phone);
-    const right = await browser.newPage(phone);
-    let unblock!: () => void;
-    const wait = new Promise<void>(resolve => { unblock = resolve; });
-    try {
-      await joinPair(request, left, right, true);
-      for (const page of [left, right]) {
-        await page.route('**/sync', async route => { await wait; await route.continue(); });
-      }
+    await withStalledRoom(browser, request, async (left, right, unblock) => {
       await left.getByTestId('pick-brick').tap();
       await expect(right.getByText('Lena', { exact: true })).toBeVisible({ timeout: 1500 });
       await right.getByTestId('pick-brick').tap();
@@ -201,10 +203,7 @@ if (process.env.GINGER_HOSTED === '1') {
       }
       await left.getByTestId('pick-brick').tap();
       await expect(right.getByText('Lena', { exact: true })).toBeVisible();
-    } finally {
-      unblock();
-      await Promise.all([left.context().close(), right.context().close()]);
-    }
+    });
   });
 
   test('the partner sees a saved piece even if the placing phone is still waiting for its receipt', async ({ browser, request }) => {

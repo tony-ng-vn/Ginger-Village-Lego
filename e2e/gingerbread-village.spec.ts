@@ -45,13 +45,14 @@ test.describe('Gingerbread Village End-to-End Journeys', () => {
     expect(doorbellRes.status()).toBe(200);
     await expect(page.getByTestId('doorbell-count')).toHaveText(String(doorbellBefore + 1));
 
-    // Wait for reaction cooldown (350ms) then trigger Snow Sparkles
-    await page.waitForTimeout(450);
+    // A second visitor action is possible as soon as the control is enabled.
     const sparklesBefore = Number((await page.getByTestId('sparkles-count').textContent()) ?? '0');
     const sparklesResPromise = page.waitForResponse(
       (res) => res.url().includes('/reactions') && res.request().method() === 'POST',
     );
-    await page.getByTestId('snow-sparkles-btn').click();
+    const sparkles = page.getByTestId('snow-sparkles-btn');
+    await expect(sparkles).toBeEnabled();
+    await sparkles.click();
     const sparklesRes = await sparklesResPromise;
     expect(sparklesRes.status()).toBe(200);
     await expect(page.getByTestId('sparkles-count')).toHaveText(String(sparklesBefore + 1));
@@ -242,53 +243,37 @@ test.describe('Gingerbread Village End-to-End Journeys', () => {
     await expect(page.getByRole('button', { name: 'Turn sound on' })).toBeVisible();
   });
 
-  test('A piece can travel from the book to its spot in one drag', async ({ page }) => {
-    await page.goto('/');
-    await page.getByTestId('start-house-btn').click();
-    await page.getByTestId('create-nickname-input').fill('June');
-    await page.getByTestId('create-plot-submit').click();
-    await page.getByRole('button', { name: 'Close' }).click();
-    const pick = page.getByTestId('pick-brick');
-    await pick.hover();
-    await page.mouse.down();
-    const spot = page.getByTestId('place-brick');
-    await expect(spot).toBeVisible({ timeout: 2000 });
-    await page.mouse.move(360, 420, { steps: 6 });
-    const rect = (await spot.boundingBox())!;
-    await page.mouse.move(rect.x + rect.width / 2, rect.y + rect.height / 2, { steps: 5 });
-    await expect(spot).toHaveAttribute('data-aligned', 'true');
-    await page.mouse.up();
-    await expect(page.getByTestId('waiting')).toBeVisible();
-  });
+  for (const end of ['center', 'outer stud'] as const) {
+    test('dragging to the ' + end + ' places one piece', async ({ page }) => {
+      const wide = end === 'outer stud';
+      if (wide) await page.setViewportSize({ width: 1680, height: 1080 });
+      await page.goto('/');
+      await page.getByTestId('start-house-btn').click();
+      await page.getByTestId('create-nickname-input').fill('June');
+      await page.getByTestId('create-plot-submit').click();
+      await page.getByRole('button', { name: 'Close' }).click();
 
-  test('dragging to the outer stud of a wide footprint places the brick once', async ({ page }) => {
-    await page.setViewportSize({ width: 1680, height: 1080 });
-    await page.goto('/');
-    await page.getByTestId('start-house-btn').click();
-    await page.getByTestId('create-nickname-input').fill('June');
-    await page.getByTestId('create-plot-submit').click();
-    await page.getByRole('button', { name: 'Close' }).click();
-
-    const moves: string[] = [];
-    page.on('request', req => {
-      if (req.url().endsWith('/commands')) moves.push(req.postDataJSON().command.type);
+      const moves: string[] = [];
+      page.on('request', req => {
+        if (req.url().endsWith('/commands')) moves.push(req.postDataJSON().command.type);
+      });
+      await page.getByTestId('pick-brick').hover();
+      await page.mouse.down();
+      const spot = page.getByTestId('place-brick');
+      await expect(spot).toBeVisible({ timeout: 2000 });
+      const rect = (await spot.boundingBox())!;
+      const x = rect.x + rect.width / 2;
+      const y = rect.y + rect.height / 2;
+      await page.mouse.move(x + 120, y, { steps: 7 });
+      await expect(spot).not.toHaveAttribute('data-aligned', 'true');
+      // At 1680px the outer stud is on the brick but outside the center button.
+      await page.mouse.move(x + (wide ? 49 : 0), y, { steps: 5 });
+      await expect(spot).toHaveAttribute('data-aligned', 'true', { timeout: 2000 });
+      await page.mouse.up();
+      await expect(page.getByTestId('waiting')).toBeVisible();
+      expect(moves).toEqual(['place_brick']);
     });
-    await page.getByTestId('pick-brick').hover();
-    await page.mouse.down();
-    const spot = page.getByTestId('place-brick');
-    await expect(spot).toBeVisible();
-    const rect = (await spot.boundingBox())!;
-    const x = rect.x + rect.width / 2;
-    const y = rect.y + rect.height / 2;
-    await page.mouse.move(x + 120, y, { steps: 7 });
-    await expect(spot).not.toHaveAttribute('data-aligned', 'true');
-    // The projected two-stud brick is about 135 pixels wide at this size.
-    await page.mouse.move(x + 49, y, { steps: 5 });
-    await expect(spot).toHaveAttribute('data-aligned', 'true', { timeout: 2000 });
-    await page.mouse.up();
-    await expect(page.getByTestId('waiting')).toBeVisible();
-    expect(moves).toEqual(['place_brick']);
-  });
+  }
 
   test('3. Two-Builder Pair Journey: Live Sync, Async Replay, Wrapped Photo Surprise, Anti-Spoiler & Village Non-Leakage', async ({
     browser,
@@ -325,7 +310,7 @@ test.describe('Gingerbread Village End-to-End Journeys', () => {
     await miaPage.getByRole('button', { name: 'Close' }).click();
 
     // Confirm new private Plot does NOT appear in GET /api/village/houses (ADR 0001)
-    const villagePrivateCheck = await miaPage.request.get('http://127.0.0.1:5173/api/village/houses');
+    const villagePrivateCheck = await miaPage.request.get('/api/village/houses');
     const villagePrivateJson = await villagePrivateCheck.text();
     expect(villagePrivateJson).not.toContain(HOUSE_TITLE);
     expect(villagePrivateJson).not.toContain(pairKey);
@@ -421,7 +406,7 @@ test.describe('Gingerbread Village End-to-End Journeys', () => {
 
     // Verify anti-spoiler at API boundary for Noah BEFORE Stage 4 completes
     const noahPreFinaleApi = await noahPage.request.get(
-      `http://127.0.0.1:5173/api/plots/${encodeURIComponent(pairKey)}?slot=B`,
+      `/api/plots/${encodeURIComponent(pairKey)}?slot=B`,
       { headers: { Authorization: `Bearer ${pairKey}` } },
     );
     expect(noahPreFinaleApi.status()).toBe(200);

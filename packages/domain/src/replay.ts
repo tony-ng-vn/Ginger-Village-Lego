@@ -29,25 +29,6 @@ export function getUnseenReplayEvents(
 }
 
 /**
- * Checks whether there are unseen partner visual placements or hidden Surprises
- * worth playing an async stop-motion Replay for.
- */
-export function hasUnseenPartnerReplay(
-  events: readonly PlotEvent[],
-  viewerSlot: BuilderSlot,
-  lastSeenSeq: number,
-): boolean {
-  const unseen = getUnseenReplayEvents(events, viewerSlot, lastSeenSeq);
-  return unseen.some(
-    (event) =>
-      event.kind === 'brick_placed' ||
-      event.kind === 'brick_removed' ||
-      event.kind === 'brick_recolored' ||
-      event.kind === 'surprise_placed',
-  );
-}
-
-/**
  * Reconstructs the exact pre-Replay brick array prior to applying `unseenEvents`.
  * Walking `unseenEvents` in descending seq order reverses unseen brick additions,
  * removals (when `removedBrick` is captured), and recolors (when `previousColorVariant`

@@ -30,34 +30,43 @@ export function attachErrorCollectors(page: Page): PageErrorCollector {
   };
 }
 
-/**
- * Verifies the Three.js WebGL canvas is mounted, sized, has an active WebGL context,
- * and actually renders non-blank / multi-tone pixels.
- */
 export async function assertWebGLCanvasRendered(page: Page): Promise<void> {
   const canvas = page.locator('canvas').first();
   await expect(canvas).toBeVisible();
+  await expect.poll(async () => {
+    const ready = await canvas.evaluate(element => {
+      const source = element as HTMLCanvasElement;
+      return Math.min(source.clientWidth, source.clientHeight) > 200 &&
+        source.getContext('webgl2')?.isContextLost() === false;
+    });
+    if (!ready) return false;
 
-  // Wait for React Three Fiber ResizeObserver to size the WebGL canvas beyond default 300x150
-  await expect
-    .poll(
-      async () => {
-        const b = await canvas.boundingBox();
-        return b ? Math.min(b.width, b.height) : 0;
-      },
-      { timeout: 25_000 },
-    )
-    .toBeGreaterThan(200);
-
-  // Give R3F a couple animation frames to render the 3D scene
-  await page.waitForTimeout(500);
-
-  // Confirm CanvasErrorBoundary fallback is NOT displayed
+    // Reduced motion draws once. After that frame swaps, reading the WebGL
+    // buffer directly can give blank pixels. Isolate its displayed layer.
+    const pixels = await canvas.screenshot({
+      scale: 'css',
+      style: `html, body { background: #000 !important }
+              body * { visibility: hidden !important }
+              body canvas { visibility: visible !important; background: #000 !important }`,
+    });
+    return page.evaluate(async data => {
+      const png = Uint8Array.from(atob(data), c => c.charCodeAt(0));
+      const image = await createImageBitmap(new Blob([png], { type: 'image/png' }),
+        { resizeWidth: 32, resizeHeight: 32 });
+      const sample = document.createElement('canvas');
+      sample.width = sample.height = 32;
+      const context = sample.getContext('2d')!;
+      context.drawImage(image, 0, 0, 32, 32);
+      image.close();
+      const colors = context.getImageData(0, 0, 32, 32).data;
+      const tones = new Set<number>();
+      for (let i = 0; i < colors.length; i += 4) {
+        tones.add((colors[i]! >> 4) * 256 + (colors[i + 1]! >> 4) * 16 + (colors[i + 2]! >> 4));
+      }
+      return tones.size >= 12;
+    }, pixels.toString('base64'));
+  }, { message: 'Waiting for a visible, multicolored WebGL scene', timeout: 25_000 }).toBe(true);
   await expect(page.getByText(/3D View Unavailable|3D Diorama Unavailable/i)).toHaveCount(0);
-
-  // Capture canvas screenshot buffer and confirm it is not a blank single-color frame
-  const pngBuffer = await canvas.screenshot();
-  expect(pngBuffer.byteLength).toBeGreaterThan(5_000);
 }
 
 export async function placePiece(page: Page) {

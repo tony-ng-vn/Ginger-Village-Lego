@@ -6,6 +6,11 @@ import { defineConfig } from '@playwright/test';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, '..');
 
+const port = Number(process.env.GINGER_TEST_PORT ?? 5173);
+if (!Number.isInteger(port) || port < 1024 || port > 65534) throw Error('Invalid GINGER_TEST_PORT');
+const apiPort = process.env.GINGER_TEST_PORT ? port + 1 : 8787;
+const web = `http://127.0.0.1:${port}`;
+const env = { GINGER_TEST_API_PORT: String(apiPort) };
 const hosted = process.env.GINGER_HOSTED === '1';
 const systemChromePath = '/usr/bin/google-chrome';
 const useSystemChrome = existsSync(systemChromePath);
@@ -23,7 +28,7 @@ export default defineConfig({
   },
   reporter: [['list']],
   use: {
-    baseURL: 'http://127.0.0.1:5173',
+    baseURL: web,
     headless: true,
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
@@ -43,7 +48,8 @@ export default defineConfig({
     {
       command: 'node apps/worker/scripts/playwright.mjs',
       cwd: repoRoot,
-      url: 'http://127.0.0.1:8787/api/health',
+      env,
+      url: `http://127.0.0.1:${apiPort}/api/health`,
       // The ordinary dev worker has persistent data and cannot create a finished test room.
       reuseExistingServer: false,
       timeout: 60_000,
@@ -52,11 +58,12 @@ export default defineConfig({
     },
     {
       command:
-        'pnpm --filter @gingerbread/web exec vite --port 5173 --host 127.0.0.1 --strictPort' +
+        `pnpm --filter @gingerbread/web exec vite --port ${port} --host 127.0.0.1 --strictPort` +
           (hosted ? ' --mode site' : ''),
       cwd: repoRoot,
-      url: 'http://127.0.0.1:5173',
-      reuseExistingServer: !process.env.CI,
+      env,
+      url: web,
+      reuseExistingServer: false,
       timeout: 60_000,
       stdout: 'pipe',
       stderr: 'pipe',

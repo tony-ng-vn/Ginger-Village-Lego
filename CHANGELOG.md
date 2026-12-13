@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.36.1
+
+2026-12-12
+
+**Reliability**
+
+- Check both public listings for private room data, including gifts that have been opened.
+- Detect blank scenes on the actual game canvas, including when motion is reduced.
+- Keep the two local test servers separate from open games and remove unused code as described in the [audit](docs/code-audit.md).
+
+---
+
 ## v0.36.0
 
 2026-12-12
