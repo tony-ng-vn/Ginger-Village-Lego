@@ -32,6 +32,7 @@ export function observe({ relay, drag }) {
     };
   }
   if (PerformanceObserver.supportedEntryTypes.includes('longtask')) {
+    metrics.observesTasks = true;
     new PerformanceObserver(list => {
       for (const entry of list.getEntries()) metrics.tasks.push([entry.startTime, entry.duration]);
     }).observe({ type: 'longtask' });
@@ -82,11 +83,21 @@ export function observe({ relay, drag }) {
   }).observe(document, { subtree: true, childList: true, attributes: true,
     attributeFilter });
 
+  const gl = window.WebGL2RenderingContext?.prototype;
+  if (gl) {
+    // Count programs separately from draws. A change of lighting can relink
+    // most of the table even when the draw count stays flat.
+    const link = gl.linkProgram;
+    const links = metrics.links = [];
+    gl.linkProgram = function (program) {
+      links.push(performance.now());
+      return link.call(this, program);
+    };
+  }
   let calls = 0;
   let triangles = 0;
   let previous = 0;
   for (const method of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) {
-    const gl = window.WebGL2RenderingContext?.prototype;
     if (!gl) break;
     const draw = gl[method];
     gl[method] = function (...args) {
