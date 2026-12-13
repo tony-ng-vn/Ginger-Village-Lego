@@ -45,13 +45,14 @@ test.describe('Gingerbread Village End-to-End Journeys', () => {
     expect(doorbellRes.status()).toBe(200);
     await expect(page.getByTestId('doorbell-count')).toHaveText(String(doorbellBefore + 1));
 
-    // Wait for reaction cooldown (350ms) then trigger Snow Sparkles
-    await page.waitForTimeout(450);
+    // A second visitor action is possible as soon as the control is enabled.
     const sparklesBefore = Number((await page.getByTestId('sparkles-count').textContent()) ?? '0');
     const sparklesResPromise = page.waitForResponse(
       (res) => res.url().includes('/reactions') && res.request().method() === 'POST',
     );
-    await page.getByTestId('snow-sparkles-btn').click();
+    const sparkles = page.getByTestId('snow-sparkles-btn');
+    await expect(sparkles).toBeEnabled();
+    await sparkles.click();
     const sparklesRes = await sparklesResPromise;
     expect(sparklesRes.status()).toBe(200);
     await expect(page.getByTestId('sparkles-count')).toHaveText(String(sparklesBefore + 1));
