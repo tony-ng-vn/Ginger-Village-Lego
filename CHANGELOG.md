@@ -1,5 +1,21 @@
 # Changelog
 
+## v0.36.3
+
+2026-12-12
+
+**Building together**
+
+- Show the current brick when its picture fails to download, even after a quick turn or a return to a saved page.
+
+**Performance**
+
+- Reduce pauses when the fireplace, heart window and doorstep light up during a shared build.
+- Prepare the placement guide and upcoming bricks before pickup.
+- Record program links and browser long tasks in the [shared build benchmark](docs/performance.md#frame-gaps-when-the-cottage-lights-up).
+
+---
+
 ## v0.36.2
 
 2026-12-12
