@@ -75,6 +75,37 @@ Finishing Midnight Express starts the train and each home adds a note to **Play 
 Open the menu to lift the roof or put the house on display in the village.
 Only the two builder slots can see private surprises.
 
+## Ride the Gingerbread Express
+
+Choose **Play railway** on the cover or in [Our town](https://gingerbread-village-omega.vercel.app/village?town).
+You can ride on your own while you wait for a partner.
+Turn the marked track once to join the gold rails, then choose **Send train**.
+Follow the train or choose **Wide view** to see the whole line.
+With reduced motion, the present goes straight to the platform.
+
+Each of the eight deliveries brings a present to an animal in town.
+Your browser saves the stamps separately from the houses you build together.
+On a winding route, choose **Hint** to mark a useful turn.
+Use the arrow keys to move between track pieces and press Enter to turn one.
+Any connected route to the destination works.
+
+Choose **Make a line** to draw your own puzzle.
+Drag the train, tap the gold spots or focus the grid and use the arrow keys.
+Trace your last step backwards to undo it.
+The editor keeps a path open to the red flag.
+Give a friend the line code to play the same puzzle.
+Try `GB-45H` for a short line with two bends.
+The code contains only the track directions.
+Custom trips leave your town stamps alone.
+
+## Visit the village
+
+Choose **Village** on the cover to walk down the street.
+Ring a bell and watch the pawprints by the gate.
+In **Photo mode**, use the arrows to visit the doorstep, look inside and go around the back.
+Drag to adjust the angle and choose **Save photo** for a PNG without the game controls.
+Press Escape or choose **Close** to return to the same house.
+
 ## Watch your build
 
 Choose **Watch timelapse** when both lights are on.
