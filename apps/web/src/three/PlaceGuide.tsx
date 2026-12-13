@@ -67,7 +67,7 @@ function socketRim() {
 export function PrepareGuide() {
   const { gl, camera, scene } = useThree();
   useLayoutEffect(() => {
-    gl.compile(scene, camera);
+    if (!gl.getContext().isContextLost()) gl.compile(scene, camera);
   }, [gl, camera, scene]);
   return <group visible={false}>
     <PlaceGuide w={1} h={1} d={1} />
@@ -119,7 +119,7 @@ export function PlaceGuide({ w, h, d, aligned }: PlaceGuideProps) {
 
   useFrame((_, delta) => {
     if (!aligned || !glaze.current || !icing.current || !mint.current || !seated.current) return;
-    const goal = aligned?.() ? 1 : 0;
+    const goal = aligned() ? 1 : 0;
     const next = still ? goal : MathUtils.damp(fit.current, goal, 20, Math.min(delta, .05));
     const amount = Math.abs(next - goal) < .002 ? goal : next;
     const showSeats = amount > 0;

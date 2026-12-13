@@ -7,6 +7,8 @@ import * as THREE from 'three';
 
 // A dark lamp contributes zero to direct illumination. Skip the physical
 // material work on fragments outside its radius as well as when it is off.
+// Match only unguarded calls so a hot reload cannot add a second check.
+// A different Three shader layout falls back to the original calculation.
 THREE.ShaderChunk.lights_fragment_begin = THREE.ShaderChunk.lights_fragment_begin.replaceAll(
   /^([ \t]*)RE_Direct\( directLight,/gm, '$1if (any(notEqual(directLight.color, vec3(0.0)))) RE_Direct( directLight,',
 );

@@ -64,7 +64,7 @@ async function print(gl: WebGLRenderer, piece: BlueprintTarget, holder: Group, i
 }
 
 export function PrintAhead({ plan, page }: { plan: HousePlan; page: number }) {
-  const { gl, camera, scene } = useThree();
+  const getScene = useThree(state => state.get);
   const model = useRef<Group>(null);
   const [piece, setPiece] = useState<BlueprintTarget>();
   const attempted = useRef(new Set<string>());
@@ -85,14 +85,15 @@ export function PrintAhead({ plan, page }: { plan: HousePlan; page: number }) {
 
   useEffect(() => {
     if (!piece || !model.current) return;
+    const { gl, camera, scene } = getScene();
     attempted.current.add(printKey(piece));
     // The book keeps the bundled print if this device cannot read back an offscreen frame.
     const done = () => setPiece(undefined);
     void print(gl, piece, model.current, inks.current).then(done, done);
     // The print uses its own tiny shader. Ask the driver to start linking
     // the same model for the real table while it is still off screen.
-    gl.compile(model.current, camera, scene);
-  }, [gl, camera, scene, piece]);
+    if (!gl.getContext().isContextLost()) gl.compile(model.current, camera, scene);
+  }, [getScene, piece]);
 
   if (!piece) return null;
   return (
