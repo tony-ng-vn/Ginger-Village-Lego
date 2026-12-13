@@ -1,5 +1,28 @@
 # Changelog
 
+## v0.36.0
+
+2026-12-12
+
+**Village**
+
+- Turn the tracks and ride the Gingerbread Express to deliver eight presents.
+- Draw your own line and share a short code so a friend can solve it.
+- Ring the bell to meet a neighbor at the gate, then take a photo from the doorstep or inside the house.
+- A published picture book keeps the bricks where the builders put them.
+
+**Sound and motion**
+
+- Hear the whistle at departure and follow the train around the bends or watch from above.
+- With reduced motion, parcels go straight to the platform and visitors appear at the gate.
+
+**Performance**
+
+- The village sends less data for familiar bricks and releases chimney steam when a house leaves the street.
+- The railway draws fewer frames while you think and pauses behind the line editor.
+
+---
+
 ## v0.35.1
 
 2026-12-12
