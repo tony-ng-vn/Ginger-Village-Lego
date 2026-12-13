@@ -1,5 +1,5 @@
 import { useLayoutEffect, useEffect, useMemo, useRef } from 'react';
-import { Canvas, useFrame } from '@react-three/fiber';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { AdditiveBlending, MathUtils, OrthographicCamera, type Group, type Mesh } from 'three';
 import { journey, railPose, type RailTile, type Station } from '../lib/railway';
 import { cozyAudio } from '../lib/audio';
@@ -28,6 +28,7 @@ interface Props {
   visited: number[];
   phase: Phase;
   wide: boolean;
+  editing: boolean;
   arrive: () => void;
 }
 
@@ -36,10 +37,11 @@ function Turn({ tile, turn, lit }: { tile: RailTile; turn: number; lit: boolean 
   const still = useReducedMotion();
   const angle = -turn * Math.PI / 2;
   useLayoutEffect(() => { pivot.current.rotation.y = angle; }, []);
-  useFrame((_, dt) => {
+  useFrame(({ invalidate }, dt) => {
     const rotation = pivot.current.rotation;
-    const next = still ? angle : MathUtils.damp(rotation.y, angle, 22, dt);
+    const next = still ? angle : MathUtils.damp(rotation.y, angle, 22, Math.min(dt, 1 / 30));
     rotation.y = Math.abs(angle - next) < .001 ? angle : next;
+    if (rotation.y !== angle) invalidate();
     pivot.current.position.y = Math.min(.055, Math.abs(next - angle) * .11);
   });
   return <group position={[tile.x, 0, tile.z]}>
@@ -71,9 +73,10 @@ function Train({ stop, visited, phase, wide, arrive }: Props) {
   const close = useRef(0);
   const path = useMemo(() => phase === 'building' ? null : journey(stop, visited), [stop, visited, phase]);
   // A still board may only get one frame on resize, before React has rendered again.
-  useFrame(({ camera, size }, dt) => {
+  useFrame(({ camera, size, invalidate }, dt) => {
     if (!(camera instanceof OrthographicCamera)) return;
     const active = phase === 'riding' && !still;
+    if (active) invalidate();
     const duration = (path?.length ?? 0) / 2.4 + .9;
     const t = phase === 'delivered' || (still && path) ? duration + 1.6 :
       active ? (elapsed.current += Math.min(dt, .065)) : 0;
@@ -143,6 +146,17 @@ function Train({ stop, visited, phase, wide, arrive }: Props) {
 
 function Table(props: Props) {
   const { stop, turns, level, visited } = props;
+  const still = useReducedMotion();
+  const invalidate = useThree(state => state.invalidate);
+  const { phase, editing } = props;
+  useEffect(() => {
+    // Wake even if only the game state changed and no mesh props changed.
+    invalidate();
+    if (still || editing || phase === 'riding') return;
+    // Only the animal moves at rest. Turns and rides request their own frames.
+    const timer = window.setInterval(() => invalidate(), 1000 / 15);
+    return () => window.clearInterval(timer);
+  }, [turns, phase, editing, still, invalidate]);
   const base = useMemo(() => landscape(stop.cells, level), [stop, level]);
   useEffect(() => () => base.dispose(), [base]);
   return <>
@@ -172,8 +186,7 @@ function Table(props: Props) {
 }
 
 export function RailwayScene(props: Props & { trip: number }) {
-  const still = useReducedMotion();
-  return <Canvas orthographic shadows dpr={[1, 1.7]} frameloop={still ? 'demand' : 'always'}
+  return <Canvas orthographic shadows dpr={[1, 1.7]} frameloop="demand"
     camera={{ position: [2, 8.22, 7.48], near: .1, far: 42 }} gl={{ alpha: true, antialias: true }}>
     <Table key={props.trip} {...props} />
   </Canvas>;

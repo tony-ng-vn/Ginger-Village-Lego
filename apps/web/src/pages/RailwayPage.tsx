@@ -123,7 +123,7 @@ export default function RailwayPage({ muted, toggleMute }: { muted: boolean; tog
       <div ref={stage} className="rail-board" style={{ aspectRatio: boardAspect }}
         role="group" aria-label="Railway tracks">
         <CanvasErrorBoundary fallback={fallback}>
-          <RailwayScene trip={trip} {...scene} level={level} wide={wide} />
+          <RailwayScene editing={editing} trip={trip} {...scene} level={level} wide={wide} />
         </CanvasErrorBoundary>
         {phase === 'building' && stop.tiles.map(tile => {
           const { x, z, id } = tile;
