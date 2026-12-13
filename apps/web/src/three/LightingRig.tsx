@@ -5,6 +5,12 @@ import { alpineSky } from './alpineSky';
 import { Valley } from './Valley';
 import * as THREE from 'three';
 
+// A dark lamp contributes zero to direct illumination. Skip the physical
+// material work on fragments outside its radius as well as when it is off.
+THREE.ShaderChunk.lights_fragment_begin = THREE.ShaderChunk.lights_fragment_begin.replaceAll(
+  'RE_Direct( directLight,', 'if (directLight.color != vec3(0.0)) RE_Direct( directLight,',
+);
+
 interface LightingRigProps {
   evening?: boolean;
   isNight: boolean;
