@@ -1,467 +1,231 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
-  MAX_SURPRISE_PHOTO_BYTES, readStreet, streetCatalog,
-  SEEDED_SAMPLE_HOUSES,
-  type ApiErrorResponse,
-  type ClaimPlotSlotResponse,
-  type CreatePlotResponse,
-  type ExecutePlotCommandResponse,
-  type GetVillageHouseResponse,
-  type ListVillageHousesResponse,
-  type PostHouseReactionResponse,
-  type PublishPlotResponse,
-  type UploadSurprisePhotoResponse,
+  getStageTargets, MAX_SURPRISE_PHOTO_BYTES, readStreet, streetCatalog, SEEDED_SAMPLE_HOUSES,
+  type ApiErrorResponse, type CreatePlotResponse, type GetVillageHouseResponse, type ListVillageHousesResponse,
+  type PostHouseReactionResponse, type PublishPlotResponse, type StreetResponse, type UploadSurprisePhotoResponse,
 } from '@gingerbread/domain';
 import { httpJson, startTestWorker, type StartedTestWorker } from './harness.js';
 
-describe('Public Village, Default Privacy, Surprise Non-Leakage & Guardrails', () => {
+const street = '/api/village/houses';
+const origin = 'http://localhost:5173';
+
+describe('Public village, private houses and visitor reactions', () => {
   let srv: StartedTestWorker;
+  beforeAll(async () => { srv = await startTestWorker(); });
+  afterAll(() => srv.stop());
 
-  beforeAll(async () => {
-    srv = await startTestWorker();
-  });
+  const request = <T>(path: string, body?: unknown, headers?: Record<string, string>) =>
+    httpJson<T>(srv.baseUrl, path, { body, headers });
+  const list = (query = '') => request<ListVillageHousesResponse>(street + query);
+  const detail = (id: string) => request<GetVillageHouseResponse>(street + '/' + id);
+  const react = (id: string, kind: string, headers?: Record<string, string>) =>
+    request<PostHouseReactionResponse>(street + '/' + id + '/reactions', { kind }, headers);
+  const publish = (key: string, isPublished: boolean, title?: string) =>
+    request<PublishPlotResponse>('/api/plots/' + key + '/publish', { slot: 'A', isPublished, title });
+  const upload = (key: string, body: BodyInit, type?: string) =>
+    fetch(srv.baseUrl + '/api/plots/' + key + '/surprises/photo', {
+      method: 'POST', body, headers: type ? { 'Content-Type': type } : {},
+    });
 
-  afterAll(async () => {
-    await srv.stop();
-  });
+  async function create(nickname: string) {
+    const res = await request<CreatePlotResponse>('/api/plots', { nickname });
+    expect(res.status).toBe(201);
+    expect(res.headers.get('Cache-Control')).toBe('no-store');
+    expect(res.headers.get('Referrer-Policy')).toBe('no-referrer');
+    expect(res.headers.get('X-Robots-Tag')).toBe('noindex, nofollow');
+    expect(res.data.pairKey.length).toBeGreaterThanOrEqual(32);
+    return res.data;
+  }
+
+  async function command(key: string, slot: 'A' | 'B', fields: Record<string, unknown>) {
+    const result = await request('/api/plots/' + key + '/commands', {
+      slot, command: { actorSlot: slot, ...fields },
+    });
+    expect(result.status, result.rawText).toBe(200);
+  }
 
   it('treats a truncated URL escape as an invalid invitation', async () => {
-    const response = await httpJson<ApiErrorResponse>(srv.baseUrl, '/api/plots/missing%');
+    const response = await request<ApiErrorResponse>('/api/plots/missing%');
     expect(response.status).toBe(401);
     expect(response.data.error.code).toBe('UNAUTHORIZED');
   });
 
   it('only abbreviates the public listing for a matching catalog', async () => {
-    const url = srv.baseUrl + '/api/village/houses?limit=3';
-    const full = await (await fetch(url)).text();
-    const same = await (await fetch(url + '&catalog=' + streetCatalog())).text();
-    const stale = await (await fetch(url + '&catalog=old')).text();
-    expect(stale).toBe(full);
-    expect(same.length).toBeLessThan(full.length / 20);
-    expect(readStreet(JSON.parse(same))).toEqual(JSON.parse(full));
+    const full = await list('?limit=3');
+    const same = await request<StreetResponse>(street + '?limit=3&catalog=' + streetCatalog());
+    const stale = await list('?limit=3&catalog=old');
+    expect(stale.rawText).toBe(full.rawText);
+    expect(same.rawText.length).toBeLessThan(full.rawText.length / 20);
+    expect(readStreet(same.data)).toEqual(full.data);
   });
 
-  it('serves health check, CORS preflight, and seeded sample houses with pagination', async () => {
-    const health = await httpJson<{ ok: boolean }>(srv.baseUrl, '/api/health');
+  it('serves the health check and distinguishes CORS preflight from a normal listing', async () => {
+    const health = await request('/api/health');
     expect(health.status).toBe(200);
     expect(health.data).toEqual({ ok: true });
 
-    const preflight = await fetch(`${srv.baseUrl}/api/village/houses`, {
-      method: 'OPTIONS',
-      headers: { Origin: 'http://localhost:5173' },
-    });
+    const preflight = await fetch(srv.baseUrl + street, { method: 'OPTIONS', headers: { Origin: origin } });
     expect(preflight.status).toBe(204);
     expect(preflight.headers.get('Access-Control-Allow-Methods')).toContain('POST');
     expect(preflight.headers.get('Access-Control-Allow-Headers')).toContain('Authorization');
     expect(preflight.headers.get('Access-Control-Max-Age')).toBe('86400');
-    expect(preflight.headers.get('Access-Control-Allow-Origin')).toBe('http://localhost:5173');
+    expect(preflight.headers.get('Access-Control-Allow-Origin')).toBe(origin);
 
-    // Page 1 (limit=2) and Page 2 cover all 4 seeded sample houses cleanly
-    const page1 = await httpJson<ListVillageHousesResponse>(
-      srv.baseUrl,
-      '/api/village/houses?limit=2',
-      { headers: { Origin: 'http://localhost:5173' } },
-    );
-    expect(page1.status).toBe(200);
-    expect(page1.headers.get('Vary')).toContain('Origin');
+    const first = await request<ListVillageHousesResponse>(street + '?limit=2', undefined, { Origin: origin });
+    expect(first.status).toBe(200);
+    expect(first.headers.get('Vary')).toContain('Origin');
     for (const field of ['Allow-Methods', 'Allow-Headers', 'Max-Age']) {
-      expect(page1.headers.has('Access-Control-' + field)).toBe(false);
+      expect(first.headers.has('Access-Control-' + field)).toBe(false);
     }
-    expect(page1.headers.get('Access-Control-Allow-Origin')).toBe('http://localhost:5173');
-    expect(page1.data.houses.length).toBe(2);
-    expect(page1.data.nextCursor).toBe('2');
+    expect(first.headers.get('Access-Control-Allow-Origin')).toBe(origin);
+    expect(first.data.houses).toHaveLength(2);
+    expect(first.data.nextCursor).toBe('2');
+    const second = await list('?limit=2&cursor=' + first.data.nextCursor);
+    expect(second.status).toBe(200);
+    expect(second.data.houses).toHaveLength(2);
+    expect(second.data.nextCursor).toBeNull();
+    expect([...first.data.houses, ...second.data.houses].map(h => h.publicId))
+      .toEqual(SEEDED_SAMPLE_HOUSES.map(h => h.publicId));
+  });
 
-    const page2 = await httpJson<ListVillageHousesResponse>(
-      srv.baseUrl,
-      `/api/village/houses?limit=2&cursor=${page1.data.nextCursor}`,
-    );
-    expect(page2.status).toBe(200);
-    expect(page2.data.houses.length).toBe(2);
-    expect(page2.data.nextCursor).toBeNull();
-
-    const allIds = [...page1.data.houses, ...page2.data.houses].map((h) => h.publicId);
-    for (const sample of SEEDED_SAMPLE_HOUSES) {
-      expect(allIds).toContain(sample.publicId);
-    }
-
-    // Seeded sample reaction increments persist in D1
-    const sampleId = SEEDED_SAMPLE_HOUSES[0]!.publicId;
-    const baseDoorbell = SEEDED_SAMPLE_HOUSES[0]!.reactionCounts.doorbell;
-    const reactRes = await httpJson<PostHouseReactionResponse>(
-      srv.baseUrl,
-      `/api/village/houses/${sampleId}/reactions`,
-      {
-        body: { kind: 'doorbell' },
-        headers: { 'X-Client-Id': 'seeded-check-visitor' },
-      },
-    );
-    expect(reactRes.status).toBe(200);
-    expect(reactRes.data.reactionCounts.doorbell).toBe(baseDoorbell + 1);
-
-    const detail = await httpJson<GetVillageHouseResponse>(
-      srv.baseUrl,
-      `/api/village/houses/${sampleId}`,
-    );
-    expect(detail.status).toBe(200);
-    expect(detail.data.house.reactionCounts.doorbell).toBe(baseDoorbell + 1);
+  it('persists a sample house reaction in the public detail view', async () => {
+    const sample = SEEDED_SAMPLE_HOUSES[0]!;
+    const result = await react(sample.publicId, 'doorbell', { 'X-Client-Id': 'seeded-check-visitor' });
+    const after = await detail(sample.publicId);
+    expect(result.status).toBe(200);
+    expect(after.status).toBe(200);
+    expect(result.data.reactionCounts.doorbell).toBe(sample.reactionCounts.doorbell + 1);
+    expect(after.data.house.reactionCounts.doorbell).toBe(sample.reactionCounts.doorbell + 1);
   });
 
   it('rejects malformed page bounds instead of silently using their integer prefix', async () => {
     for (const query of ['limit=1.5', 'limit=2more', 'cursor=3footer', 'cursor=1e3', 'cursor=9007199254740992']) {
-      const res = await httpJson<ApiErrorResponse>(srv.baseUrl, '/api/village/houses?' + query);
+      const res = await request<ApiErrorResponse>(street + '?' + query);
       expect(res.status, query).toBe(400);
       expect(res.data.error.code).toBe('BAD_REQUEST');
     }
   });
 
-  it('enforces default privacy (ADR 0001): absent until published, visible on publish, gone on unpublish', async () => {
-    const created = await httpJson<CreatePlotResponse>(srv.baseUrl, '/api/plots', {
-      body: { nickname: 'Clara' },
-    });
-    expect(created.status).toBe(201);
-    expect(created.headers.get('Cache-Control')).toBe('no-store');
-    expect(created.headers.get('Referrer-Policy')).toBe('no-referrer');
-    expect(created.headers.get('X-Robots-Tag')).toBe('noindex, nofollow');
-    expect(created.data.pairKey.length).toBeGreaterThanOrEqual(32);
-
-    const { pairKey, plot } = created.data;
-    const publicId = plot.publicId;
-
-    // Absent from public Village before publish
-    const beforeList = await httpJson<ListVillageHousesResponse>(srv.baseUrl, '/api/village/houses');
-    expect(beforeList.data.houses.some((h) => h.publicId === publicId)).toBe(false);
-
-    const beforeDetail = await httpJson<ApiErrorResponse>(
-      srv.baseUrl,
-      `/api/village/houses/${publicId}`,
-    );
-    expect(beforeDetail.status).toBe(404);
-
-    const beforeReact = await httpJson<ApiErrorResponse>(
-      srv.baseUrl,
-      `/api/village/houses/${publicId}/reactions`,
-      { body: { kind: 'doorbell' } },
-    );
-    expect(beforeReact.status).toBe(404);
-
-    // Publish to Village
-    const pub = await httpJson<PublishPlotResponse>(srv.baseUrl, `/api/plots/${pairKey}/publish`, {
-      body: { slot: 'A', isPublished: true, title: 'Clara Cozy Cottage' },
-    });
+  it('keeps a house private until published and hides it again on unpublish', async () => {
+    const { pairKey, plot: { publicId } } = await create('Clara');
+    const listed = async () => (await list()).data.houses.some(h => h.publicId === publicId);
+    async function expectPrivate() {
+      expect(await listed()).toBe(false);
+      expect((await detail(publicId)).status).toBe(404);
+      expect((await react(publicId, 'doorbell')).status).toBe(404);
+    }
+    await expectPrivate();
+    const title = 'Clara Cozy Cottage';
+    const pub = await publish(pairKey, true, title);
     expect(pub.status).toBe(200);
     expect(pub.data.plot.isPublished).toBe(true);
-    expect(pub.data.publicHouse?.publicId).toBe(publicId);
-    expect(pub.data.publicHouse?.title).toBe('Clara Cozy Cottage');
+    expect(pub.data.publicHouse).toMatchObject({ publicId, title });
 
-    // A page can end on a published house or straddle the first sample.
-    const list = async (cursor: number, limit: number) =>
-      (await httpJson<ListVillageHousesResponse>(srv.baseUrl, `/api/village/houses?limit=${limit}&cursor=${cursor}`)).data;
-    const first = await list(0, 1);
-    expect(first.houses.map(h => h.publicId)).toEqual([publicId]);
-    expect(first.nextCursor).toBe('1');
-    const rest = await list(1, 4);
-    expect(rest.nextCursor).toBeNull();
-    expect(rest.houses.map(h => h.publicId)).toEqual(SEEDED_SAMPLE_HOUSES.map(h => h.publicId));
-    expect(await list(5, 1)).toEqual({ houses: [], nextCursor: null });
+    const first = await list('?limit=1&cursor=0');
+    expect(first.data.houses.map(h => h.publicId)).toEqual([publicId]);
+    expect(first.data.nextCursor).toBe('1');
+    const rest = await list('?limit=4&cursor=1');
+    expect(rest.data.nextCursor).toBeNull();
+    expect(rest.data.houses.map(h => h.publicId)).toEqual(SEEDED_SAMPLE_HOUSES.map(h => h.publicId));
+    expect((await list('?limit=1&cursor=5')).data).toEqual({ houses: [], nextCursor: null });
+    expect(await listed()).toBe(true);
+    const published = await detail(publicId);
+    expect(published.status).toBe(200);
+    expect(published.data.house.title).toBe(title);
 
-    // Immediately visible in Village list and detail
-    const afterList = await httpJson<ListVillageHousesResponse>(srv.baseUrl, '/api/village/houses');
-    expect(afterList.data.houses.some((h) => h.publicId === publicId)).toBe(true);
+    const reaction = await react(publicId, 'snow_sparkles', { 'X-Client-Id': 'publish-visitor-1' });
+    expect(reaction.status).toBe(200);
+    expect(reaction.data.reactionCounts.snowSparkles).toBe(1);
+    const piece = getStageTargets(1).find(t => t.kit === 'A')!;
+    await command(pairKey, 'A', {
+      type: 'place_brick', brickId: 'pub_sync_brick', brickKind: piece.brickKind,
+      targetId: piece.targetId, grid: piece.grid, rotation: piece.requiredRotation,
+    });
+    const updated = await detail(publicId);
+    expect(updated.status).toBe(200);
+    expect(updated.data.house.placedBricks.some(b => b.brickId === 'pub_sync_brick')).toBe(true);
+    expect(updated.data.house.reactionCounts.snowSparkles).toBe(1);
 
-    const afterDetail = await httpJson<GetVillageHouseResponse>(
-      srv.baseUrl,
-      `/api/village/houses/${publicId}`,
-    );
-    expect(afterDetail.status).toBe(200);
-    expect(afterDetail.data.house.title).toBe('Clara Cozy Cottage');
-
-    // Visitor reaction increments count cleanly
-    const react = await httpJson<PostHouseReactionResponse>(
-      srv.baseUrl,
-      `/api/village/houses/${publicId}/reactions`,
-      {
-        body: { kind: 'snow_sparkles' },
-        headers: { 'X-Client-Id': 'publish-visitor-1' },
-      },
-    );
-    expect(react.status).toBe(200);
-    expect(react.data.reactionCounts.snowSparkles).toBe(1);
-
-    // Placing a brick while published syncs geometry to D1 WITHOUT wiping Visitor reaction counts
-    const stage1KitA = (await import('@gingerbread/domain')).getStageTargets(1).find((t) => t.kit === 'A')!;
-    const placeWhilePub = await httpJson<ExecutePlotCommandResponse>(
-      srv.baseUrl,
-      `/api/plots/${pairKey}/commands`,
-      {
-        body: {
-          slot: 'A',
-          command: {
-            type: 'place_brick',
-            brickId: 'pub_sync_brick',
-            actorSlot: 'A',
-            brickKind: stage1KitA.brickKind,
-            targetId: stage1KitA.targetId,
-            grid: stage1KitA.grid,
-            rotation: stage1KitA.requiredRotation,
-          },
-        },
-      },
-    );
-    expect(placeWhilePub.status).toBe(200);
-
-    const afterBrickDetail = await httpJson<GetVillageHouseResponse>(
-      srv.baseUrl,
-      `/api/village/houses/${publicId}`,
-    );
-    expect(afterBrickDetail.status).toBe(200);
-    expect(afterBrickDetail.data.house.placedBricks.some((b) => b.brickId === 'pub_sync_brick')).toBe(true);
-    expect(afterBrickDetail.data.house.reactionCounts.snowSparkles).toBe(1);
-
-    // Unpublish immediately removes it from Village
-    const unpub = await httpJson<PublishPlotResponse>(
-      srv.baseUrl,
-      `/api/plots/${pairKey}/publish`,
-      { body: { slot: 'A', isPublished: false } },
-    );
-    expect(unpub.status).toBe(200);
-    expect(unpub.data.plot.isPublished).toBe(false);
-    expect(unpub.data.publicHouse).toBeNull();
-
-    const afterUnpubList = await httpJson<ListVillageHousesResponse>(
-      srv.baseUrl,
-      '/api/village/houses',
-    );
-    expect(afterUnpubList.data.houses.some((h) => h.publicId === publicId)).toBe(false);
-
-    const afterUnpubDetail = await httpJson<ApiErrorResponse>(
-      srv.baseUrl,
-      `/api/village/houses/${publicId}`,
-    );
-    expect(afterUnpubDetail.status).toBe(404);
+    const hidden = await publish(pairKey, false);
+    expect(hidden.status).toBe(200);
+    expect(hidden.data.plot.isPublished).toBe(false);
+    expect(hidden.data.publicHouse).toBeNull();
+    await expectPrivate();
   });
 
-  it('leaks ZERO Surprises, notes, photo keys, plotId, or pairKey on public Village endpoints (ADR 0001)', async () => {
-    const created = await httpJson<CreatePlotResponse>(srv.baseUrl, '/api/plots', {
-      body: { nickname: 'Mia' },
+  it('excludes wrapped and opened surprises from public details and both listing formats', async () => {
+    const { pairKey, plot } = await create('Mia');
+    const claim = await request('/api/plots/' + pairKey + '/claim', { nickname: 'Noah' });
+    expect(claim.status).toBe(200);
+    const bytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 42, 99]);
+    const photo = await upload(pairKey, bytes, 'image/png');
+    expect(photo.status).toBe(201);
+    const { photoObjectKey } = await photo.json() as UploadSurprisePhotoResponse;
+    const wrapped = 'SECRET-WRAPPED-NOTE-9921';
+    const opened = 'SECRET-UNWRAPPED-MEMORY-4482';
+    await command(pairKey, 'A', {
+      type: 'place_surprise', surpriseId: 'surp-secret-wrapped', vessel: 'photo_frame',
+      anchorId: 'anchor_interior_mantel', note: wrapped, photoObjectKey, sealedUntilLightsOn: true,
     });
-    const { pairKey, plot } = created.data;
-
-    const claimed = await httpJson<ClaimPlotSlotResponse>(
-      srv.baseUrl,
-      `/api/plots/${pairKey}/claim`,
-      { body: { nickname: 'Noah' } },
-    );
-    expect(claimed.status).toBe(200);
-
-    // Upload a real Surprise photo to private R2
-    const photoBytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 42, 99]);
-    const uploadRes = await fetch(`${srv.baseUrl}/api/plots/${pairKey}/surprises/photo`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'image/png' },
-      body: photoBytes,
+    await command(pairKey, 'A', {
+      type: 'place_surprise', surpriseId: 'surp-secret-unwrapped', vessel: 'folded_letter',
+      anchorId: 'anchor_interior_cocoa_top', note: opened, photoObjectKey, sealedUntilLightsOn: false,
     });
-    expect(uploadRes.status).toBe(201);
-    const uploaded = (await uploadRes.json()) as UploadSurprisePhotoResponse;
+    await command(pairKey, 'B', { type: 'unwrap_surprise', surpriseId: 'surp-secret-unwrapped' });
+    expect((await publish(pairKey, true)).status).toBe(200);
 
-    const secretNoteWrapped = 'SECRET-WRAPPED-NOTE-9921';
-    const secretNoteUnwrapped = 'SECRET-UNWRAPPED-MEMORY-4482';
-
-    // Hide a sealed wrapped Surprise with photo
-    const s1 = await httpJson<ExecutePlotCommandResponse>(
-      srv.baseUrl,
-      `/api/plots/${pairKey}/commands`,
-      {
-        body: {
-          slot: 'A',
-          command: {
-            type: 'place_surprise',
-            surpriseId: 'surp-secret-wrapped',
-            actorSlot: 'A',
-            vessel: 'photo_frame',
-            anchorId: 'anchor_interior_mantel',
-            note: secretNoteWrapped,
-            photoObjectKey: uploaded.photoObjectKey,
-            sealedUntilLightsOn: true,
-          },
-        },
-      },
-    );
-    expect(s1.status).toBe(200);
-
-    // Hide an unsealed Surprise and have Slot B unwrap it
-    const s2 = await httpJson<ExecutePlotCommandResponse>(
-      srv.baseUrl,
-      `/api/plots/${pairKey}/commands`,
-      {
-        body: {
-          slot: 'A',
-          command: {
-            type: 'place_surprise',
-            surpriseId: 'surp-secret-unwrapped',
-            actorSlot: 'A',
-            vessel: 'folded_letter',
-            anchorId: 'anchor_interior_cocoa_top',
-            note: secretNoteUnwrapped,
-            photoObjectKey: uploaded.photoObjectKey,
-            sealedUntilLightsOn: false,
-          },
-        },
-      },
-    );
-    expect(s2.status).toBe(200);
-
-    const unwrapped = await httpJson<ExecutePlotCommandResponse>(
-      srv.baseUrl,
-      `/api/plots/${pairKey}/commands`,
-      {
-        body: {
-          slot: 'B',
-          command: {
-            type: 'unwrap_surprise',
-            surpriseId: 'surp-secret-unwrapped',
-            actorSlot: 'B',
-          },
-        },
-      },
-    );
-    expect(unwrapped.status).toBe(200);
-
-    // Publish the Plot
-    const pub = await httpJson<PublishPlotResponse>(srv.baseUrl, `/api/plots/${pairKey}/publish`, {
-      body: { slot: 'A', isPublished: true },
-    });
-    expect(pub.status).toBe(200);
-
-    // Inspect EVERY public Village endpoint raw body for zero private data leakage
-    const listRes = await httpJson<ListVillageHousesResponse>(srv.baseUrl, '/api/village/houses');
-    const detailRes = await httpJson<GetVillageHouseResponse>(
-      srv.baseUrl,
-      `/api/village/houses/${plot.publicId}`,
-    );
-    expect(listRes.status).toBe(200);
-    expect(detailRes.status).toBe(200);
-    expect(detailRes.data.house.publicId).toBe(plot.publicId);
-    expect(listRes.data.houses).toContainEqual(detailRes.data.house);
-
-    const sensitiveStrings = [
-      'surp-secret-wrapped',
-      'surp-secret-unwrapped',
-      secretNoteWrapped,
-      secretNoteUnwrapped,
-      uploaded.photoObjectKey,
-      pairKey,
-      plot.plotId,
-      '"surprises"',
-      'pairKeyHash',
-    ];
-
-    for (const secret of sensitiveStrings) {
-      expect(listRes.rawText).not.toContain(secret);
-      expect(detailRes.rawText).not.toContain(secret);
+    const house = await detail(plot.publicId);
+    const full = await list();
+    const packed = await request<StreetResponse>(street + '?catalog=' + streetCatalog());
+    expect(house.data.house.publicId).toBe(plot.publicId);
+    expect(full.data.houses).toContainEqual(house.data.house);
+    expect(readStreet(packed.data)).toEqual(full.data);
+    for (const response of [house, full, packed]) {
+      expect(response.status).toBe(200);
+      for (const secret of ['surp-secret-wrapped', 'surp-secret-unwrapped', wrapped, opened, photoObjectKey,
+        pairKey, plot.plotId, '"surprises"', 'pairKeyHash']) {
+        expect(response.rawText).not.toContain(secret);
+      }
     }
   });
 
-  it('enforces upload size/MIME guardrails and strict preset reaction validation + rate limiting', async () => {
-    const created = await httpJson<CreatePlotResponse>(srv.baseUrl, '/api/plots', {
-      body: { nickname: 'GuardrailTester' },
-    });
-    const { pairKey } = created.data;
-
-    // Oversized image (> 1.5 MiB) rejected with 413
-    const oversized = new Uint8Array(MAX_SURPRISE_PHOTO_BYTES + 1);
-    const overRes = await fetch(`${srv.baseUrl}/api/plots/${pairKey}/surprises/photo`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'image/jpeg' },
-      body: oversized,
-    });
-    expect(overRes.status).toBe(413);
-    const overJson = (await overRes.json()) as ApiErrorResponse;
-    expect(overJson.error.code).toBe('PAYLOAD_TOO_LARGE');
-
-    // Non-image MIME types rejected with 415
-    for (const badMime of ['image/svg+xml', 'text/plain', 'application/pdf']) {
-      const badRes = await fetch(`${srv.baseUrl}/api/plots/${pairKey}/surprises/photo`, {
-        method: 'POST',
-        headers: { 'Content-Type': badMime },
-        body: new Uint8Array([1, 2, 3, 4]),
-      });
-      expect(badRes.status).toBe(415);
-      const badJson = (await badRes.json()) as ApiErrorResponse;
-      expect(badJson.error.code).toBe('UNSUPPORTED_MEDIA_TYPE');
+  it('checks image size and type and accepts a multipart photo', async () => {
+    const { pairKey } = await create('GuardrailTester');
+    const oversized = await upload(pairKey, new Uint8Array(MAX_SURPRISE_PHOTO_BYTES + 1), 'image/jpeg');
+    expect(oversized.status).toBe(413);
+    expect((await oversized.json() as ApiErrorResponse).error.code).toBe('PAYLOAD_TOO_LARGE');
+    for (const type of ['image/svg+xml', 'text/plain', 'application/pdf']) {
+      const invalid = await upload(pairKey, new Uint8Array([1, 2, 3, 4]), type);
+      expect(invalid.status).toBe(415);
+      expect((await invalid.json() as ApiErrorResponse).error.code).toBe('UNSUPPORTED_MEDIA_TYPE');
     }
+    expect((await upload(pairKey, new Uint8Array(0), 'image/webp')).status).toBe(400);
 
-    // Empty upload rejected with 400
-    const emptyRes = await fetch(`${srv.baseUrl}/api/plots/${pairKey}/surprises/photo`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'image/webp' },
-      body: new Uint8Array(0),
-    });
-    expect(emptyRes.status).toBe(400);
-
-    // Multipart valid image upload works too
     const form = new FormData();
     form.append('photo', new Blob([new Uint8Array([10, 20, 30, 40])], { type: 'image/webp' }), 'pic.webp');
-    const multipartRes = await fetch(`${srv.baseUrl}/api/plots/${pairKey}/surprises/photo`, {
-      method: 'POST',
-      body: form,
-    });
-    expect(multipartRes.status).toBe(201);
-    const multipartJson = (await multipartRes.json()) as UploadSurprisePhotoResponse;
-    expect(multipartJson.contentType).toBe('image/webp');
-    expect(multipartJson.bytes).toBe(4);
+    const photo = await upload(pairKey, form);
+    expect(photo.status).toBe(201);
+    expect(await photo.json()).toMatchObject({ contentType: 'image/webp', bytes: 4 });
+  });
 
-    // Reactions reject free-text extra fields and invalid kinds
-    const sampleId = SEEDED_SAMPLE_HOUSES[1]!.publicId;
-    const extraField = await httpJson<ApiErrorResponse>(
-      srv.baseUrl,
-      `/api/village/houses/${sampleId}/reactions`,
-      { body: { kind: 'doorbell', comment: 'Nice house!' } },
-    );
-    expect(extraField.status).toBe(400);
-    expect(extraField.data.error.code).toBe('BAD_REQUEST');
-
-    const badKind = await httpJson<ApiErrorResponse>(
-      srv.baseUrl,
-      `/api/village/houses/${sampleId}/reactions`,
-      { body: { kind: 'free_text' } },
-    );
-    expect(badKind.status).toBe(400);
-
-    // Rate limiting kicks in after 10 requests per client on the same house
-    const rateClient = 'rate-limit-test-ip';
-    for (let i = 0; i < 10; i++) {
-      const ok = await httpJson<PostHouseReactionResponse>(
-        srv.baseUrl,
-        `/api/village/houses/${sampleId}/reactions`,
-        {
-          body: { kind: i % 2 === 0 ? 'doorbell' : 'snow_sparkles' },
-          headers: { 'CF-Connecting-IP': rateClient },
-        },
-      );
-      expect(ok.status).toBe(200);
+  it('allows only preset reactions and limits them per visitor and house', async () => {
+    const id = SEEDED_SAMPLE_HOUSES[1]!.publicId;
+    const path = street + '/' + id + '/reactions';
+    for (const body of [{ kind: 'doorbell', comment: 'Nice house!' }, { kind: 'free_text' }]) {
+      const invalid = await request<ApiErrorResponse>(path, body);
+      expect(invalid.status).toBe(400);
+      expect(invalid.data.error.code).toBe('BAD_REQUEST');
     }
-
-    const blocked = await httpJson<ApiErrorResponse>(
-      srv.baseUrl,
-      `/api/village/houses/${sampleId}/reactions`,
-      {
-        body: { kind: 'doorbell' },
-        headers: { 'CF-Connecting-IP': rateClient },
-      },
-    );
+    const client = { 'CF-Connecting-IP': 'rate-limit-test-ip' };
+    for (let i = 0; i < 10; i++) {
+      const reply = await react(id, i % 2 ? 'snow_sparkles' : 'doorbell', client);
+      expect(reply.status).toBe(200);
+    }
+    const blocked = await request<ApiErrorResponse>(path, { kind: 'doorbell' }, client);
     expect(blocked.status).toBe(429);
     expect(blocked.data.error.code).toBe('RATE_LIMITED');
     expect(Number(blocked.headers.get('Retry-After'))).toBeGreaterThanOrEqual(1);
-
-    // Different IP is unaffected
-    const otherIp = await httpJson<PostHouseReactionResponse>(
-      srv.baseUrl,
-      `/api/village/houses/${sampleId}/reactions`,
-      {
-        body: { kind: 'doorbell' },
-        headers: { 'CF-Connecting-IP': 'other-visitor-ip' },
-      },
-    );
-    expect(otherIp.status).toBe(200);
+    const other = await react(id, 'doorbell', { 'CF-Connecting-IP': 'other-visitor-ip' });
+    expect(other.status).toBe(200);
   });
 });

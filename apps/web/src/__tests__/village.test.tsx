@@ -9,6 +9,10 @@ vi.mock('../lib/useSceneFrame', () => ({ useSceneFrame: () => ({}) }));
 
 afterEach(() => vi.unstubAllGlobals());
 
+function openVillage() {
+  return render(<VillagePage isNight={false} isMuted onToggleNight={vi.fn()} onToggleMute={vi.fn()} onCreate={vi.fn()} />);
+}
+
 it('walks past the first page, retries a failed crossing and keeps the return path', async () => {
   const homes = Array.from({ length: 23 }, (_, i) => ({
     ...SEEDED_SAMPLE_HOUSES[0], publicId: String(i), title: 'Home ' + i, isSeededSample: false,
@@ -21,7 +25,7 @@ it('walks past the first page, retries a failed crossing and keeps the return pa
     if (start && offline) throw new Error('Offline');
     return Response.json({ houses: homes.slice(start, end), nextCursor: end < homes.length ? String(end) : null });
   });
-  render(<VillagePage isNight={false} isMuted onToggleNight={vi.fn()} onToggleMute={vi.fn()} onCreate={vi.fn()} />);
+  openVillage();
   const go = (key: string) => fireEvent.keyDown(window, { key });
   await screen.findByText('Home 0');
   for (let i = 1; i < 4; i++) go('ArrowRight');
@@ -47,7 +51,7 @@ it('keeps the confirmed count when a ring is refused and accepts a later retry',
     if (++attempts === 1) return new Response(null, { status: 429 });
     return Response.json({ publicId: house.publicId, reactionCounts: { doorbell: 51, snowSparkles: 23 } });
   });
-  render(<VillagePage isNight={false} isMuted onToggleNight={vi.fn()} onToggleMute={vi.fn()} onCreate={vi.fn()} />);
+  openVillage();
   await screen.findByText('Cocoa Hall');
   const bell = screen.getByTestId('doorbell-btn');
   fireEvent.click(bell);
@@ -69,7 +73,7 @@ it('cancels an outstanding reaction when the visitor leaves', async () => {
     pending = init.signal;
     return new Promise<Response>((_, reject) => pending?.addEventListener('abort', () => reject(new Error('Left'))));
   });
-  const view = render(<VillagePage isNight={false} isMuted onToggleNight={vi.fn()} onToggleMute={vi.fn()} onCreate={vi.fn()} />);
+  const view = openVillage();
   await screen.findByText('Rose Hall');
   fireEvent.click(screen.getByTestId('snow-sparkles-btn'));
   view.unmount();
