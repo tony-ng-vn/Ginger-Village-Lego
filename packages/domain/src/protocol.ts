@@ -101,6 +101,8 @@ export interface PostHouseReactionResponse {
 
 /** POST /api/plots */
 export interface CreatePlotRequest {
+  readonly personal?: boolean;
+  readonly picturePlan?: string;
   readonly nickname: string;
   readonly title?: string;
 }

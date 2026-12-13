@@ -1,6 +1,6 @@
 # Changelog
 
-## v0.34.1
+## v0.35.1
 
 2026-12-12
 
@@ -21,6 +21,19 @@
 
 - The street loads four houses at a time and keeps the current one in view as you move on.
 - Builders send smaller updates for ordinary placements and reuse collision checks while decorating.
+
+---
+
+## v0.35.0
+
+2026-12-12
+
+**Building together**
+
+- The room can save the house you designed on the table, including a different brick or a turn of your choice.
+- The picture book can check earlier steps and rewind both kits together without replaying a late tap.
+- You can keep your own design and finish as soon as both people agree, even before the last page.
+- Existing invitations keep their original guided steps.
 
 ---
 
