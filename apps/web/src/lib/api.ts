@@ -1,5 +1,8 @@
 import {
   readRoomUpdate,
+  readStreet,
+  streetCatalog,
+  type StreetResponse,
   type BuilderPlotView,
   type CommandChanges,
   type AckReplayResponse,
@@ -10,7 +13,6 @@ import {
   type CreatePlotResponse,
   type ExecutePlotCommandResponse,
   type GetPlotResponse,
-  type ListVillageHousesResponse,
   type PlotCommand,
   type PostHouseReactionResponse,
   type PublishPlotResponse,
@@ -54,8 +56,8 @@ async function parseResponse<T>(res: Response): Promise<T> {
 export const streetSize = 4;
 
 export async function listVillageHouses(offset: number, signal: AbortSignal) {
-  const res = await fetch(`/api/village/houses?limit=${streetSize}&cursor=${offset}`, { signal });
-  const page = await parseResponse<ListVillageHousesResponse>(res);
+  const res = await fetch(`/api/village/houses?limit=${streetSize}&cursor=${offset}&catalog=${streetCatalog()}`, { signal });
+  const page = readStreet(await parseResponse<StreetResponse>(res));
   if (!Array.isArray(page.houses) || !page.houses.length) throw new Error('Empty street');
   return page;
 }

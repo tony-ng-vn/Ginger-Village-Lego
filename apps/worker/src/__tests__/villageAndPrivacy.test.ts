@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
-  MAX_SURPRISE_PHOTO_BYTES,
+  MAX_SURPRISE_PHOTO_BYTES, readStreet, streetCatalog,
   SEEDED_SAMPLE_HOUSES,
   type ApiErrorResponse,
   type ClaimPlotSlotResponse,
@@ -29,6 +29,16 @@ describe('Public Village, Default Privacy, Surprise Non-Leakage & Guardrails', (
     const response = await httpJson<ApiErrorResponse>(srv.baseUrl, '/api/plots/missing%');
     expect(response.status).toBe(401);
     expect(response.data.error.code).toBe('UNAUTHORIZED');
+  });
+
+  it('only abbreviates the public listing for a matching catalog', async () => {
+    const url = srv.baseUrl + '/api/village/houses?limit=3';
+    const full = await (await fetch(url)).text();
+    const same = await (await fetch(url + '&catalog=' + streetCatalog())).text();
+    const stale = await (await fetch(url + '&catalog=old')).text();
+    expect(stale).toBe(full);
+    expect(same.length).toBeLessThan(full.length / 20);
+    expect(readStreet(JSON.parse(same))).toEqual(JSON.parse(full));
   });
 
   it('serves health check, CORS preflight, and seeded sample houses with pagination', async () => {
