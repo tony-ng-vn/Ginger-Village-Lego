@@ -22,6 +22,24 @@ export function choices(path: readonly number[]) {
   return neighbors(head).filter(n => open.has(n));
 }
 
+// A fast stroke can skip several cells. Follow one straight segment at a time,
+// checking each join and undoing only along the last piece of laid track.
+export function traceLine(path: number[], col: number, row: number) {
+  const head = path.at(-1)!;
+  if (!Number.isInteger(col) || !Number.isInteger(row) || col < 0 || row < 0 || col >= 5 || row >= 5) return path;
+  if (head % 5 !== col && Math.floor(head / 5) !== row) return path;
+  const target = row * 5 + col;
+  const step = Math.sign(target - head) * (head % 5 === col ? 5 : 1);
+  let line = path;
+  for (let cell = head; cell !== target; cell += step) {
+    const next = cell + step;
+    if (next === line.at(-2)) line = line.slice(0, -1);
+    else if (choices(line).includes(next)) line = [...line, next];
+    else break;
+  }
+  return line;
+}
+
 // Two bits per move plus a leading sentinel fit in 49 bits for the whole grid.
 // A code carries no identity, address, saved game or shared house information.
 export function lineCode(path: readonly number[]) {

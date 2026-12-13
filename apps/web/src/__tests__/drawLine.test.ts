@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { nextTurn, route } from '../lib/railway';
-import { choices, lineCode, readLine, puzzle } from '../lib/drawLine';
+import { choices, lineCode, readLine, puzzle, traceLine } from '../lib/drawLine';
 
 it('keeps an exit open and accepts only connected paths from the departure to the platform', () => {
   expect(choices([15]).sort()).toEqual([10, 16, 20]);
@@ -41,4 +41,16 @@ it('gives every complete line a unique shareable code and a solvable puzzle', ()
   draw([15]);
   // Independently counted by enumerating every self-avoiding walk between the platforms.
   expect(seen.size).toBe(5302);
+});
+
+it('traces a straight swipe one legal square at a time and retraces only its own tail', () => {
+  const corner = [15, 16, 21];
+  expect(traceLine(corner, 0, 4)).toBe(corner);
+  expect(traceLine(corner, 0, 3)).toBe(corner);
+  expect(traceLine(corner, 1, 3)).toEqual([15, 16]);
+  expect(traceLine([15], 4, 3)).toEqual([15, 16, 17, 18, 19]);
+  expect(traceLine([15, 16, 17], 0, 3)).toEqual([15]);
+  expect(traceLine([15], -1, 3)).toEqual([15]);
+  expect(traceLine([15], 1.5, 3)).toEqual([15]);
+  expect(traceLine([15, 16, 17, 18, 19], 4, 0)).toEqual([15, 16, 17, 18, 19, 14, 9]);
 });

@@ -160,3 +160,27 @@ test('rotating a still board fits the same tracks under the buttons as a fresh l
     }
   }
 });
+
+test('a single drag can draw, retrace and finish the same line as the arrow keys', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/village?town&railway');
+  const open = page.getByRole('button', { name: 'Make a line' });
+  const paper = page.getByRole('group', { name: 'Draw a railway' });
+  const code = page.getByLabel('Your line code');
+  await open.click();
+  const rect = (await paper.boundingBox())!;
+  const move = (i: number) => page.mouse.move(rect.x + (i % 5 + .5) * rect.width / 5,
+    rect.y + (Math.floor(i / 5) + .5) * rect.height / 5);
+  await move(15);
+  await page.mouse.down();
+  for (const i of [16, 21, 20, 16, 17, 7, 9]) await move(i);
+  await page.mouse.up();
+  await expect(code).toHaveValue('GB-45H');
+  await page.keyboard.press('Escape');
+  await open.click();
+  await paper.focus();
+  for (const key of ['Right', 'Right', 'Up', 'Up', 'Right', 'Right']) await page.keyboard.press('Arrow' + key);
+  await expect(code).toHaveValue('GB-45H');
+  await page.keyboard.press('ArrowLeft');
+  await expect(page.getByRole('button', { name: 'Play line' })).toBeDisabled();
+});
