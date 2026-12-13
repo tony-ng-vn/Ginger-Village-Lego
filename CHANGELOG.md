@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.36.2
+
+2026-12-12
+
+**Performance**
+
+- Load a smaller title, builder portrait and invitation on screens that can use them.
+- Keep a single title download on WebKit and retain the WebP artwork on older browsers.
+
+---
+
 ## v0.36.1
 
 2026-12-12
