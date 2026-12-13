@@ -1,3 +1,6 @@
+import { editBook, type BookCommand } from './bookActions.js';
+import { bookIndex, planBook, planById } from './housePlans.js';
+import { fitProblem } from './pictureBook.js';
 import { BLUEPRINT_BY_TARGET_ID, getBuildStep, getStageProgress } from './blueprint.js';
 import {
   BRICK_CATALOG_BY_KIND,
@@ -38,6 +41,7 @@ export const MAX_NICKNAME_LENGTH = 24;
 export const MAX_HOUSE_TITLE_LENGTH = 60;
 
 export interface CreateInitialPlotInput {
+  readonly picturePlan?: string;
   readonly plotId: string;
   readonly publicId: string;
   readonly pairKeyHash?: string | null;
@@ -48,6 +52,7 @@ export interface CreateInitialPlotInput {
 }
 
 export interface PlaceBrickCommand {
+  readonly edition?: number;
   readonly brickId: string;
   readonly actorSlot: BuilderSlot;
   readonly brickKind: BrickKind;
@@ -79,6 +84,7 @@ export interface ClaimBuilderSlotInput {
 }
 
 export type PlotCommand =
+  | BookCommand
   | ({ readonly type: 'place_brick' } & PlaceBrickCommand)
   | ({ readonly type: 'remove_brick' } & RemoveBrickCommand)
   | ({ readonly type: 'recolor_brick' } & RecolorBrickCommand)
@@ -134,6 +140,7 @@ export function createInitialPlotState(input: CreateInitialPlotInput): PlotState
   };
 
   return {
+    ...(input.picturePlan ? { pictureBook: { planId: input.picturePlan, edition: 0, readyBy: null } } : {}),
     plotId: input.plotId,
     publicId: input.publicId,
     pairKeyHash: input.isSoloDemo ? null : (input.pairKeyHash ?? null),
@@ -245,6 +252,10 @@ export function placeBrick(
   state: PlotState,
   command: PlaceBrickCommand,
 ): DomainResult<PlotTransition> {
+  const book = state.pictureBook;
+  if (book && (state.mode === 'guided' ? command.edition !== book.edition : command.targetId != null)) {
+    return { ok: false, error: { code: 'BOOK_CHANGED', message: 'The book changed. Pick up your piece again.' } };
+  }
   // Replay, removals and recolors all identify a piece by this id.
   if (state.placedBricks.some(brick => brick.brickId === command.brickId)) {
     return {
@@ -296,7 +307,7 @@ export function placeBrick(
     }
 
     const target = BLUEPRINT_BY_TARGET_ID[command.targetId];
-    if (!target) {
+    if (!target || target.targetId !== command.targetId) {
       return {
         ok: false,
         error: {
@@ -336,7 +347,7 @@ export function placeBrick(
       };
     }
 
-    if (command.brickKind !== target.brickKind) {
+    if (!book && command.brickKind !== target.brickKind) {
       return {
         ok: false,
         error: {
@@ -346,11 +357,11 @@ export function placeBrick(
       };
     }
 
-    if (
+    if (!book && (
       command.grid.x !== target.grid.x ||
       command.grid.y !== target.grid.y ||
       command.grid.z !== target.grid.z
-    ) {
+    )) {
       return {
         ok: false,
         error: {
@@ -360,7 +371,7 @@ export function placeBrick(
       };
     }
 
-    if (!isRotationEquivalent(command.rotation, target.requiredRotation, target.rotationSymmetry)) {
+    if (!book && !isRotationEquivalent(command.rotation, target.requiredRotation, target.rotationSymmetry)) {
       return {
         ok: false,
         error: {
@@ -378,14 +389,34 @@ export function placeBrick(
       };
     }
 
-    const guidedColor = command.colorVariant ?? target.defaultColorVariant;
+    let guide = target;
+    if (book) {
+      const plan = planById(book.planId);
+      const index = bookIndex(command.targetId);
+      if (!plan || index === undefined) {
+        return { ok: false, error: { code: 'INVALID_BOOK', message: 'That page is missing from this book.' } };
+      }
+      guide = planBook(plan)[index]!;
+      const blocked = fitProblem(state.placedBricks, command);
+      if (blocked === 'outside') {
+        return { ok: false, error: { code: 'INVALID_GRID_BOUNDS', message: 'Keep the whole piece inside the table.' } };
+      }
+      if (blocked === 'occupied') {
+        return { ok: false, error: { code: 'CELL_OCCUPIED', message: 'Those studs are taken. Try another spot.' } };
+      }
+      if (blocked === 'unsupported') {
+        return { ok: false, error: { code: 'UNSUPPORTED_BRICK', message: 'Connect at least one stud or set it on the base.' } };
+      }
+    }
+    const guidedColor = command.colorVariant ?? (guide.brickKind === command.brickKind
+      ? guide.defaultColorVariant : brickDef.defaultColorVariant);
     const placedSeq = state.latestSeq + 1;
     const newBrick: PlacedBrick = {
       brickId: command.brickId,
       targetId: target.targetId,
-      brickKind: target.brickKind,
-      layer: target.layer,
-      grid: { ...target.grid },
+      brickKind: command.brickKind,
+      layer: guide.brickKind === command.brickKind ? guide.layer : brickDef.defaultLayer,
+      grid: { ...command.grid },
       rotation: command.rotation,
       colorVariant: guidedColor,
       placedBy: command.actorSlot,
@@ -410,7 +441,8 @@ export function placeBrick(
     // Strict two-Builder Stage advancement gate (ADR 0003):
     // Stage advances ONLY when BOTH Kit A and Kit B have 0 remaining targets.
     const progress = getStageProgress(nextBricks, state.stage, state.mode);
-    if (progress.kitA.remaining === 0 && progress.kitB.remaining === 0) {
+    // Picture builds keep the last page open until both people choose to finish.
+    if ((!book || state.stage < 4) && progress.kitA.remaining === 0 && progress.kitB.remaining === 0) {
       latestSeq += 1;
       if (state.stage < 4) {
         nextStage = (state.stage + 1) as StageNumber;
@@ -439,6 +471,7 @@ export function placeBrick(
       value: {
         state: {
           ...state,
+          ...(book?.readyBy ? { pictureBook: { ...book, readyBy: null } } : {}),
           stage: nextStage,
           mode: nextMode,
           lightsOnFinaleTriggered: nextLightsOn,
@@ -529,6 +562,9 @@ export function removeBrick(
   }
 
   if (existing.targetId !== null) {
+    if (state.pictureBook) {
+      return { ok: false, error: { code: 'BRICK_REMOVE_FORBIDDEN', message: 'Use the book to go back to this step.' } };
+    }
     // Guided Brick: removable only by its placing Builder while its Stage is still active.
     const target = BLUEPRINT_BY_TARGET_ID[existing.targetId];
     if (
@@ -731,6 +767,9 @@ export function applyPlotCommand(
   command: PlotCommand,
 ): DomainResult<PlotTransition> {
   switch (command.type) {
+    case 'rewind_book':
+    case 'finish_book':
+      return editBook(state, command);
     case 'place_brick':
       return placeBrick(state, command);
     case 'remove_brick':

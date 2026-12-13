@@ -146,10 +146,15 @@ interface SeededReactionRow {
 
 function rowToPublicHouse(row: PublicHouseRow): PublicHouse {
   let placedBricks: PlacedBrick[] = [];
+  let picturePlan: string | undefined;
   try {
     const parsed: unknown = JSON.parse(row.bricks_json);
     if (Array.isArray(parsed)) {
       placedBricks = parsed as PlacedBrick[];
+    } else if (parsed && typeof parsed === 'object' && 'bricks' in parsed && Array.isArray(parsed.bricks)
+        && 'picturePlan' in parsed && typeof parsed.picturePlan === 'string') {
+      picturePlan = parsed.picturePlan;
+      placedBricks = parsed.bricks;
     }
   } catch {
     placedBricks = [];
@@ -166,6 +171,7 @@ function rowToPublicHouse(row: PublicHouseRow): PublicHouse {
 
   return {
     publicId: row.public_id,
+    ...(picturePlan ? { picturePlan } : {}),
     title: row.title,
     ...(creatorsLabel !== undefined ? { creatorsLabel } : {}),
     isPublished: row.is_published === 1,
@@ -204,19 +210,19 @@ export async function syncPublicHouseFromPlotState(
     return null;
   }
 
-  const bricksJson = JSON.stringify(
-    state.placedBricks.map((brick) => ({
-      brickId: brick.brickId,
-      targetId: brick.targetId,
-      brickKind: brick.brickKind,
-      layer: brick.layer,
-      grid: { x: brick.grid.x, y: brick.grid.y, z: brick.grid.z },
-      rotation: brick.rotation,
-      colorVariant: brick.colorVariant,
-      placedBy: brick.placedBy,
-      placedAtSeq: brick.placedAtSeq,
-    })),
-  );
+  const bricks = state.placedBricks.map((brick) => ({
+    brickId: brick.brickId,
+    targetId: brick.targetId,
+    brickKind: brick.brickKind,
+    layer: brick.layer,
+    grid: { x: brick.grid.x, y: brick.grid.y, z: brick.grid.z },
+    rotation: brick.rotation,
+    colorVariant: brick.colorVariant,
+    placedBy: brick.placedBy,
+    placedAtSeq: brick.placedAtSeq,
+  }));
+  // Older plans store template slots. A picture book stores physical positions.
+  const bricksJson = JSON.stringify(state.pictureBook ? { picturePlan: state.pictureBook.planId, bricks } : bricks);
 
   await db
     .prepare(

@@ -5,6 +5,7 @@ import {
   canViewerReadSurprisePhoto,
   claimBuilderSlot,
   createInitialPlotState,
+  getBrickDefinition,
   isValidEmoteKind,
   isValidGridCoord,
   projectPlotForBuilder,
@@ -262,6 +263,20 @@ export class PlotRoom implements DurableObject {
     }
 
     switch (raw.type) {
+      case 'finish_book':
+      case 'rewind_book': {
+        const { expectedSeq, step, ready } = raw;
+        if (typeof expectedSeq === 'number' && Number.isSafeInteger(expectedSeq) && expectedSeq >= 0) {
+          const edit = { actorSlot: slot, now: commandNow, expectedSeq };
+          if (raw.type === 'finish_book' && typeof ready === 'boolean') {
+            return { ok: true, command: { ...edit, type: raw.type, ready } };
+          }
+          if (raw.type === 'rewind_book' && typeof step === 'number' && Number.isSafeInteger(step)) {
+            return { ok: true, command: { ...edit, type: raw.type, step } };
+          }
+        }
+        return { ok: false, status: 400, code: 'INVALID_BOOK', message: 'Check the page and try again.' };
+      }
       case 'place_brick': {
         if (!isValidGridCoord(raw.grid)) {
           return {
@@ -270,6 +285,10 @@ export class PlotRoom implements DurableObject {
             code: 'INVALID_GRID_BOUNDS',
             message: 'place_brick requires a valid grid { x, y, z }.',
           };
+        }
+        const part = getBrickDefinition(raw.brickKind);
+        if (!part) {
+          return { ok: false, status: 400, code: 'INVALID_BRICK_KIND', message: 'Choose a brick in the tray.' };
         }
         const brickId =
           typeof raw.brickId === 'string' && raw.brickId.trim().length > 0
@@ -280,8 +299,9 @@ export class PlotRoom implements DurableObject {
           command: {
             type: 'place_brick',
             brickId,
+            ...(typeof raw.edition === 'number' ? { edition: raw.edition } : {}),
             actorSlot: slot,
-            brickKind: raw.brickKind as PlotCommand extends { type: 'place_brick'; brickKind: infer K } ? K : never,
+            brickKind: part.brickKind,
             targetId: typeof raw.targetId === 'string' ? raw.targetId : null,
             grid: { x: raw.grid.x, y: raw.grid.y, z: raw.grid.z },
             rotation: raw.rotation as 0 | 90 | 180 | 270,
@@ -541,6 +561,7 @@ export class PlotRoom implements DurableObject {
           publicId: body.publicId,
           pairKeyHash: body.pairKeyHash,
           creatorNickname: nickCheck.value,
+          ...(typeof body.picturePlan === 'string' ? { picturePlan: body.picturePlan } : {}),
           ...(title && title.length > 0 ? { title } : {}),
           isSoloDemo: false,
           now,

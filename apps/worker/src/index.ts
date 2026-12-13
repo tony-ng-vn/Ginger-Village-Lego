@@ -1,5 +1,6 @@
 import {
   isAllowedPhotoMimeType,
+  planById,
   isValidReactionKind,
   MAX_SURPRISE_PHOTO_BYTES,
   readPairKey,
@@ -399,7 +400,11 @@ export default {
         }
 
         const now = new Date().toISOString();
-        const key = body.personal === true ? generatePairKey() : null;
+        const plan = body.picturePlan;
+        if (plan !== undefined && (typeof plan !== 'string' || !planById(plan))) {
+          return errorResponse(request, env, 400, 'INVALID_BOOK', 'Choose a house in the album.', { isPrivate: true });
+        }
+        const key = body.personal === true || plan !== undefined ? generatePairKey() : null;
         const plotId = (key ? 'paired_' : '') + generateId();
         const publicId = generateId();
         const pairKey = generatePairKey();
@@ -416,6 +421,7 @@ export default {
             publicId,
             pairKeyHash,
             creatorNickname: nickCheck.value,
+            picturePlan: plan,
             ...(typeof body.title === 'string' && body.title.trim().length > 0
               ? { title: body.title.trim() }
               : {}),

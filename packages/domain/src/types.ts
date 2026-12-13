@@ -236,7 +236,15 @@ export interface ReactionCounts {
   readonly snowSparkles: number;
 }
 
+export interface PictureBook {
+  readonly planId: string;
+  // A move sent before a rewind must not put a discarded piece back.
+  readonly edition: number;
+  readonly readyBy: BuilderSlot | null;
+}
+
 export interface PlotState {
+  readonly pictureBook?: PictureBook;
   // Older rooms predate revisions. A claim or a note edit need not create a replay event.
   readonly revision?: number;
   readonly plotId: string;
@@ -278,6 +286,7 @@ export interface StageProgressSummary {
 }
 
 export interface BuilderPlotView {
+  readonly pictureBook?: PictureBook;
   readonly revision?: number;
   readonly plotId: string;
   readonly publicId: string;
@@ -304,6 +313,7 @@ export interface BuilderPlotView {
 }
 
 export interface PublicHouse {
+  readonly picturePlan?: string;
   readonly publicId: string;
   readonly title: string;
   readonly creatorsLabel?: string;
@@ -318,6 +328,10 @@ export interface PublicHouse {
 }
 
 export type DomainErrorCode =
+  | 'INVALID_BOOK'
+  | 'BOOK_CHANGED'
+  | 'FINISH_NOT_READY'
+  | 'UNSUPPORTED_BRICK'
   | 'INVALID_BRICK_KIND'
   | 'INVALID_COLOR_VARIANT'
   | 'INVALID_ROTATION'
