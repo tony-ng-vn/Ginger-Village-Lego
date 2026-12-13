@@ -13,6 +13,8 @@ Both builders get credit when they see the completed house.
 Each browser keeps its own map.
 The [illustrated catalog](docs/house-plans.md) lists the models, their inspirations, and how to restore your progress.
 
+See the [performance scorecard](docs/performance-scorecard.md) for paired browser runs, network costs, missed pickups and the waits that still need work.
+
 ## How to play
 
 Open [Gingerbread Village](https://gingerbread-village-omega.vercel.app) in a browser and choose **Start a house**.

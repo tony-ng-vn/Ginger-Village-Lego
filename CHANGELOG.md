@@ -23,6 +23,17 @@
 
 ---
 
+## v0.35.2
+
+2026-12-12
+
+**Performance**
+
+- Compare the same game across two revisions and see per-run traffic, waits over 20 ms and missed partner gestures in the [performance scorecard](docs/performance-scorecard.md).
+- Test two touchscreens together with the same pickup and drag controls players use.
+
+---
+
 ## v0.35.1
 
 2026-12-12
