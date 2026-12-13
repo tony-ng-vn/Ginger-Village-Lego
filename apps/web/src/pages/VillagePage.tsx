@@ -163,7 +163,8 @@ export function VillagePage({
       const sample = SEEDED_SAMPLE_HOUSES.findIndex(h => h.publicId === focusedHouse.publicId);
       const index = sample >= 0 ? sample : districts.indexOf(districtFor(publicPlan(focusedHouse)));
       setWelcome(last => ({ house: focusedHouse.publicId, index, ring: (last?.ring ?? 0) + 1 }));
-      showToast('Ding-dong! A ' + visitors[index] + ' answers the bell.');
+      const neighbor = visitors[index];
+      showToast('Ding-dong! ' + (neighbor === 'owl' ? 'An ' : 'A ') + neighbor + ' answers the bell.');
     } else {
       cozyAudio.playSnowSparkles();
       addBurst({ kind: 'sparkle', position: [position[0], 4.8, position[2] + 1.5] });

@@ -40,7 +40,7 @@ it('walks past the first page, retries a failed crossing and keeps the return pa
 });
 
 it('keeps the confirmed count when a ring is refused and accepts a later retry', async () => {
-  const house = { ...SEEDED_SAMPLE_HOUSES[0]!, title: 'Cocoa Hall', isSeededSample: false };
+  const house = { ...SEEDED_SAMPLE_HOUSES[0]!, publicId: 'teahouse', title: 'Cocoa Hall', isSeededSample: false, picturePlan: 'tea' };
   let attempts = 0;
   vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => {
     if (init.method !== 'POST') return Response.json({ houses: [house], nextCursor: null });
@@ -56,6 +56,7 @@ it('keeps the confirmed count when a ring is refused and accepts a later retry',
   await waitFor(() => expect(bell.hasAttribute('disabled')).toBe(false));
   fireEvent.click(bell);
   await screen.findByText('51');
+  await screen.findByText('Ding-dong! An owl answers the bell.');
   expect(screen.getByTestId('sparkles-count').textContent).toBe('23');
   expect(attempts).toBe(2);
 });

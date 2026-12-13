@@ -423,7 +423,6 @@ class CozyAudioEngine {
     });
   }
 
-  /** Classic warm two-tone holiday Doorbell chime */
   public playTrainWhistle(): void {
     const ctx = this.ensureContext();
     if (ctx?.state !== 'running') return;
@@ -450,6 +449,7 @@ class CozyAudioEngine {
     }
   }
 
+  /** Classic warm two-tone holiday doorbell chime. */
   public playDoorbell(): void {
     this.playTone(midiToHz(76), 0.38, 'sine', 0.09, 0);
     this.playTone(midiToHz(88), 0.28, 'triangle', 0.03, 0);
