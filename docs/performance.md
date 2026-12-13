@@ -463,3 +463,38 @@ The script samples centers and can miss contact between outside edges.
 The sweep starts each trip with the loose piece already lifted and both builders departing together.
 It does not measure human timing, network delay or graphics performance.
 On the same Mac as the browser benchmarks the planner took .0784 ms at the median, .1118 ms at the 95th percentile and 1.83 ms at the slowest sample.
+
+## Frame gaps when the cottage lights up
+
+In both baseline runs each builder saw three long tasks after pickup.
+They fell on pages 19, 91 and 115, when the fireplace, heart window and doorstep lit up.
+Changing the number of lights made Three link new programs for materials across the table.
+The game now keeps the lighting layout stable, skips direct lighting from dark lamps and prepares materials before the player needs them.
+
+Use the current benchmark driver with production builds of `e2b2ffb` and `26af0f5`.
+Run this command from the new checkout after building both as described above.
+
+```sh
+node bench/pair.mjs ../ginger-before ../ginger-after bench-results/lights 2 hosted build 115
+```
+
+Chrome 158 on an Apple M4 Pro ran the old, new, new and old builds in that order with Node 26.6.0.
+The table gives medians of two complete sessions per revision.
+The largest gap is the maximum interval between drawing callbacks in each run, measured from the first pickup on each screen.
+The touch layout ran on the same Mac.
+
+| Measurement | Laptop before | Laptop after | Touch before | Touch after |
+| --- | ---: | ---: | ---: | ---: |
+| Largest gap in ms | 178.7 | 20.6 | 179.9 | 24.75 |
+| 95th percentile gap in ms | 17.4 | 17.4 | 17.4 | 17.3 |
+| Program links after pickup | 333.5 | 45.5 | 334 | 46 |
+| Long tasks after pickup | 3 | 0 | 3 | 0 |
+
+`links` counts WebGL program link calls throughout the visit, including the cover if present.
+`linksAfterPickup` excludes setup.
+`longTasksAfterPickup` counts browser long tasks starting after pickup and is omitted when the browser cannot observe them.
+All four sessions saved 230 pieces, reached the finale on both screens and recorded a frame for each of 230 hand signals.
+The largest gaps fell by 88.5% and 86.2%.
+The median ordinary turn took 21.5 ms compared with 21.2 ms before, and total traffic changed by just 0.1%.
+These measurements show fewer visible interruptions at lighting changes.
+They do not establish faster typical turns, lower network latency or performance on a physical phone.
