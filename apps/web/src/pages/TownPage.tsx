@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { StartHouseModal } from '../components/StartHouseModal';
-import { districts, townStatus } from '../lib/album';
+import { deliveries, districts, townStatus } from '../lib/album';
 import { cozyAudio } from '../lib/audio';
 import { housePlans, type HousePlan } from '../lib/housePlans';
 import { TownScene } from '../three/TownScene';
@@ -25,6 +25,8 @@ export function TownPage(props: TownProps) {
 }
 
 function Town({ onCreate, muted, toggleMute }: TownProps) {
+  const [gifts, setGifts] = useState(deliveries);
+  const count = gifts.filter(Boolean).length;
   const [town, setTown] = useState(townStatus);
   const [choice, setChoice] = useState<HousePlan>();
   const [starting, setStarting] = useState<HousePlan>();
@@ -38,7 +40,7 @@ function Town({ onCreate, muted, toggleMute }: TownProps) {
   useEffect(() => {
     const old = document.title;
     document.title = 'Our town | Gingerbread Village';
-    const reload = () => setTown(townStatus());
+    const reload = () => { setTown(townStatus()); setGifts(deliveries()); };
     const hide = () => { if (document.hidden) setBeat(-1); };
     window.addEventListener('storage', reload);
     window.addEventListener('pageshow', reload);
@@ -74,13 +76,16 @@ function Town({ onCreate, muted, toggleMute }: TownProps) {
         <section className="town-map" aria-label="Our town">
           <div className="town-snow" role="img"
             aria-label={'Our Christmas tree with ' + visitors.slice(0, level).join(', ') +
+              (count ? '. ' + count + (count === 1 ? ' gift delivered' : ' gifts delivered') : '') +
               (finished ? '. Built here: ' + homes.map(i => housePlans[i]!.name).join(', ') : '')}>
-            <TownScene homes={homes} next={selected && housePlans.indexOf(selected)}
+            <TownScene gifts={gifts} homes={homes} next={selected && housePlans.indexOf(selected)}
               level={level} playing={homes[beat]} />
           </div>
           <div className="town-song">
             <span>{finished} of {entries.length} homes</span>
-            <a href="/village?town&railway">Play railway</a>
+            <a href="/village?town&railway" aria-label="Play railway">
+              Play railway{count > 0 && ' ' + count + '/' + gifts.length}
+            </a>
             {finished > 0 && <button type="button" onClick={() => {
               if (playing) setBeat(-1);
               else {

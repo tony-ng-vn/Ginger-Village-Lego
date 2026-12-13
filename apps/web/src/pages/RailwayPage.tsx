@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Check, Gift, Lightbulb, RotateCcw, TrainFront, Volume2, VolumeX } from 'lucide-react';
 import { CanvasErrorBoundary } from '../components/CanvasErrorBoundary';
-import { districts } from '../lib/album';
+import { deliveries, districts, recordDelivery } from '../lib/album';
 import { cozyAudio } from '../lib/audio';
 import { connections, nextTurn, route, stations, type Station } from '../lib/railway';
 import { useReducedMotion } from '../lib/useReducedMotion';
@@ -9,13 +9,7 @@ import { RailwayScene, boardAspect, tileRect, type Phase } from '../three/Railwa
 import { visitors } from '../three/WinterVisitor';
 import '../styles/railway.css';
 
-const key = (i: number) => 'ginger:rail:v1:' + i;
 const sides = ['north', 'east', 'south', 'west'];
-function tickets() {
-  return stations.map((_, i) => {
-    try { return localStorage.getItem(key(i)) === '1'; } catch { return false; }
-  });
-}
 
 // Keep the controls and puzzle available on devices that cannot start WebGL.
 function PaperMap({ stop, turns, visited, phase, arrive }: {
@@ -36,7 +30,7 @@ function PaperMap({ stop, turns, visited, phase, arrive }: {
 }
 
 export default function RailwayPage({ muted, toggleMute }: { muted: boolean; toggleMute: () => void }) {
-  const [done, setDone] = useState(tickets);
+  const [done, setDone] = useState(deliveries);
   const [level, setLevel] = useState(() => Math.max(0, done.indexOf(false)));
   const [trip, setTrip] = useState(0);
   useEffect(() => {
@@ -45,7 +39,7 @@ export default function RailwayPage({ muted, toggleMute }: { muted: boolean; tog
     return () => { document.title = previous; cozyAudio.silence(); };
   }, []);
   const complete = useCallback(() => {
-    try { localStorage.setItem(key(level), '1'); } catch { /* This visit still counts. */ }
+    recordDelivery(level);
     setDone(prev => prev.map((value, i) => i === level || value));
   }, [level]);
   const stop = stations[level]!;
@@ -84,10 +78,12 @@ export default function RailwayPage({ muted, toggleMute }: { muted: boolean; tog
   const scene = { stop, turns, visited, phase, arrive };
   const fallback = <PaperMap {...scene} />;
   const animal = visitors[level]!;
-  const status = delivered ? 'The ' + animal + ' got a present!' :
+  const marker = hint === undefined ? undefined : stop.tiles[hint];
+  const status = delivered ? 'The ' + animal + ' got a present!' + (done.every(Boolean) ? ' All eight are home.' : '') :
     riding ? 'Next stop, ' + districts[level]!.name + '!' :
     arrived ? 'The tracks join up. All aboard!' :
-    hint === undefined ? 'Join the gold track to the ' + animal + '.' : 'Turn the marked track to join the rails.';
+    !marker ? 'Join the gold track to the ' + animal + '.' : level === 0 ? 'Turn the marked track to join the rails.' :
+    'Turn row ' + (marker.z + 1) + ', column ' + (marker.x + 1) + ' clockwise.';
   useEffect(() => { if (still && riding) arrive(); }, [still, riding, arrive]);
   const go = (i: number) => {
     const target = stations[i]!;
@@ -153,7 +149,7 @@ export default function RailwayPage({ muted, toggleMute }: { muted: boolean; tog
           else if (riding) arrive();
           else {
             cozyAudio.unlock();
-            cozyAudio.playDoorbell();
+            cozyAudio.playTrainWhistle();
             setPhase('riding');
           }
         }}>
@@ -163,7 +159,8 @@ export default function RailwayPage({ muted, toggleMute }: { muted: boolean; tog
         {phase === 'building' && <button disabled={arrived} onClick={() => showHint(nextTurn(stop, turns))}>
           <Lightbulb size={18} />Hint
         </button>}
-      </footer>      <div className="rail-stops" role="group" aria-label="Destinations">
+      </footer>
+      <div className="rail-stops" role="group" aria-label="Destinations">
         {districts.map((d, i) => <button key={d.name} onClick={() => go(i)}
           aria-label={d.name + (done[i] ? ', delivered' : '')} title={d.name} disabled={riding || (!done[i] && i > 0 && !done[i - 1])}
           aria-current={level === i ? 'step' : undefined}>

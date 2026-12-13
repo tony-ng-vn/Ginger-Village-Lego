@@ -58,3 +58,15 @@ export function townStatus() {
 export function albumStatus() {
   return townStatus().entries;
 }
+
+// A railway stamp never advances the shared building book or records a room key.
+const stamp = (i: number) => 'ginger:rail:v1:' + i;
+export function deliveries() {
+  return districts.map((_, i) => {
+    try { return localStorage.getItem(stamp(i)) === '1'; } catch { return false; }
+  });
+}
+
+export function recordDelivery(i: number) {
+  try { localStorage.setItem(stamp(i), '1'); } catch { /* The open board keeps its stamps in memory. */ }
+}

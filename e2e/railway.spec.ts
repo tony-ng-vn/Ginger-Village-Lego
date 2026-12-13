@@ -39,7 +39,24 @@ test('a small phone can help the whole town without motion or a second builder',
     await expect(page.getByRole('button', { name: /, delivered/ })).toHaveCount(8);
     await page.getByRole('link', { name: 'Our town' }).tap();
     await expect(page.getByText('0 of 21 homes')).toBeVisible();
+    await expect(page.getByRole('img', { name: /8 gifts delivered/ })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Play railway' })).toContainText('8/8');
   } finally {
     await page.close();
   }
+});
+
+
+test('a returning player keeps the railway playable without WebGL', async ({ page }) => {
+  await page.addInitScript(() => {
+    const get = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string, ...opts: unknown[]) {
+      return kind.includes('webgl') ? null : Reflect.apply(get, this, [kind, ...opts]);
+    } as typeof get;
+  });
+  await page.goto('/village?town&railway');
+  await expect(page.locator('.paper-map')).toBeVisible();
+  await page.locator('[data-hint]').click();
+  await page.getByRole('button', { name: 'Send train' }).click();
+  await expect(page.getByRole('status')).toContainText('got a present');
 });

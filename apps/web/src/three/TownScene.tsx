@@ -50,18 +50,19 @@ function Train({ radius }: { radius: number }) {
 }
 
 interface TownProps {
+  gifts: boolean[];
   homes: number[];
   next?: number;
   level: number;
   playing?: number;
 }
 
-function Island({ homes, next, level, playing }: TownProps) {
+function Island({ gifts, homes, next, level, playing }: TownProps) {
   const { size, camera } = useThree();
   const occupied = useMemo(() => next === undefined ? homes : [...homes, next], [homes, next]);
   const train = homes.includes(housePlans.findIndex(plan => plan.id === 'express'));
   const radius = Math.max(10, ...occupied.map(n => Math.hypot(...lots[n]!) + (train ? 4.4 : 3.3)));
-  const base = useMemo(() => townModel(radius, occupied, train), [radius, occupied, train]);
+  const base = useMemo(() => townModel(radius, occupied, train, gifts), [radius, occupied, train, gifts]);
   useLayoutEffect(() => {
     if (!(camera instanceof OrthographicCamera)) return;
     camera.zoom = Math.min(size.width / (radius * 2 + 2.4), size.height / (radius * 1.24 + 7.4));

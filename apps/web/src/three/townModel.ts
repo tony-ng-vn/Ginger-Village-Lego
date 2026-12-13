@@ -37,7 +37,7 @@ function pine(p: Parts, x: number, z: number, s: number, festive = false) {
   }
 }
 
-export function townModel(radius: number, occupied: readonly number[], train: boolean) {
+export function townModel(radius: number, occupied: readonly number[], train: boolean, gifts: readonly boolean[]) {
   const p = new Parts();
   p.drum('#9c492b', 0, -1.15, 0, radius - .16, 1.5, radius, 80);
   p.drum('#de8239', 0, -1.36, 0, radius, .14, radius, 80);
@@ -71,6 +71,17 @@ export function townModel(radius: number, occupied: readonly number[], train: bo
     p.drum(ink, x, 2.79, 4.1, .467, .34, .052, 6);
     p.ball(snow, x, 2.938, 4.1, .15);
   }
+  // Each delivery adds a wrapped parcel to the front edge of the snow globe.
+  gifts.forEach((delivered, i) => {
+    if (!delivered) return;
+    const a = (i - (gifts.length - 1) / 2) * 1.32 / radius;
+    const x = (radius - .2) * Math.sin(a), z = (radius - .2) * Math.cos(a);
+    const wrap = [red, teal, '#c0527a', '#6c56ab'][i % 4]!;
+    p.block(wrap, x, .42, z, .77, .72, .69);
+    p.block(gold, x, .42, z, .142, .742, .729);
+    p.block(gold, x, .42, z, .8, .742, .142);
+    for (const side of [-1, 1]) p.ball(gold, x + side * .15, .866, z, .186, .083, .1, side * .51);
+  });
   if (!occupied.includes(1)) {
     // The frozen pond becomes the lighthouse site when the first book closes.
     p.ball('#accae1', 4.93, 0, 1.54, 2.26, .106, 1.77);

@@ -44,6 +44,7 @@ describe('pixelTextures, audio, and 3D coordinates', () => {
     cozyAudio.setMuted(true);
     expect(cozyAudio.isMuted()).toBe(true);
     expect(() => cozyAudio.playContact('snap')).not.toThrow();
+    expect(() => cozyAudio.playTrainWhistle()).not.toThrow();
     expect(() => cozyAudio.playDoorbell()).not.toThrow();
     expect(() => cozyAudio.playUnwrapSparkle()).not.toThrow();
     expect(() => cozyAudio.playLightsOnFinale()).not.toThrow();

@@ -424,6 +424,32 @@ class CozyAudioEngine {
   }
 
   /** Classic warm two-tone holiday Doorbell chime */
+  public playTrainWhistle(): void {
+    const ctx = this.ensureContext();
+    if (ctx?.state !== 'running') return;
+    const output = this.output(ctx);
+    // Steam pressure rises into a two-pipe chord, then trails off at the platform.
+    for (const [delay, length] of [[0, .24], [.29, .43]] as const) {
+      const start = ctx.currentTime + delay;
+      const end = start + length;
+      for (const hz of [523.25, 659.25]) {
+        const pipe = ctx.createOscillator();
+        const volume = ctx.createGain();
+        pipe.frequency.setValueAtTime(hz * .91, start);
+        pipe.frequency.exponentialRampToValueAtTime(hz, start + .049);
+        pipe.frequency.setValueAtTime(hz, end - .085);
+        pipe.frequency.exponentialRampToValueAtTime(hz * .94, end);
+        volume.gain.setValueAtTime(0, start);
+        volume.gain.linearRampToValueAtTime(.034, start + .054);
+        volume.gain.linearRampToValueAtTime(.024, end - .084);
+        volume.gain.linearRampToValueAtTime(0, end);
+        pipe.connect(volume).connect(output);
+        pipe.start(start);
+        pipe.stop(end);
+      }
+    }
+  }
+
   public playDoorbell(): void {
     this.playTone(midiToHz(76), 0.38, 'sine', 0.09, 0);
     this.playTone(midiToHz(88), 0.28, 'triangle', 0.03, 0);
