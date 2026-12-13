@@ -82,15 +82,16 @@ export function summary({ settings, pages, rows }) {
       longTasks: stats(p.tasks.map(t => t[1])), heap: stats(p.heap.map(h => h[1])),
     };
   }
-  const { laptop, phone } = pages;
+  const host = settings.phones ? pages.hostPhone : pages.laptop;
+  const { phone } = pages;
   if (settings.scenario === 'idle') result.idle = traffic(rows.filter(r => r.phase === 'idle'));
   if (settings.scenario === 'build') {
     const pick = 'pointerdown:pick-brick';
     const put = 'click:place-brick';
-    const pairs = [[laptop, phone], [phone, laptop]];
-    const last = [laptop, phone].map(p => [...events(p, 'pick').slice(1), ...events(p, 'finish')]);
+    const pairs = [[host, phone], [phone, host]];
+    const last = [host, phone].map(p => [...events(p, 'pick').slice(1), ...events(p, 'finish')]);
     const rightPut = events(phone, put);
-    const start = events(laptop, put).map((t, i) => Math.max(t, rightPut[i]));
+    const start = events(host, put).map((t, i) => Math.max(t, rightPut[i]));
     const pageDelays = start.map((t, i) => Math.max(last[0][i], last[1][i]) - t);
     if (start.length !== settings.steps || rightPut.length !== settings.steps ||
         pairs.some(([p]) => events(p, pick).length !== settings.steps) ||
@@ -100,16 +101,16 @@ export function summary({ settings, pages, rows }) {
     const commands = rows.filter(r => r.group === 'commands');
     const seen = pairs.flatMap(([p, q]) => handSignals(p, q, pick, put));
     result.play = {
-      createMs: round(durations(laptop, 'click:create-plot-submit', 'game')[0]),
+      createMs: round(durations(host, 'click:create-plot-submit', 'game')[0]),
       joinMs: round(durations(phone, 'click:join-claim-btn', 'game')[0]),
-      joinToBothLiveMs: round(Math.max(events(phone, 'live')[0], events(laptop, 'live')[0])
+      joinToBothLiveMs: round(Math.max(events(phone, 'live')[0], events(host, 'live')[0])
         - events(phone, 'click:join-claim-btn')[0]),
       missingHandSignals: 2 * settings.steps - seen.length,
       normalTurns: stats(pageDelays.filter((_, i) => i !== 90 && i !== 114)),
       remoteDrag: settings.drag ? stats(pairs.flatMap(([p, q]) =>
         matchingEvents(p, 'move', 'drag', q).map(({ time, end }) => end - time))) : undefined,
       dragByDevice: settings.drag && settings.mode === 'hosted' ? {
-        mouse: dragTiming(laptop, phone), touch: dragTiming(phone, laptop),
+        [settings.phones ? 'hostTouch' : 'mouse']: dragTiming(host, phone), touch: dragTiming(phone, host),
       } : undefined,
       pickupToLift: stats(pairs.flatMap(([p]) => durations(p, pick, 'end:pick'))),
       pickupToTarget: stats(pairs.flatMap(([p]) => durations(p, pick, 'place'))),

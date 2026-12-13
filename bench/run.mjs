@@ -12,6 +12,8 @@ const [, , output, mode = 'hosted', scenario = 'build', count = '115', engine = 
 const root = process.cwd();
 const socket = mode === 'socket';
 const relay = mode === 'relay';
+const phones = process.env.NBR_PHONES === '1';
+if (phones) assert(scenario !== 'scenes', 'Scenes always include a phone and a laptop');
 const drag = process.env.NBR_DRAG === '1';
 if (drag) assert(scenario === 'build' && engine === 'chrome', 'Dragging needs a Chrome build run');
 const meter = process.env.NBR_STORAGE === '1';
@@ -26,7 +28,7 @@ const laptop = { viewport: { width: 1440, height: 900 } };
 const phone = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true };
 const errors = [];
 const pages = {};
-const settings = { drag, mode, scenario, steps, engine, rtt, platform: platform(), arch: arch(), cpu: cpus()[0]?.model,
+const settings = { ...(phones && { phones }), drag, mode, scenario, steps, engine, rtt, platform: platform(), arch: arch(), cpu: cpus()[0]?.model,
   loadStart: loadavg(), node: process.version, commit: execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim() };
 if (meter) assert(!socket && scenario !== 'scenes', 'Choose a hosted or relay room for the storage meter');
 const table = await serve({ root, socket, rtt, meter });
@@ -56,6 +58,9 @@ async function drawn(page) {
 async function collect(page, name) {
   const metrics = await page.evaluate(readPage);
   assert(metrics.frames.length >= 3 && metrics.size[0] > 250 && !metrics.lost, 'Missing WebGL scene in ' + name);
+  if (phones && scenario === 'build') {
+    assert.deepEqual(metrics.inputs, { touch: steps }, 'Expected a real touch pickup on every page in ' + name);
+  }
   pages[name] = metrics;
   if (process.env.NBR_PICTURES) {
     await page.screenshot({ path: resolve(process.env.NBR_PICTURES, name + '.png') });
@@ -79,21 +84,25 @@ async function scenes() {
 
 // Both gestures go through the browsers' input stacks and the game's hit test.
 async function dragHands(left, right) {
-  const touch = await right.context().newCDPSession(right);
-  const moveFinger = (type, point) => touch.send('Input.dispatchTouchEvent', {
-    type, touchPoints: point ? [{ ...point, id: 0 }] : [],
-  });
+  async function finger(page) {
+    const touch = await page.context().newCDPSession(page);
+    return (type, point) => touch.send('Input.dispatchTouchEvent', {
+      type, touchPoints: point ? [{ ...point, id: 0 }] : [],
+    });
+  }
+  const host = phones && await finger(left);
+  const guest = await finger(right);
   async function center(locator) {
     const rect = await locator.boundingBox();
     assert(rect, 'No active brick');
     return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
   }
   async function move(page) {
-    const mouse = page === left;
+    const moveFinger = page === left ? host : guest;
     const pickup = page.getByTestId('pick-brick');
     const spot = page.getByTestId('place-brick');
     const start = await center(pickup);
-    if (mouse) {
+    if (!moveFinger) {
       await left.mouse.move(start.x, start.y);
       await left.mouse.down();
     } else await moveFinger('touchStart', start);
@@ -101,39 +110,41 @@ async function dragHands(left, right) {
     const goal = await center(spot);
     for (let i = 1; i <= 24; i++) {
       const t = i / 24;
-      const x = start.x + (goal.x - start.x) * t + Math.sin(t * Math.PI) * (mouse ? -110 : 56);
+      const x = start.x + (goal.x - start.x) * t + Math.sin(t * Math.PI) * (moveFinger ? 56 : -110);
       const y = start.y + (goal.y - start.y) * t;
-      if (mouse) await left.mouse.move(x, y);
+      if (!moveFinger) await left.mouse.move(x, y);
       else await moveFinger('touchMove', { x, y });
     }
     // Track the spot if the camera moved with the new page during the drag.
     for (let i = 0; i < 4; i++) {
       const { x, y } = await center(spot);
-      if (mouse) await left.mouse.move(x, y);
+      if (!moveFinger) await left.mouse.move(x, y);
       else await moveFinger('touchMove', { x, y });
       if (await spot.getAttribute('data-aligned') === 'true') return;
       await page.evaluate(() => new Promise(requestAnimationFrame));
     }
-    throw new Error('The piece did not align on ' + (mouse ? 'the laptop' : 'the phone'));
+    throw new Error('The piece did not align on ' + (page === left ? 'the host' : 'the guest'));
   }
   return {
     move,
-    release: () => Promise.all([left.mouse.up(), moveFinger('touchEnd')]),
+    release: () => Promise.all([host ? host('touchEnd') : left.mouse.up(), guest('touchEnd')]),
   };
 }
 
 async function build() {
   table.phase('cover');
-  const left = await open(laptop, table.url);
+  const left = await open(phones ? phone : laptop, table.url);
+  const press = (page, button) => page === left && !phones ? button.click() : button.tap();
+  const hit = (page, id) => press(page, page.getByTestId(id));
   await drawn(left);
   await delay(650);
   table.phase('create');
-  await left.getByTestId('start-house-btn').click();
+  await hit(left, 'start-house-btn');
   await left.getByTestId('create-nickname-input').fill('Ruby');
-  await left.getByTestId('create-plot-submit').click();
+  await hit(left, 'create-plot-submit');
   const invite = await left.getByTestId('pair-link-input').inputValue();
   assert.equal(new URL(invite).origin, table.url);
-  await left.getByRole('button', { name: 'Close' }).click();
+  await press(left, left.getByRole('button', { name: 'Close' }));
   table.phase('join');
   const right = await open(phone, invite);
   await right.getByTestId('join-nickname-input').fill('Mint');
@@ -144,7 +155,6 @@ async function build() {
   await both(drawn);
   await delay(600);
   const hands = drag && await dragHands(left, right);
-  const hit = (page, id) => page === left ? page.getByTestId(id).click() : page.getByTestId(id).tap();
   if (scenario === 'idle') {
     table.phase('idle');
     await delay(steps * 1000);
@@ -170,7 +180,7 @@ async function build() {
   const { plot } = await snapshot.json();
   assert.equal(plot.placedBricks.length, scenario === 'idle' ? 0 : 2 * steps);
   if (steps === 115 && scenario === 'build') assert(plot.lightsOnFinaleTriggered);
-  await Promise.all([collect(left, 'laptop'), collect(right, 'phone')]);
+  await Promise.all([collect(left, phones ? 'hostPhone' : 'laptop'), collect(right, 'phone')]);
 }
 
 try {
