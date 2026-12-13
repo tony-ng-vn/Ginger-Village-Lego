@@ -417,6 +417,7 @@ export function PlotScene({
         paired={paired}
         away={paired && !partnerOnline && !isReplaying ? (viewerSlot === 'A' ? 'B' : 'A') : undefined}
         beforeGarden={view.section <= 3}
+        lightingHeart={Boolean(heart.frame?.joining)}
         isNight={isNight || windowLit}
         finished={view.section === 5}
       />

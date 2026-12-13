@@ -116,7 +116,7 @@ export function LightingRig({ evening, isNight, hearthPosition = null, centerX =
       starsMatRef.current.opacity = Math.max(0, m * 0.92 * twinkle);
     }
 
-    if (hearthRef.current) {
+    if (hearthRef.current && hearthPosition) {
       const t = clock.getElapsedTime();
       const flicker = reduced ? 1 : 1 + Math.sin(t * 11) * 0.1 + Math.cos(t * 17.3) * 0.08;
       hearthRef.current.intensity = THREE.MathUtils.lerp(1.2, 5.2, m) * flicker;
@@ -170,16 +170,15 @@ export function LightingRig({ evening, isNight, hearthPosition = null, centerX =
         color="#c2e6ff"
         intensity={0.45}
       />
-      {hearthPosition && (
-        <pointLight
-          ref={hearthRef}
-          position={hearthPosition}
-          color="#ffaa42"
-          intensity={isNight ? 5 : 1.2}
-          distance={13}
-          decay={1.8}
-        />
-      )}
+      {/* Keep the same lighting program when the fire catches. */}
+      <pointLight
+        ref={hearthRef}
+        position={hearthPosition ?? [0, -20, 0]}
+        color="#ffaa42"
+        intensity={hearthPosition ? (isNight ? 5 : 1.2) : 0}
+        distance={13}
+        decay={1.8}
+      />
       {!evening && <points position={[centerX, 0, 0]} geometry={starGeo} raycast={() => null}>
         <pointsMaterial
           ref={starsMatRef}

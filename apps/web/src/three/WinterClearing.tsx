@@ -25,6 +25,7 @@ export function WinterClearing({
   paired = false,
   away,
   beforeGarden = false,
+  lightingHeart,
   isNight,
 }: {
   footsteps: boolean;
@@ -38,8 +39,10 @@ export function WinterClearing({
   paired?: boolean;
   away?: 'A' | 'B';
   beforeGarden?: boolean;
+  lightingHeart: boolean;
   isNight: boolean;
 }) {
+  const welcome = finished && isNight;
   return (
     <>
       <Snowbanks />
@@ -60,13 +63,12 @@ export function WinterClearing({
         ))}
       </group>
       <pointLight position={[1.2, 5.25, 8.75]} color="#ffb674" intensity={isNight ? 44 : 26} distance={14} />
-      {finished && isNight && (
-        <>
-          <pointLight position={[0, 2.3, 6.9]} color="#ffa144" intensity={15} distance={7.5} />
-          <WindowGlow clock="doorstep" />
-          <directionalLight position={[5, 7, 5]} color="#ffdeb0" intensity={0.57} />
-        </>
-      )}
+      <pointLight position={[0, 2.3, 6.9]} color="#ffa144" intensity={welcome ? 15 : 0} distance={7.5} />
+      <directionalLight position={[5, 7, 5]} color="#ffdeb0" intensity={welcome ? .57 : 0} />
+      {welcome && <WindowGlow clock="doorstep" />}
+      {/* The heart and the doorstep each supply the same moving light.
+          Reserve its slot between scenes to avoid recompiling every material. */}
+      {!welcome && !lightingHeart && <pointLight position={[0, -20, 0]} intensity={0} distance={1} />}
       {(['A', 'B'] as const).map(slot => (slot === 'A' || paired) && (
         <CookieBuilder key={slot} paired={paired && !away} away={away === slot} track={tracks[slot]}
           reaction={reactions.find(e => e.actorSlot === slot)}
