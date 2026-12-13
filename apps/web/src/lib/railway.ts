@@ -1,6 +1,11 @@
 // Directions run clockwise from north. One tile spans one unit in the scene.
-const dx = [0, 1, 0, -1];
-const dz = [-1, 0, 1, 0];
+export const directions = [
+  { name: 'north', key: 'ArrowUp', x: 0, z: -1 },
+  { name: 'east', key: 'ArrowRight', x: 1, z: 0 },
+  { name: 'south', key: 'ArrowDown', x: 0, z: 1 },
+  { name: 'west', key: 'ArrowLeft', x: -1, z: 0 },
+] as const;
+export const arrow = (key: string) => directions.find(d => d.key === key);
 const opposite = (side: number) => (side + 2) % 4;
 
 export interface RailTile {
@@ -24,8 +29,8 @@ export function station(path: string, scramble: string) {
     const turn = (answer + Number(scramble[id] ?? 0)) % (bend ? 4 : 2);
     tiles.push({ id, x, z, bend, turn, answer });
     cells.set(z * 5 + x, id);
-    x += dx[to]!;
-    z += dz[to]!;
+    x += directions[to]!.x;
+    z += directions[to]!.z;
     from = opposite(to);
   }
   return { tiles, cells, start: 3, end: z };
@@ -59,8 +64,8 @@ export function route(stop: Station, turns: number[]) {
     if (from !== a && from !== b) break;
     visited.push(id);
     const to = from === a ? b : a;
-    x += dx[to]!;
-    z += dz[to]!;
+    x += directions[to]!.x;
+    z += directions[to]!.z;
     from = opposite(to);
   }
   return { visited, arrived: x === 5 && z === stop.end };

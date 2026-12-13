@@ -1,4 +1,4 @@
-import { Parts, cream, snow, red, gold, teal, ink, wood, mint, tau } from './plans/parts';
+import { Parts, snow, red, gold, teal, ink, wood, mint, tau } from './plans/parts';
 
 // Start on either side of the tree. Leave room at the front for the animals.
 export const lots: [number, number][] = [

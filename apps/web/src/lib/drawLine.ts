@@ -1,8 +1,8 @@
-import { station } from './railway';
+import { directions, station } from './railway';
 
 // Cell numbers read left to right. The platforms meet rows four and two.
 export const departure = 15, destination = 9;
-const offsets = [-5, 1, 5, -1];
+const offsets = directions.map(d => d.z * 5 + d.x);
 
 function neighbors(cell: number) {
   const row = Math.floor(cell / 5);

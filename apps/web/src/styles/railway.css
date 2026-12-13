@@ -160,40 +160,6 @@
 }
 .rail-stops button:enabled span { color: #fff3cd; background: #176255; border-color: #e8e4ba; }
 .rail-stops button[aria-current] span { background: #ffcf75; color: #642d1b; outline: 2px solid #ffdb98; outline-offset: 2px; }
-@media (max-width: 465px) {
-  .railway nav a, .rail-controls button:not(.rail-go) { font-size: .84rem; gap: 3px; }
-  .railway nav span { font-size: .88rem; }
-  .rail-board { margin-block: clamp(8px, 4svh, 42px); }
-  .rail-controls { gap: 6px; }
-}
-@media (max-height: 675px) {
-  .rail-board { margin-block: 0; }
-  .rail-controls { margin: 0 auto 7px; }
-  .rail-destination h1 { font-size: 1.6rem; }
-}
-
-@media (orientation: landscape) and (max-height: 540px) {
-  .railway { padding-block: 0; }
-  .railway nav { position: absolute; right: 0; width: 44%; padding-inline: 1.3vw; }
-  .railway nav span { display: none; }
-  .railway nav button { grid-column: 3; }
-  .rail-table { grid-template-columns: 56% 44%; align-items: center; padding-top: 35px; }
-  .rail-board {
-    grid-column: 1;
-    grid-row: 1 / span 3;
-    width: min(56vw, 114svh);
-    margin-top: -35px;
-  }
-  .rail-destination, .rail-controls, .rail-stops { grid-column: 2; }
-  .rail-destination { align-self: end; }
-  .rail-destination div { padding-inline: 10px; font-size: .88rem; }
-  .rail-controls { gap: 0; margin: 0; }
-  .rail-controls button:not(.rail-go) { flex-direction: column; background: none; border: 0; font-size: .8rem; }
-  .rail-controls .rail-go { min-width: 0; padding: 0 10px; font-size: 1rem; }
-  .rail-stops { align-self: start; }
-  .rail-stops button { width: min(5.25vw, 46px); }
-}
-
 .rail-options { display: flex; gap: 6px; justify-self: end; }
 .rail-options .make-line { width: auto; padding: 0 12px; color: #ffdc94; white-space: nowrap; }
 .line-desk {
@@ -269,12 +235,42 @@
   border: 1px solid #d69a4e;
 }
 .line-tools small { display: block; padding-top: 6px; color: #ffe2a6; }
+
 @media (max-width: 640px) {
   .railway nav > span { display: none; }
   .rail-options { grid-column: 3; }
   .rail-options .make-line { font-size: .86rem; padding-inline: 8px; }
 }
+@media (max-width: 465px) {
+  .railway nav a, .rail-controls button:not(.rail-go) { font-size: .84rem; gap: 3px; }
+  .rail-board { margin-block: clamp(8px, 4svh, 42px); }
+  .rail-controls { gap: 6px; }
+}
+@media (max-height: 675px) {
+  .rail-board { margin-block: 0; }
+  .rail-controls { margin: 0 auto 7px; }
+  .rail-destination h1 { font-size: 1.6rem; }
+}
+
 @media (orientation: landscape) and (max-height: 540px) {
+  .railway { padding-block: 0; }
+  .railway nav { position: absolute; right: 0; width: 44%; padding-inline: 1.3vw; }
+  .railway nav span { display: none; }
+  .rail-table { grid-template-columns: 56% 44%; align-items: center; padding-top: 35px; }
+  .rail-board {
+    grid-column: 1;
+    grid-row: 1 / span 3;
+    width: min(56vw, 114svh);
+    margin-top: -35px;
+  }
+  .rail-destination, .rail-controls, .rail-stops { grid-column: 2; }
+  .rail-destination { align-self: end; }
+  .rail-destination div { padding-inline: 10px; font-size: .88rem; }
+  .rail-controls { gap: 0; margin: 0; }
+  .rail-controls button:not(.rail-go) { flex-direction: column; background: none; border: 0; font-size: .8rem; }
+  .rail-controls .rail-go { min-width: 0; padding: 0 10px; font-size: 1rem; }
+  .rail-stops { align-self: start; }
+  .rail-stops button { width: min(5.25vw, 46px); }
   .rail-options { grid-column: 3; gap: 0; }
   .rail-options .make-line { font-size: .8rem; padding-inline: 6px; }
   .line-desk[open] {

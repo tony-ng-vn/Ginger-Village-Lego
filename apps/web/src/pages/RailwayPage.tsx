@@ -5,13 +5,15 @@ import { lineCode, puzzle } from '../lib/drawLine';
 import { CanvasErrorBoundary } from '../components/CanvasErrorBoundary';
 import { deliveries, districts, recordDelivery } from '../lib/album';
 import { cozyAudio } from '../lib/audio';
-import { connections, nextTurn, route, stations, type Station } from '../lib/railway';
+import { arrow, connections, directions, nextTurn, route, stations, type Station } from '../lib/railway';
 import { useReducedMotion } from '../lib/useReducedMotion';
 import { RailwayScene, boardAspect, tileRect, type Phase } from '../three/RailwayScene';
 import { visitors } from '../three/WinterVisitor';
 import '../styles/railway.css';
 
-const sides = ['north', 'east', 'south', 'west'];
+function selectLine(level: number, custom?: number[]) {
+  return { level, custom, stop: custom ? puzzle(custom) : stations[level]! };
+}
 
 // Keep the controls and puzzle available on devices that cannot start WebGL.
 function PaperMap({ stop, turns, visited, phase, arrive }: {
@@ -33,21 +35,14 @@ function PaperMap({ stop, turns, visited, phase, arrive }: {
 
 export default function RailwayPage({ muted, toggleMute }: { muted: boolean; toggleMute: () => void }) {
   const [done, setDone] = useState(deliveries);
-  const [level, setLevel] = useState(() => Math.max(0, done.indexOf(false)));
+  const [{ level, custom, stop }, setLine] = useState(() => selectLine(Math.max(0, done.indexOf(false))));
   const [editing, setEditing] = useState(false);
-  const [custom, setCustom] = useState<number[]>();
   const [trip, setTrip] = useState(0);
   useEffect(() => {
     const previous = document.title;
     document.title = 'Gingerbread Express | Gingerbread Village';
     return () => { document.title = previous; cozyAudio.silence(); };
   }, []);
-  const complete = useCallback(() => {
-    if (custom) return;
-    recordDelivery(level);
-    setDone(prev => prev.map((value, i) => i === level || value));
-  }, [level, custom]);
-  const stop = useMemo(() => custom ? puzzle(custom) : stations[level]!, [custom, level]);
   const still = useReducedMotion();
   const [turns, setTurns] = useState(() => stop.tiles.map(t => t.turn));
   const [phase, setPhase] = useState<Phase>('building');
@@ -60,14 +55,19 @@ export default function RailwayPage({ muted, toggleMute }: { muted: boolean; tog
     if (sent.current >= trip) return;
     sent.current = trip;
     setPhase('delivered');
-    complete();
+    if (!custom) {
+      recordDelivery(level);
+      setDone(prev => prev.map((value, i) => i === level || value));
+    }
     cozyAudio.playUnwrapSparkle();
-  }, [complete, trip]);
+  }, [custom, level, trip]);
   const riding = phase === 'riding';
   const delivered = phase === 'delivered';
-  const showHint = (id: number | undefined) => {
+  const focusTrack = (id: number) => stage.current?.querySelector<HTMLButtonElement>('[data-rail="' + id + '"]')?.focus();
+  const showHint = () => {
+    const id = nextTurn(stop, turns);
     setHint(id);
-    if (id !== undefined) stage.current?.querySelector<HTMLButtonElement>('[data-rail="' + id + '"]')?.focus();
+    if (id !== undefined) focusTrack(id);
   };
   const turn = (id: number) => {
     if (phase !== 'building') return;
@@ -91,13 +91,12 @@ export default function RailwayPage({ muted, toggleMute }: { muted: boolean; tog
     'Turn row ' + (marker.z + 1) + ', column ' + (marker.x + 1) + ' clockwise.';
   useEffect(() => { if (still && riding) arrive(); }, [still, riding, arrive]);
   const go = (i: number, path?: number[]) => {
-    const target = path ? puzzle(path) : stations[i]!;
-    setCustom(path);
+    const line = selectLine(i, path);
+    const start = line.stop.tiles.map(t => t.turn);
+    setLine(line);
     setEditing(false);
-    const start = target.tiles.map(t => t.turn);
     setTurns(start);
-    setHint(!path && i === 0 ? nextTurn(target, start) : undefined);
-    setLevel(i);
+    setHint(!path && i === 0 ? nextTurn(line.stop, start) : undefined);
     setTrip(n => n + 1);
     setPhase('building');
   };
@@ -127,23 +126,21 @@ export default function RailwayPage({ muted, toggleMute }: { muted: boolean; tog
         </CanvasErrorBoundary>
         {phase === 'building' && stop.tiles.map(tile => {
           const { x, z, id } = tile;
-          const ports = connections(tile, turns[id]!).map(direction => sides[direction]).join(' to ');
+          const ports = connections(tile, turns[id]!).map(side => directions[side]!.name).join(' to ');
           return <button type="button" key={id} style={tileRect(x, z)} className="rail-hit" data-rail={id}
             aria-label={'Turn row ' + (z + 1) + ', column ' + (x + 1) + ', ' + ports +
               (visited.includes(id) ? ', connected to train' : '')}
             data-hint={hint === id || undefined} onClick={() => turn(id)}
             onKeyDown={event => {
-              const side = ['ArrowUp', 'ArrowRight', 'ArrowDown', 'ArrowLeft'].indexOf(event.key);
-              if (side < 0) return;
+              const step = arrow(event.key);
+              if (!step) return;
               event.preventDefault();
               for (let n = 1; n < 5; n++) {
-                const col = x + [0, 1, 0, -1][side]! * n;
-                const row = z + [-1, 0, 1, 0][side]! * n;
+                const col = x + step.x * n;
+                const row = z + step.z * n;
                 if (col < 0 || col >= 5 || row < 0 || row >= 5) break;
                 const target = stop.cells.get(row * 5 + col);
-                if (target === undefined) continue;
-                stage.current?.querySelector<HTMLButtonElement>('[data-rail="' + target + '"]')?.focus();
-                break;
+                if (target !== undefined) return focusTrack(target);
               }
             }}>
             {hint === id && <RotateCcw size={19} aria-hidden="true" />}
@@ -171,7 +168,7 @@ export default function RailwayPage({ muted, toggleMute }: { muted: boolean; tog
           {delivered ? <Check size={20} /> : <TrainFront size={20} />}
           {delivered ? custom || level === stations.length - 1 ? 'Ride again' : 'Next stop' : riding ? 'Skip ride' : 'Send train'}
         </button>
-        {phase === 'building' && <button disabled={arrived} onClick={() => showHint(nextTurn(stop, turns))}>
+        {phase === 'building' && <button disabled={arrived} onClick={showHint}>
           <Lightbulb size={18} />Hint
         </button>}
       </footer>

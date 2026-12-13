@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { Check, Copy, Flag, Plus, TrainFront, Undo2, X } from 'lucide-react';
 import { choices, departure, destination, lineCode, readLine, traceLine } from '../lib/drawLine';
+import { arrow } from '../lib/railway';
 import { cozyAudio } from '../lib/audio';
 
 interface DeskProps {
@@ -25,7 +26,7 @@ export function LineDesk({ initial, play, close }: DeskProps) {
   const stroke = useRef<{ id: number; line: number[] }>();
   const code = lineCode(path);
   const open = choices(path);
-  const points = path.map(n => (n % 5 * 20 + 10) + ',' + (Math.floor(n / 5) * 20 + 10)).join(' ');
+  const points = '0,70 ' + path.map(n => (n % 5 * 20 + 10) + ',' + (Math.floor(n / 5) * 20 + 10)).join(' ');
   const change = (line: number[]) => {
     setCopied(false);
     setManual(false);
@@ -66,19 +67,18 @@ export function LineDesk({ initial, play, close }: DeskProps) {
       onPointerDown={draw} onPointerMove={draw} onPointerUp={draw}
       onLostPointerCapture={event => { if (stroke.current?.id === event.pointerId) stroke.current = undefined; }}
       onKeyDown={event => {
-        if (!['ArrowUp', 'ArrowRight', 'ArrowDown', 'ArrowLeft'].includes(event.key)) return;
+        const step = arrow(event.key);
+        if (!step) return;
         event.preventDefault();
         event.currentTarget.focus();
         const head = path.at(-1)!;
-        const x = head % 5 + (event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0);
-        const y = Math.floor(head / 5) + (event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0);
-        const line = traceLine(path, x, y);
+        const line = traceLine(path, head % 5 + step.x, Math.floor(head / 5) + step.z);
         if (line !== path) change(line);
       }}>
       <svg viewBox="0 0 100 100" aria-hidden="true">
-        <polyline points={'0,70 ' + points} stroke="#513324" strokeWidth="5" />
-        <polyline points={'0,70 ' + points} stroke="#ffe9b8" strokeWidth="3" />
-        <polyline points={'0,70 ' + points} stroke="#7d3e25" strokeWidth="2.5" strokeDasharray=".9 2" />
+        <polyline points={points} stroke="#513324" strokeWidth="5" />
+        <polyline points={points} stroke="#ffe9b8" strokeWidth="3" />
+        <polyline points={points} stroke="#7d3e25" strokeWidth="2.5" strokeDasharray=".9 2" />
       </svg>
       {Array.from({ length: 25 }, (_, cell) => {
         const index = path.indexOf(cell);
