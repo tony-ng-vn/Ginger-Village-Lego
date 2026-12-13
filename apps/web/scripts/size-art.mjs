@@ -35,7 +35,37 @@ function size(source, name, width, height, quality) {
   throw new Error('Check ' + source + ' at ' + width + 'px');
 }
 
+// Generate the AVIF choices directly from the original art. Chaining lossy
+// conversions through the smaller WebP fallback blurs the lettering.
+function illustration(name, width, height, quality) {
+  const path = resolve(web, 'src/assets', name);
+  const original = path + '.webp';
+  const target = path + (width ? '-' + width : '') + '.avif';
+  const reference = join(work, 'reference.png');
+  const encoded = join(work, 'encoded.avif');
+  const decoded = join(work, 'decoded.png');
+  run('dwebp', original, ...(width ? ['-resize', width, height] : []), '-o', reference);
+  run('avifenc', '-j', 1, '-s', 4, '-y', 444, '-q', quality, reference, encoded);
+  run('avifdec', encoded, decoded);
+  const score = Number(run('ssimulacra2', reference, decoded).trim());
+  if (!(score >= 85)) throw new Error('Check ' + target + ' before changing its quality');
+  copyFileSync(encoded, target);
+  console.log(name, width, statSync(target).size, score.toFixed(2));
+}
+
 try {
+  for (const [name, w, h, q] of [
+    ['icing-title', 640, 273, 70],
+    ['icing-title', 768, 327, 70],
+    ['icing-title', 1120, 477, 67],
+    ['icing-title', 0, 0, 70],
+    ['builders', 240, 160, 67],
+    ['builders', 450, 300, 67],
+    ['builders', 0, 0, 67],
+    ['first-light', 480, 320, 82],
+  ]) {
+    illustration(name, w, h, q);
+  }
   for (const [name, w, h, q] of [
     ['builders', 450, 300, 87],
     ['first-light', 768, 512, 92],

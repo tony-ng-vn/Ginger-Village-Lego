@@ -1,10 +1,16 @@
 import { useState } from 'react';
 import { OpeningScene } from '../three/OpeningScene';
+import titleCompactAvif from '../assets/icing-title-640.avif';
+import titleSmallAvif from '../assets/icing-title-768.avif';
+import titleMediumAvif from '../assets/icing-title-1120.avif';
+import titleAvif from '../assets/icing-title.avif';
 import titleArt from '../assets/icing-title.webp';
 import titleSmall from '../assets/icing-title-768.webp';
 import titleMedium from '../assets/icing-title-1120.webp';
 import { StartHouseModal } from '../components/StartHouseModal';
 import '../styles/opening.css';
+
+const titleSizes = '(min-aspect-ratio: 28/25) min(41vw, 76svh), min(88vw, 43svh)';
 
 export function ClearingPage({ onCreate, onResume }: {
   onResume?: () => void;
@@ -19,14 +25,20 @@ export function ClearingPage({ onCreate, onResume }: {
       <div className="cover-page">
         <header>
           <h1>
-            <img
-              sizes="(min-aspect-ratio: 28/25) min(41vw, 76svh), min(88vw, 43svh)"
-              srcSet={`${titleSmall} 768w, ${titleMedium} 1120w, ${titleArt} 1400w`}
-              src={titleArt}
-              alt="Gingerbread Village"
-              width="1400"
-              height="596"
-            />
+            <picture>
+              <source type="image/avif" sizes={titleSizes}
+                srcSet={`${titleCompactAvif} 640w, ${titleSmallAvif} 768w, ${titleMediumAvif} 1120w, ${titleAvif} 1400w`} />
+              {/* A detached img with srcSet downloads the fallback in WebKit
+                  before React can attach it to this picture. */}
+              <source type="image/webp" sizes={titleSizes}
+                srcSet={`${titleSmall} 768w, ${titleMedium} 1120w, ${titleArt} 1400w`} />
+              <img
+                src={typeof HTMLPictureElement === 'undefined' ? titleArt : undefined}
+                alt="Gingerbread Village"
+                width="1400"
+                height="596"
+              />
+            </picture>
           </h1>
           <p>Build a home together</p>
         </header>
