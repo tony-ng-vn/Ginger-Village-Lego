@@ -1,4 +1,4 @@
-import { Suspense, useLayoutEffect, useMemo, useRef } from 'react';
+import { Suspense, useLayoutEffect, useEffect, useMemo, useRef } from 'react';
 import { Canvas, useFrame, useLoader, useThree } from '@react-three/fiber';
 import { AdditiveBlending, OrthographicCamera, SRGBColorSpace, TextureLoader, type Group } from 'three';
 import { CanvasErrorBoundary } from '../components/CanvasErrorBoundary';
@@ -63,6 +63,7 @@ function Island({ gifts, homes, next, level, playing }: TownProps) {
   const train = homes.includes(housePlans.findIndex(plan => plan.id === 'express'));
   const radius = Math.max(10, ...occupied.map(n => Math.hypot(...lots[n]!) + (train ? 4.4 : 3.3)));
   const base = useMemo(() => townModel(radius, occupied, train, gifts), [radius, occupied, train, gifts]);
+  useEffect(() => () => base.dispose(), [base]);
   useLayoutEffect(() => {
     if (!(camera instanceof OrthographicCamera)) return;
     camera.zoom = Math.min(size.width / (radius * 2 + 2.4), size.height / (radius * 1.24 + 7.4));

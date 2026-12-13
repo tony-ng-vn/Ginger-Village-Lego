@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef } from 'react';
+import { useLayoutEffect, useEffect, useMemo, useRef } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { AdditiveBlending, MathUtils, OrthographicCamera, type Group, type Mesh } from 'three';
 import { journey, railPose, type RailTile, type Station } from '../lib/railway';
@@ -144,6 +144,7 @@ function Train({ stop, visited, phase, wide, arrive }: Props) {
 function Table(props: Props) {
   const { stop, turns, level, visited } = props;
   const base = useMemo(() => landscape(stop.cells, level), [stop, level]);
+  useEffect(() => () => base.dispose(), [base]);
   return <>
     <hemisphereLight args={['#9cbfff', '#e2b3c4', 1.05]} />
     <directionalLight position={[-4, 7, 4]} intensity={1.76} color="#ffe2bd" castShadow

@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import type { Group } from 'three';
 import { useReducedMotion } from '../lib/useReducedMotion';
@@ -62,6 +62,10 @@ function makeVisitor(index: number) {
 
 export function WinterVisitor({ index }: { index: number }) {
   const model = useMemo(() => makeVisitor(index), [index]);
+  useEffect(() => () => {
+    model.head.dispose();
+    model.body.dispose();
+  }, [model]);
   const root = useRef<Group>(null!);
   const face = useRef<Group>(null!);
   const still = useReducedMotion();
