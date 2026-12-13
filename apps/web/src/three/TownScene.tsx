@@ -35,6 +35,7 @@ function Home({ index, lit, sketch }: { index: number; lit: boolean; sketch: boo
 
 function Train({ radius }: { radius: number }) {
   const engine = useMemo(locomotive, []);
+  useEffect(() => () => engine.dispose(), [engine]);
   const pivot = useRef<Group>(null!);
   const still = useReducedMotion();
   useFrame(({ clock }) => {
@@ -58,7 +59,7 @@ interface TownProps {
 }
 
 function Island({ gifts, homes, next, level, playing }: TownProps) {
-  const { size, camera } = useThree();
+  const { size, camera, invalidate } = useThree();
   const occupied = useMemo(() => next === undefined ? homes : [...homes, next], [homes, next]);
   const train = homes.includes(housePlans.findIndex(plan => plan.id === 'express'));
   const radius = Math.max(10, ...occupied.map(n => Math.hypot(...lots[n]!) + (train ? 4.4 : 3.3)));
@@ -69,7 +70,8 @@ function Island({ gifts, homes, next, level, playing }: TownProps) {
     camera.zoom = Math.min(size.width / (radius * 2 + 2.4), size.height / (radius * 1.24 + 7.4));
     camera.lookAt(0, 1.14, 0);
     camera.updateProjectionMatrix();
-  }, [camera, size, radius]);
+    invalidate();
+  }, [camera, size, radius, invalidate]);
   return (
     <>
       <hemisphereLight args={['#f2f2ff', '#e3bcff', 1.69]} />

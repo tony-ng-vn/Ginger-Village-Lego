@@ -282,3 +282,15 @@
   .line-heading { padding-right: 18px; }
   .line-heading h2 { font-size: 1.4rem; }
 }
+
+@media (orientation: landscape) and (max-height: 540px) and (max-width: 620px) {
+  .railway nav { display: flex; justify-content: space-between; }
+  .rail-options .make-line { font-size: 0; gap: 0; width: 44px; }
+  .railway nav a { font-size: .84rem; gap: 3px; }
+  .rail-destination h1 { font-size: 1.35rem; }
+  .rail-controls button:not(.rail-go) { padding-inline: 4px; }
+}
+@media (orientation: portrait) and (max-height: 520px) {
+  .railway { padding-block: env(safe-area-inset-top) env(safe-area-inset-bottom); }
+  .rail-board { width: min(98vw, (100svh - 225px) * 1.14); }
+}

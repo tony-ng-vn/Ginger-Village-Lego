@@ -1,5 +1,5 @@
 import { useLayoutEffect, useEffect, useMemo, useRef } from 'react';
-import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import { Canvas, useFrame } from '@react-three/fiber';
 import { AdditiveBlending, MathUtils, OrthographicCamera, type Group, type Mesh } from 'three';
 import { journey, railPose, type RailTile, type Station } from '../lib/railway';
 import { cozyAudio } from '../lib/audio';
@@ -62,7 +62,6 @@ function Halo({ x, y, z, size }: { x: number; y: number; z: number; size: number
 }
 
 function Train({ stop, visited, phase, wide, arrive }: Props) {
-  const { camera, size } = useThree();
   const still = useReducedMotion();
   const train = useRef<Group>(null!), wheels = useRef<Group>(null!);
   const present = useRef<Mesh>(null!);
@@ -71,7 +70,8 @@ function Train({ stop, visited, phase, wide, arrive }: Props) {
   const lastNote = useRef(0);
   const close = useRef(0);
   const path = useMemo(() => phase === 'building' ? null : journey(stop, visited), [stop, visited, phase]);
-  useFrame((_, dt) => {
+  // A still board may only get one frame on resize, before React has rendered again.
+  useFrame(({ camera, size }, dt) => {
     if (!(camera instanceof OrthographicCamera)) return;
     const active = phase === 'riding' && !still;
     const duration = (path?.length ?? 0) / 2.4 + .9;

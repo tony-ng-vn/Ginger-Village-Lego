@@ -123,3 +123,40 @@ test('the cover offers a railway trip beside the shared house on small screens',
   await train.click();
   await expect(page.getByRole('heading', { name: 'Hearth Square' })).toBeVisible();
 });
+
+test('rotating a still board fits the same tracks under the buttons as a fresh load', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  await page.goto('/village?town&railway');
+  const canvas = page.locator('.rail-board canvas');
+  await canvas.waitFor();
+  await page.waitForTimeout(600);
+  await page.setViewportSize({ width: 320, height: 480 });
+  await page.waitForTimeout(600);
+  const rotated = await canvas.screenshot();
+  await page.reload();
+  await canvas.waitFor();
+  await page.waitForTimeout(600);
+  const fresh = await canvas.screenshot();
+  // Compare only the board, excluding the surrounding animated sky.
+  const diff = await page.evaluate(async urls => {
+    const pixels = await Promise.all(urls.map(async url => {
+      const image = new Image();
+      image.src = url;
+      await image.decode();
+      const ctx = document.createElement('canvas').getContext('2d')!;
+      ctx.drawImage(image, 0, 0, 64, 64);
+      return ctx.getImageData(0, 0, 64, 64).data;
+    }));
+    let delta = 0;
+    for (let i = 0; i < pixels[0].length; i++) delta += Math.abs(pixels[0][i] - pixels[1][i]);
+    return delta / pixels[0].length;
+  }, [rotated, fresh].map(file => 'data:image/png;base64,' + file.toString('base64')));
+  expect(diff).toBeLessThan(2);
+  for (const [width, height] of [[320, 480], [480, 320], [568, 320], [667, 375]]) {
+    await page.setViewportSize({ width, height });
+    for (const name of ['Mute', 'Make a line', 'Hearth Square']) {
+      await expect(page.getByRole('button', { name, exact: true })).toBeInViewport({ ratio: .99 });
+    }
+  }
+});
