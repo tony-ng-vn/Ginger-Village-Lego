@@ -101,3 +101,25 @@ test('two players can exchange a custom line without spending or awarding town s
     await expect(guest.getByRole('button', { name: /, delivered/ })).toHaveCount(0);
   } finally { await guest.close(); }
 });
+
+test('the cover offers a railway trip beside the shared house on small screens', async ({ page }) => {
+  await page.goto('/');
+  await page.evaluate(() => localStorage.setItem('gingerbread:latest-paired-book', '/plot/' + 'a'.repeat(32)));
+  await page.reload();
+  const train = page.getByRole('link', { name: 'Play railway' });
+  await expect(page.getByTestId('resume-house-btn')).toBeVisible();
+  await expect(train).toBeVisible({ timeout: 2500 });
+  for (const [width, height] of [[320, 568], [568, 320], [704, 390], [820, 1180]]) {
+    await page.setViewportSize({ width, height });
+    const controls = page.locator('footer :is(a, button)');
+    expect(await controls.count()).toBe(5);
+    for (const control of await controls.all()) {
+      const rect = (await control.boundingBox())!;
+      expect(rect.x).toBeGreaterThanOrEqual(0);
+      expect(rect.y + rect.height).toBeLessThanOrEqual(height);
+      expect(rect.x + rect.width).toBeLessThanOrEqual(width);
+    }
+  }
+  await train.click();
+  await expect(page.getByRole('heading', { name: 'Hearth Square' })).toBeVisible();
+});
