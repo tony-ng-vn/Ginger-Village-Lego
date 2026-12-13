@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { StartHouseModal } from '../components/StartHouseModal';
 import { districts, townStatus } from '../lib/album';
 import { cozyAudio } from '../lib/audio';
@@ -8,11 +8,23 @@ import { visitors } from '../three/WinterVisitor';
 import '../styles/plans.css';
 import '../styles/town.css';
 
-export function TownPage({ onCreate, muted, toggleMute }: {
+const Railway = lazy(() => import('./RailwayPage'));
+interface TownProps {
   onCreate: (name: string, title: string, plan: HousePlan) => Promise<void>;
   muted: boolean;
   toggleMute: () => void;
-}) {
+}
+
+export function TownPage(props: TownProps) {
+  if (new URLSearchParams(location.search).has('railway')) {
+    return <Suspense fallback={<main className="album" role="status">Opening the railway...</main>}>
+      <Railway muted={props.muted} toggleMute={props.toggleMute} />
+    </Suspense>;
+  }
+  return <Town {...props} />;
+}
+
+function Town({ onCreate, muted, toggleMute }: TownProps) {
   const [town, setTown] = useState(townStatus);
   const [choice, setChoice] = useState<HousePlan>();
   const [starting, setStarting] = useState<HousePlan>();
@@ -68,6 +80,7 @@ export function TownPage({ onCreate, muted, toggleMute }: {
           </div>
           <div className="town-song">
             <span>{finished} of {entries.length} homes</span>
+            <a href="/village?town&railway">Play railway</a>
             {finished > 0 && <button type="button" onClick={() => {
               if (playing) setBeat(-1);
               else {
