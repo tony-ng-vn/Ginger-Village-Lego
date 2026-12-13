@@ -23,7 +23,7 @@ import {
   postHouseReaction,
 } from '../lib/api';
 import { districtFor, districts } from '../lib/album';
-import { planForRoom } from '../lib/housePlans';
+import { publicPlan } from '../lib/publicModel';
 import { visitors } from '../three/WinterVisitor';
 import { cozyAudio } from '../lib/audio';
 import { CanvasErrorBoundary } from '../components/CanvasErrorBoundary';
@@ -161,7 +161,7 @@ export function VillagePage({
       cozyAudio.playDoorbell();
       addBurst({ kind: 'doorbell', position: [position[0], 2.2, position[2] + 4.0] });
       const sample = SEEDED_SAMPLE_HOUSES.findIndex(h => h.publicId === focusedHouse.publicId);
-      const index = sample >= 0 ? sample : districts.indexOf(districtFor(planForRoom(focusedHouse.placedBricks)));
+      const index = sample >= 0 ? sample : districts.indexOf(districtFor(publicPlan(focusedHouse)));
       setWelcome(last => ({ house: focusedHouse.publicId, index, ring: (last?.ring ?? 0) + 1 }));
       showToast('Ding-dong! A ' + visitors[index] + ' answers the bell.');
     } else {

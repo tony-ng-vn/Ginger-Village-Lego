@@ -3,7 +3,8 @@ import { Canvas } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import type { PublicHouse } from '@gingerbread/domain';
 import { getPixelTexture } from '../lib/pixelTextures';
-import { cottage, displayBricks, planForRoom, landmarkStage } from '../lib/housePlans';
+import { publicModel, publicPlan } from '../lib/publicModel';
+import { cottage } from '../lib/housePlans';
 import { Landmark } from './plans/Landmark';
 import { SettledStuds } from './StudParts';
 import { groupStuds } from './studGroups';
@@ -48,10 +49,11 @@ function SnowyBaseplate({ isFocused, onClick }: { isFocused: boolean; onClick: (
 }
 
 function Cottage({ house, isNight, lifted }: { house: PublicHouse; isNight: boolean; lifted: boolean }) {
-  const plan = planForRoom(house.placedBricks);
-  const progress = useMemo(() => plan === cottage ? 0 : landmarkStage(house.placedBricks), [plan, house.placedBricks]);
-  const { groups, individual } = useMemo(() => groupStuds(displayBricks(plan, house.placedBricks)),
-    [plan, house.placedBricks]);
+  const { placedBricks, picturePlan } = house;
+  const { plan, stage: progress, groups, individual } = useMemo(() => {
+    const model = publicModel({ placedBricks, picturePlan });
+    return { plan: model.plan, stage: model.stage, ...groupStuds(model.bricks) };
+  }, [placedBricks, picturePlan]);
   return (
     <>
       <SettledStuds groups={groups} lifted={lifted} />
@@ -86,7 +88,8 @@ export function VillageScene({
     [safeIndex, offset],
   );
 
-  const tall = planForRoom(houses[safeIndex]?.placedBricks ?? []) !== cottage;
+  const shown = houses[safeIndex];
+  const tall = !!shown && publicPlan(shown) !== cottage;
   const cameraTarget: [number, number, number] = [
     focusedPlacement.position[0],
     tall ? 7.35 : 3.7,
