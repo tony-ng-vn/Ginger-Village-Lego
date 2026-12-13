@@ -401,7 +401,7 @@ Keep the standard run simultaneous so that this delay stays visible.
 
 Compare the production `hosted build 115` run above at 94c5f98 and fe29c37.
 Use `wire.pieces` for illustrations and `bytes` for the entire session.
-Run `pnpm test:e2e images.spec.ts` to block one art download and check the actual color pixels on the page.
+Run `pnpm test:e2e images.spec.ts` to block downloads and check the actual color pixels after a quick turn and a reload.
 
 In a Chrome 158 run on an M4 Pro, two fresh players requested 81 pictures that took 297,561 bytes in a full build.
 After the change they requested the two opening pictures, or 7,760 bytes.
@@ -412,6 +412,8 @@ Both browsers together used 51.2% fewer bytes than the median of three original 
 The book renders upcoming pieces with the actual brick models and the existing WebGL context.
 It reads the pixels asynchronously and keeps up to 36 pictures, just under 9.5 MiB of pixels per tab.
 The game still uses the normal download when someone turns the page before a drawing finishes or when the device cannot read it back.
+The printer includes the open page and updates it when a picture is ready.
+This lets the book recover from a failed download even when the piece appears only once and neither builder moves.
 
 The first attempt reused the table lighting and had 21 to 23 draw intervals over 20 ms on the phone layout.
 Moving those draws into the animation loop still had 18 and 34.
@@ -463,3 +465,40 @@ The script samples centers and can miss contact between outside edges.
 The sweep starts each trip with the loose piece already lifted and both builders departing together.
 It does not measure human timing, network delay or graphics performance.
 On the same Mac as the browser benchmarks the planner took .0784 ms at the median, .1118 ms at the 95th percentile and 1.83 ms at the slowest sample.
+
+## Frame gaps when the cottage lights up
+
+In both baseline runs each builder saw three long tasks after pickup.
+They fell on pages 19, 91 and 115, when the fireplace, heart window and doorstep lit up.
+Changing the number of lights made Three link new programs for materials across the table.
+The game now keeps the lighting layout stable, skips direct lighting from dark lamps and prepares materials before the player needs them.
+
+Use the current benchmark driver with production builds of `e2b2ffb` and `3858939`.
+Run this command from the new checkout after building both as described above.
+
+```sh
+node bench/pair.mjs ../ginger-before ../ginger-after bench-results/lights 2 hosted build 115
+```
+
+Chrome 158 on an Apple M4 Pro ran the old, new, new and old builds in that order with Node 26.6.0.
+The table gives medians of two complete sessions per revision.
+The largest gap is the maximum interval between drawing callbacks in each run, measured from the first pickup on each screen.
+The touch layout ran on the same Mac.
+
+| Measurement | Laptop before | Laptop after | Touch before | Touch after |
+| --- | ---: | ---: | ---: | ---: |
+| Largest gap in ms | 181.75 | 22.85 | 180.85 | 26.85 |
+| 95th percentile gap in ms | 17.4 | 17.25 | 17.35 | 17.65 |
+| Program links after pickup | 333 | 46.5 | 333.5 | 46 |
+| Long tasks after pickup | 3 | 0 | 3 | 0 |
+
+`links` counts WebGL program link calls throughout the visit, including the cover if present.
+`linksAfterPickup` excludes setup.
+`longTasksAfterPickup` counts browser long tasks starting after pickup and is omitted when the browser cannot observe them.
+All four sessions saved 230 pieces, reached the finale on both screens and recorded a frame for each of 230 hand signals.
+The largest gaps fell by 87.4% and 85.2%.
+The median ordinary turn took 21.3 ms compared with 20.65 ms before.
+The automated game took 27.45 seconds compared with 27.12 seconds before.
+The two players transferred 7,760 bytes of piece illustrations in every run, and total traffic changed by less than 0.1%.
+These measurements show fewer visible interruptions at lighting changes.
+They do not establish faster typical turns, lower network latency or performance on a physical phone.

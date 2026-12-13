@@ -24,15 +24,21 @@ async function openHandLink(receive: (message: WsServerMessage) => void) {
     close() {}
   });
   const room = { delay: 0, messages: [] as WsServerMessage[], requests: 0, gestures: [] as Gesture[] };
+  let offered = false;
   vi.stubGlobal('fetch', async (_: string, init: RequestInit) => {
     room.requests++;
     const { hand } = JSON.parse(String(init.body));
+    if (hand?.signal?.data) offered = true;
     if (hand?.gesture) room.gestures.push(hand.gesture);
     if (room.delay && !init.keepalive) await new Promise(resolve => setTimeout(resolve, room.delay));
     return Response.json({ version: 'v', signal: { id: 'partner' }, messages: room.messages });
   });
   const sync = browserSync('house', 'A', 0, receive);
-  await vi.advanceTimersByTimeAsync(1);
+  // Native Web Crypto runs outside the fake clock. The channel can open only
+  // after the room receives the offer, before we count any gesture requests.
+  await vi.waitFor(() => expect(offered).toBe(true), { interval: 5 });
+  await vi.advanceTimersByTimeAsync(0); // Let the offer response finish.
+  room.requests = 0;
   stream.onopen();
   return { sync, stream, room };
 }
@@ -49,7 +55,7 @@ it('sends all five emotes on the hand link during a stalled sync and keeps serve
     stream.onmessage({ data: 'null' });
     room.delay = 1000;
     await vi.advanceTimersByTimeAsync(1);
-    expect(room.requests).toBe(2);
+    expect(room.requests).toBe(1);
     stream.send.mockClear();
 
     const kinds = ['wave', 'sparkle', 'cheer', 'heart', 'cocoa'] as const;
@@ -57,7 +63,7 @@ it('sends all five emotes on the hand link during a stalled sync and keeps serve
     const local = receive.mock.calls.flat().filter(message => message.type === 'emote');
     expect(local.map(message => message.emote)).toEqual(kinds);
     expect(stream.send.mock.calls).toEqual(local.map(({ emoteId, emote }) => [JSON.stringify(['emote', emoteId, emote])]));
-    expect(room.requests).toBe(2);
+    expect(room.requests).toBe(1);
 
     room.delay = 0;
     await vi.advanceTimersByTimeAsync(1050);

@@ -47,6 +47,7 @@ import { Html } from '@react-three/drei';
 import type { ActiveEmote } from './builderReaction';
 import { LightOnSnow } from './LightOnSnow';
 import { BookCamera, WinterClearing } from './WinterClearing';
+import { PrepareGuide } from './PlaceGuide';
 import { LightingRig } from './LightingRig';
 import { Snowfall } from './Snowfall';
 import { BakingJuiceLayer } from './BakingJuice';
@@ -398,6 +399,7 @@ export function PlotScene({
     >
       {mode === 'free_remix' && <Postcard tracks={grips} onReady={onPostcardReady} />}
       {step && <PrintAhead plan={plan} page={step.number} />}
+      {step && <PrepareGuide />}
       <LightingRig evening
         isNight={isNight || windowLit || Boolean(heart.frame?.joining)}
         hearthPosition={hearthLit ? hearthPos : null}
@@ -417,6 +419,7 @@ export function PlotScene({
         paired={paired}
         away={paired && !partnerOnline && !isReplaying ? (viewerSlot === 'A' ? 'B' : 'A') : undefined}
         beforeGarden={view.section <= 3}
+        lightingHeart={Boolean(heart.frame?.joining)}
         isNight={isNight || windowLit}
         finished={view.section === 5}
       />

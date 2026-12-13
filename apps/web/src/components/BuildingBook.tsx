@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import {
   BRICK_CATALOG_BY_KIND,
   type BlueprintTarget,
   type BuilderSlot,
   type getBuildStep,
 } from '@gingerbread/domain';
-import { portrait } from '../three/piecePrints';
+import { portrait, subscribePortrait } from '../three/piecePrints';
 import fullPieces from '../assets/full-pieces.json';
 import type { Hand } from '../three/CarriedBrick';
 import { cottage, type HousePlan } from '../lib/housePlans';
@@ -67,7 +67,8 @@ function Piece({ target }: { target: BlueprintTarget }) {
   const file = `${target.brickKind}_${target.defaultColorVariant}.webp`;
   const medium = fullPieces.includes(file) ? '' : `/pieces/216/${file} 216w, `;
   const current = useRef<HTMLCanvasElement>(null);
-  const tile = portrait(target);
+  // A local drawing can finish after the download fails, even while both players wait.
+  const tile = useSyncExternalStore(subscribePortrait, () => portrait(target));
   useLayoutEffect(() => {
     if (!tile) return;
     current.current?.getContext('2d')?.putImageData(tile, 0, 0);

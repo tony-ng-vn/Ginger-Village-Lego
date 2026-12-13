@@ -64,7 +64,7 @@ async function print(gl: WebGLRenderer, piece: BlueprintTarget, holder: Group, i
 }
 
 export function PrintAhead({ plan, page }: { plan: HousePlan; page: number }) {
-  const gl = useThree(state => state.gl);
+  const getScene = useThree(state => state.get);
   const model = useRef<Group>(null);
   const [piece, setPiece] = useState<BlueprintTarget>();
   const attempted = useRef(new Set<string>());
@@ -75,21 +75,27 @@ export function PrintAhead({ plan, page }: { plan: HousePlan; page: number }) {
   }, []);
   const book = planBook(plan);
 
+  // A fast turn or a fresh visit can open a page before its prints exist.
+  // Keep the pending timer when the same drawing is still needed.
+  const next = piece ? undefined : book.slice(2 * (page - 1), 2 * (page + 5))
+    .find(t => !portrait(t) && !attempted.current.has(printKey(t)));
   useEffect(() => {
-    if (piece) return;
-    const next = book.slice(2 * page, 2 * (page + 5)).find(t => !portrait(t) && !attempted.current.has(printKey(t)));
     if (!next) return;
     const timer = window.setTimeout(() => setPiece(next), 80);
     return () => clearTimeout(timer);
-  }, [book, page, piece]);
+  }, [next]);
 
   useEffect(() => {
     if (!piece || !model.current) return;
+    const { gl, camera, scene } = getScene();
     attempted.current.add(printKey(piece));
     // The book keeps the bundled print if this device cannot read back an offscreen frame.
     const done = () => setPiece(undefined);
     void print(gl, piece, model.current, inks.current).then(done, done);
-  }, [gl, piece]);
+    // The print uses its own tiny shader. Ask the driver to start linking
+    // the same model for the real table while it is still off screen.
+    if (!gl.getContext().isContextLost()) gl.compile(model.current, camera, scene);
+  }, [getScene, piece]);
 
   if (!piece) return null;
   return (

@@ -78,6 +78,10 @@ export function summary({ settings, pages, rows }) {
     result.scenes[name] = {
       fcp: p.fcp, draw: round(p.frames[0][0]), canvas: p.size,
       fps: round(1000 * times.length / sum(times)), frameMs: stats(times),
+      links: p.links?.length,
+      linksAfterPickup: firstPick ? p.links?.filter(time => time >= firstPick).length : undefined,
+      longTasksAfterPickup: firstPick && (p.observesTasks || p.tasks.length)
+        ? p.tasks.filter(([time]) => time >= firstPick).length : undefined,
       calls: stats(frames.map(f => f[2])), triangles: stats(frames.map(f => f[3])),
       longTasks: stats(p.tasks.map(t => t[1])), heap: stats(p.heap.map(h => h[1])),
     };

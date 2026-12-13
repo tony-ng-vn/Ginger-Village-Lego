@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
-import { useFrame } from '@react-three/fiber';
+import { useFrame, useThree } from '@react-three/fiber';
 import {
   CircleGeometry, Color, Float32BufferAttribute, LatheGeometry, MathUtils,
   Matrix4, Vector2, type InstancedMesh, type MeshBasicMaterial, type MeshStandardMaterial,
@@ -61,6 +61,19 @@ function socketRim() {
   return rim.setAttribute('color', colors);
 }
 
+// Keep the guide's material programs alive between pickups. This group is
+// never drawn. Three can link its shaders as the book opens without waiting
+// for their status on the first tap.
+export function PrepareGuide() {
+  const { gl, camera, scene } = useThree();
+  useLayoutEffect(() => {
+    if (!gl.getContext().isContextLost()) gl.compile(scene, camera);
+  }, [gl, camera, scene]);
+  return <group visible={false}>
+    <PlaceGuide w={1} h={1} d={1} />
+  </group>;
+}
+
 export function PlaceGuide({ w, h, d, aligned }: PlaceGuideProps) {
   const still = useReducedMotion();
   const shell = useMemo(() => glazedShell(w, h, d), [w, h, d]);
@@ -105,8 +118,8 @@ export function PlaceGuide({ w, h, d, aligned }: PlaceGuideProps) {
   }, [columns, rows, top, socketScale]);
 
   useFrame((_, delta) => {
-    if (!glaze.current || !icing.current || !mint.current || !seated.current) return;
-    const goal = aligned?.() ? 1 : 0;
+    if (!aligned || !glaze.current || !icing.current || !mint.current || !seated.current) return;
+    const goal = aligned() ? 1 : 0;
     const next = still ? goal : MathUtils.damp(fit.current, goal, 20, Math.min(delta, .05));
     const amount = Math.abs(next - goal) < .002 ? goal : next;
     const showSeats = amount > 0;
