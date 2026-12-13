@@ -63,10 +63,12 @@ export async function listVillageHouses(offset: number, signal: AbortSignal) {
 export async function postHouseReaction(
   publicId: string,
   kind: ReactionKind,
+  signal?: AbortSignal,
 ): Promise<PostHouseReactionResponse> {
   const res = await fetch(`/api/village/houses/${encodeURIComponent(publicId)}/reactions`, {
     method: 'POST',
     headers: jsonHeaders,
+    signal,
     body: JSON.stringify({ kind }),
   });
   return parseResponse<PostHouseReactionResponse>(res);

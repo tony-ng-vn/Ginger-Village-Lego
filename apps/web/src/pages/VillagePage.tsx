@@ -19,7 +19,7 @@ import {
   type ReactionKind,
 } from '@gingerbread/domain';
 import {
-  listVillageHouses, streetSize,
+  ApiClientError, listVillageHouses, streetSize,
   postHouseReaction,
 } from '../lib/api';
 import { cozyAudio } from '../lib/audio';
@@ -53,6 +53,8 @@ export function VillagePage({
   const { bursts, addBurst } = useBursts();
   const toastTimer = useRef<number>();
   const [toast, setToast] = useState<string | null>(null);
+  const reaction = useRef<AbortController | null>(null);
+  const cooldown = useRef<number>();
   const [reacting, setReacting] = useState(false);
 
   const [shot, setShot] = useState<number | null>(null);
@@ -104,6 +106,8 @@ export function VillagePage({
     void load(0, 0);
     return () => {
       request.current?.abort();
+      reaction.current?.abort();
+      window.clearTimeout(cooldown.current);
       window.clearTimeout(toastTimer.current);
       cozyAudio.silence();
     };
@@ -159,34 +163,24 @@ export function VillagePage({
       showToast(`Tossed festive Snow Sparkles over ${focusedHouse.title}!`);
     }
 
-    // Optimistic count bump
-    setHouses((prev) =>
-      prev.map((h) =>
-        h.publicId === focusedHouse.publicId
-          ? {
-              ...h,
-              reactionCounts: {
-                doorbell: h.reactionCounts.doorbell + (kind === 'doorbell' ? 1 : 0),
-                snowSparkles: h.reactionCounts.snowSparkles + (kind === 'snow_sparkles' ? 1 : 0),
-              },
-            }
-          : h,
-      ),
-    );
-
+    // Give immediate local feedback, but only the server can count a visit.
+    const controller = new AbortController();
+    reaction.current = controller;
     try {
-      const updated = await postHouseReaction(focusedHouse.publicId, kind);
-      setHouses((prev) =>
-        prev.map((h) =>
-          h.publicId === updated.publicId
-            ? { ...h, reactionCounts: updated.reactionCounts }
-            : h,
-        ),
-      );
-    } catch {
-      // Offline / sample fallback already updated optimistically
+      const updated = await postHouseReaction(focusedHouse.publicId, kind, controller.signal);
+      if (controller.signal.aborted) return;
+      setHouses(prev => prev.map(h => h.publicId === updated.publicId
+        ? { ...h, reactionCounts: updated.reactionCounts }
+        : h));
+    } catch (error) {
+      if (!controller.signal.aborted) showToast(error instanceof ApiClientError && error.status === 429
+        ? 'Too many reactions. Try again in a little while.'
+        : 'Could not confirm your reaction. Check your connection.');
     } finally {
-      setTimeout(() => setReacting(false), 350);
+      if (!controller.signal.aborted) {
+        reaction.current = null;
+        cooldown.current = window.setTimeout(() => setReacting(false), 350);
+      }
     }
   };
 
@@ -303,6 +297,7 @@ export function VillagePage({
                 type="button"
                 className="btn btn-amber"
                 data-testid="doorbell-btn"
+                disabled={reacting}
                 onClick={() => void handleReaction('doorbell')}
               >
                 <Bell size={15} />
@@ -315,6 +310,7 @@ export function VillagePage({
                 type="button"
                 className="btn btn-cream"
                 data-testid="snow-sparkles-btn"
+                disabled={reacting}
                 onClick={() => void handleReaction('snow_sparkles')}
               >
                 <Sparkles size={15} />
