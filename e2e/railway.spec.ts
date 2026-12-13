@@ -60,3 +60,44 @@ test('a returning player keeps the railway playable without WebGL', async ({ pag
   await page.getByRole('button', { name: 'Send train' }).click();
   await expect(page.getByRole('status')).toContainText('got a present');
 });
+
+test('two players can exchange a custom line without spending or awarding town stamps', async ({ page, browser }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto('/village?town&railway');
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  await button('Make a line').click();
+  const lay = (cell: number) => page.locator('[data-cell="' + cell + '"]').click();
+  await expect(button('Play line')).toBeDisabled();
+  await lay(16);
+  await lay(21);
+  await expect(page.locator('[data-cell="20"]')).toBeDisabled();
+  await button('Undo').click();
+  for (const cell of [17, 12, 7, 8, 9]) await lay(cell);
+  const code = await page.getByLabel('Your line code').inputValue();
+  expect(await page.getByRole('dialog').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  expect(code).toMatch(/^GB-[A-Z0-9]+$/);
+  await button('Play line').click();
+  await expect(page.getByRole('heading', { name: 'Custom line' })).toBeVisible();
+  const guest = await browser.newPage({ reducedMotion: 'reduce' });
+  try {
+    await guest.goto('/village?town&railway');
+    await guest.getByRole('button', { name: 'Make a line' }).click();
+    const enter = guest.getByLabel('Enter a line code');
+    await enter.fill('GB-ZZZ');
+    await enter.press('Enter');
+    await expect(guest.getByRole('alert')).toBeVisible();
+    await enter.fill(code);
+    await enter.press('Enter');
+    await expect(guest.getByRole('heading', { name: 'Custom line' })).toBeVisible();
+    const send = guest.getByRole('button', { name: 'Send train' });
+    for (let i = 0; i < 22 && !await send.isEnabled(); i++) {
+      if (!await guest.locator('[data-hint]').count()) await guest.getByRole('button', { name: 'Hint' }).click();
+      await guest.locator('[data-hint]').click();
+    }
+    await send.click();
+    await expect(guest.getByRole('status')).toContainText('got a present');
+    await guest.getByRole('button', { name: 'Town routes' }).click();
+    await expect(guest.getByRole('heading', { name: 'Hearth Square' })).toBeVisible();
+    await expect(guest.getByRole('button', { name: /, delivered/ })).toHaveCount(0);
+  } finally { await guest.close(); }
+});
