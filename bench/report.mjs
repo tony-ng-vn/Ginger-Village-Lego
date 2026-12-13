@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { readFileSync } from 'node:fs';
 
 const sum = values => values.reduce((a, b) => a + b, 0);
@@ -57,7 +58,7 @@ function dragTiming(sender, receiver) {
   };
 }
 
-function summary({ settings, pages, rows }) {
+export function summary({ settings, pages, rows }) {
   const wire = traffic(rows);
   const direct = sum(Object.values(pages).map(p => p.sent));
   const packets = sum(Object.values(pages).map(p => p.packets ?? 0));
@@ -125,7 +126,9 @@ function summary({ settings, pages, rows }) {
   return result;
 }
 
-for (const path of process.argv.slice(2)) {
-  const result = summary(JSON.parse(readFileSync(path, 'utf8')));
-  console.log(JSON.stringify({ path, ...result }));
+if (fileURLToPath(import.meta.url) === process.argv[1]) {
+  for (const path of process.argv.slice(2)) {
+    const result = summary(JSON.parse(readFileSync(path, 'utf8')));
+    console.log(JSON.stringify({ path, ...result }));
+  }
 }
