@@ -1,4 +1,5 @@
 import { expect, test, type Locator } from '@playwright/test';
+import { buildTogether } from './helpers';
 
 async function artwork(images: Locator) {
   await images.first().waitFor();
@@ -47,7 +48,30 @@ test('a dense phone gets enough pixels to read the icing', async ({ browser }) =
   }
 });
 
-test('the book illustrates a later piece even when its artwork download is unavailable', async ({ browser, request }) => {
+async function expectIllustration(piece: Locator) {
+  const ink = () => piece.evaluate(async el => {
+    if (el instanceof HTMLImageElement) await el.decode().catch(() => {});
+    const paper = document.createElement('canvas');
+    paper.width = 48;
+    paper.height = 40;
+    const context = paper.getContext('2d')!;
+    try {
+      context.drawImage(el as HTMLCanvasElement, 0, 0, paper.width, paper.height);
+    } catch {
+      return 0;
+    }
+    const { data } = context.getImageData(0, 0, paper.width, paper.height);
+    let color = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i + 3]! > 128 && data[i]! > data[i + 2]! + 35) color++;
+    }
+    return color;
+  });
+  await expect.poll(ink, { timeout: 1500 }).toBeGreaterThan(200);
+  expect(await ink()).toBeLessThan(1750);
+}
+
+test('the book draws missing artwork after a fast turn and when resuming a page', async ({ browser, request }) => {
   const { pairKey } = await (await request.post('/api/plots', {
     data: { nickname: 'Ruby' },
   })).json();
@@ -62,36 +86,18 @@ test('the book illustrates a later piece even when its artwork download is unava
     await a.goto(path);
     await a.getByTestId('pick-builder-a-btn').click();
     await expect(a.getByText('Mint live')).toBeVisible();
-    const pair = [a, b];
-    for (let step = 1; step <= 2; step++) {
-      await Promise.all(pair.map(async page => {
-        await expect(page.getByTestId('book-step')).toHaveText('Step ' + step + ' of 115');
-        await page.getByTestId('pick-brick').click();
-        await page.getByTestId('place-brick').click();
-      }));
-    }
+    await buildTogether(a, b, 1, 2);
     await expect(a.getByTestId('book-step')).toHaveText('Step 3 of 115');
     const piece = a.getByTestId('pick-brick').getByRole('img', { name: 'Gingerbread brick 1 x 2' });
-    const ink = await piece.evaluate(async el => {
-      if (el instanceof HTMLImageElement) await el.decode().catch(() => {});
-      const paper = document.createElement('canvas');
-      paper.width = 48;
-      paper.height = 40;
-      const context = paper.getContext('2d')!;
-      try {
-        context.drawImage(el as HTMLCanvasElement, 0, 0, paper.width, paper.height);
-      } catch {
-        return 0;
-      }
-      const { data } = context.getImageData(0, 0, paper.width, paper.height);
-      let color = 0;
-      for (let i = 0; i < data.length; i += 4) {
-        if (data[i + 3]! > 128 && data[i]! > data[i + 2]! + 35) color++;
-      }
-      return color;
-    });
-    expect(ink).toBeGreaterThan(200);
-    expect(ink).toBeLessThan(1750);
+    await expectIllustration(piece);
+
+    // This rug appears only once, so a fresh visit cannot rely on a later page to draw it.
+    await buildTogether(a, b, 3, 16);
+    await expect(a.getByTestId('book-step')).toHaveText('Step 17 of 115');
+    await a.route(/\/pieces\/.*festive_rug_.*\.webp$/, route => route.abort());
+    await a.reload();
+    await expect(a.getByTestId('book-step')).toHaveText('Step 17 of 115');
+    await expectIllustration(a.getByTestId('pick-brick').getByRole('img', { name: 'Checkered Festive Rug' }));
   } finally {
     await a.context().close();
     await b.context().close();

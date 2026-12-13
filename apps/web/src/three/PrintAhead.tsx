@@ -75,13 +75,15 @@ export function PrintAhead({ plan, page }: { plan: HousePlan; page: number }) {
   }, []);
   const book = planBook(plan);
 
+  // A fast turn or a fresh visit can open a page before its prints exist.
+  // Keep the pending timer when the same drawing is still needed.
+  const next = piece ? undefined : book.slice(2 * (page - 1), 2 * (page + 5))
+    .find(t => !portrait(t) && !attempted.current.has(printKey(t)));
   useEffect(() => {
-    if (piece) return;
-    const next = book.slice(2 * page, 2 * (page + 5)).find(t => !portrait(t) && !attempted.current.has(printKey(t)));
     if (!next) return;
     const timer = window.setTimeout(() => setPiece(next), 80);
     return () => clearTimeout(timer);
-  }, [book, page, piece]);
+  }, [next]);
 
   useEffect(() => {
     if (!piece || !model.current) return;
