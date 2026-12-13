@@ -41,8 +41,6 @@ export const ALLOWED_PHOTO_MIME_TYPES = [
 
 export type AllowedPhotoMimeType = (typeof ALLOWED_PHOTO_MIME_TYPES)[number];
 
-export const REACTION_KINDS: readonly ReactionKind[] = ['doorbell', 'snow_sparkles'] as const;
-
 export const EMOTE_KINDS: readonly EmoteKind[] = [
   'wave',
   'sparkle',
@@ -147,11 +145,16 @@ export interface ClaimPlotSlotResponse {
   readonly plot: BuilderPlotView;
 }
 
+// The room assigns a placement's time, even if a legacy client supplies one.
+type Placement = Extract<PlotCommand, { type: 'place_brick' }>;
+
 /** POST /api/plots/:pairKey/commands */
 export interface ExecutePlotCommandRequest {
   readonly slot: BuilderSlot;
-  readonly command: PlotCommand;
+  readonly command: Exclude<PlotCommand, Placement> | Omit<Placement, 'now'>;
   readonly after?: number;
+  readonly revision?: number;
+  readonly seenSeq?: number;
 }
 
 export interface CommandChanges {

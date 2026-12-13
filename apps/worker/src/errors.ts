@@ -1,4 +1,4 @@
-import type { ApiErrorCode, ApiErrorResponse, DomainError, DomainErrorCode } from '@gingerbread/domain';
+import type { ApiErrorCode, ApiErrorResponse, DomainErrorCode } from '@gingerbread/domain';
 import type { Env } from './env.js';
 
 const DEFAULT_ALLOWED_ORIGINS = new Set([
@@ -124,20 +124,4 @@ export function errorResponse(
     isPrivate: options.isPrivate,
     extraHeaders: options.extraHeaders,
   });
-}
-
-export function domainErrorResponse(
-  request: Request,
-  env: Env,
-  error: DomainError,
-  options: { isPrivate?: boolean } = {},
-): Response {
-  return errorResponse(
-    request,
-    env,
-    domainErrorToHttpStatus(error.code),
-    error.code,
-    error.message,
-    options,
-  );
 }
