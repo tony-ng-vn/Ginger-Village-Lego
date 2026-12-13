@@ -1,9 +1,9 @@
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { AdditiveBlending, LatheGeometry, MathUtils, PlaneGeometry, Vector2, type BufferGeometry, type Group } from 'three';
+import { AdditiveBlending, CylinderGeometry, LatheGeometry, MathUtils, PlaneGeometry, Vector2, type BufferGeometry, type Group } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Lantern, glowMap } from './Lanterns';
-import { pawprint } from './welcome';
+import { drift, pawprint } from './welcome';
 import { Fir } from './Fir';
 import { getVillageHousePlacement } from './coords';
 import { biscuit, paint, randomSequence } from './miniatures';
@@ -18,6 +18,8 @@ function treeLine(front: boolean) {
     const x = -11 + (front ? i * 2 : (i % 8) * 2.75) + random() * 1.8;
     const z = front ? 21 + random() * 5 : -19 - Math.floor(i / 8) * 4 - random() * 3;
     const h = (front ? .76 : .87) + random() * (front ? .57 : .85);
+    const trunk = new CylinderGeometry(.11 * h, .17 * h, 1.42 * h, 6);
+    shapes.push(paint(trunk.translate(x, .63 * h, z), '#66352b'));
     const tint = random() > .48 ? '#205256' : '#153b44';
     for (let tier = 0; tier < 4; tier++) {
       const r = (1.55 - tier * .32) * h;
@@ -89,7 +91,7 @@ function powder() {
   const uvs = field.getAttribute('uv');
   for (let i = 0; i < vertices.count; i++) {
     const x = vertices.getX(i), z = vertices.getZ(i);
-    const distance = Math.min(1, Math.max(0, (Math.abs(z) - 15) / 7));
+    const distance = drift(z);
     const billow = .28 * Math.sin(.86 * x + z * .71) + .46 * Math.cos(.57 * x - z * .53);
     const seam = Math.min(1, (11 - Math.abs(x)) / 3);
     const grain = Math.sin(x * 4.5 - z) * Math.cos(z * 3 + x);

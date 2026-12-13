@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
-import { gatePose, pawprint } from '../three/welcome';
+import { getVillageHousePlacement } from '../three/coords';
+import { drift, gatePose, pawprint } from '../three/welcome';
 
 it('follows the snowy tracks, lands outside the gate and leaves the steps clear', () => {
   const start = gatePose(0);
@@ -23,4 +24,16 @@ it('follows the snowy tracks, lands outside the gate and leaves the steps clear'
   expect(gatePose(0, true)).toEqual(end);
   expect(gatePose(.16, true).y).toBeGreaterThan(.4);
   expect(gatePose(3, true)).toEqual(end);
+});
+
+it('keeps the visitor and all nine prints out of snowbanks along the entire bend', () => {
+  for (let i = 0; i < 400; i++) {
+    const { position, yaw } = getVillageHousePlacement(i);
+    for (let step = 0; step <= 8; step++) {
+      const { x, z } = pawprint(step);
+      const worldZ = position[2] + z * Math.cos(yaw) - x * Math.sin(yaw);
+      // Include the next mesh row, since the height is interpolated between rows.
+      if (drift(worldZ + 105 / 96) > 0) throw Error('Drift covers print ' + step + ' at house ' + i);
+    }
+  }
 });

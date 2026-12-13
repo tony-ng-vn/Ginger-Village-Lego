@@ -1,5 +1,11 @@
 import { MathUtils } from 'three';
 
+// The lane bends by 5.5 units. Keep powder flat through the last pawprint
+// on the outside of the bend, including the next row of the ground mesh.
+export function drift(z: number) {
+  return MathUtils.smoothstep(z, 21.5, 27) + MathUtils.smoothstep(-z, 17.5, 23);
+}
+
 function trail(i: number, foot: number) {
   const a = i / 8 * 1.25;
   const x = 4.7 - (4.4 + foot) * Math.cos(a);

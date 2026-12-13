@@ -139,7 +139,10 @@ export function VillageScene({
         return (
           <group key={house.publicId} position={position} rotation={[0, yaw, 0]}>
             <FrontGarden night={isNight} />
-            {isFocused && welcome && <GateVisitor index={welcome.index} ring={welcome.ring} />}
+            {isFocused && welcome && <>
+              <GateVisitor index={welcome.index} ring={welcome.ring} />
+              {isNight && <pointLight position={[1.1, 2.7, 13.6]} color="#ffe7bb" intensity={12} distance={6} />}
+            </>}
             <SnowyBaseplate isFocused={isFocused} onClick={() => { if (shot === null) onSelectHouse(idx); }} />
             <group onClick={event => {
               event.stopPropagation();
