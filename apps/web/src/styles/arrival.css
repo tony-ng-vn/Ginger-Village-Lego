@@ -371,7 +371,9 @@
   background: url('../assets/first-light.webp') center 79% / cover;
 }
 
-@media (max-resolution: 1.9dppx) {
+/* At 438px the note's inner width is (438px - 24px) * .94 - 6px.
+   A 768px print still covers it at double density. */
+@media (max-resolution: 1.9dppx), (max-width: 438px) and (max-resolution: 2dppx) {
   .invitation-picture { background-image: url('../assets/first-light-768.webp'); }
 }
 
