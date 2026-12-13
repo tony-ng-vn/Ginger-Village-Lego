@@ -329,21 +329,27 @@ it('lets both builders reply together and limits rapid taps separately', () => {
   expect(ctx.createOscillator.mock.calls.length).toBeGreaterThan(afterWave);
 });
 
+function playbackSwitches(ctx: TestAudioContext) {
+  const hidden = vi.spyOn(document, 'hidden', 'get');
+  return {
+    muted: (blocked: boolean) => cozyAudio.setMuted(blocked),
+    hidden: (blocked: boolean) => {
+      hidden.mockReturnValue(blocked);
+      cozyAudio.onVisibilityChange();
+    },
+    suspended: (blocked: boolean) => ctx.changeState(blocked ? 'suspended' : 'running'),
+    closed: (blocked: boolean) => blocked ? ctx.changeState('closed') : cozyAudio.unlock(),
+    disposed: (blocked: boolean) => blocked ? cozyAudio.dispose() : cozyAudio.unlock(),
+  };
+}
+
 it.each(['muted', 'hidden', 'suspended'] as const)(
   'drops gestures while %s and accepts a fresh one when sound returns',
   state => {
     cozyAudio.playReaction('wave', 'A');
     const ctx = TestAudioContext.latest;
     const voice = ctx.createOscillator.mock.calls.length;
-    const hidden = vi.spyOn(document, 'hidden', 'get');
-    const setBlocked = {
-      muted: (blocked: boolean) => cozyAudio.setMuted(blocked),
-      hidden: (blocked: boolean) => {
-        hidden.mockReturnValue(blocked);
-        cozyAudio.onVisibilityChange();
-      },
-      suspended: (blocked: boolean) => ctx.changeState(blocked ? 'suspended' : 'running'),
-    }[state];
+    const setBlocked = playbackSwitches(ctx)[state];
 
     setBlocked(true);
     cozyAudio.playReaction('sparkle', 'B');
@@ -389,17 +395,7 @@ describe('first fire playback', () => {
     state => {
       cozyAudio.unlock();
       const ctx = TestAudioContext.latest;
-      const hidden = vi.spyOn(document, 'hidden', 'get');
-      const setBlocked = {
-        muted: (blocked: boolean) => cozyAudio.setMuted(blocked),
-        hidden: (blocked: boolean) => {
-          hidden.mockReturnValue(blocked);
-          cozyAudio.onVisibilityChange();
-        },
-        suspended: (blocked: boolean) => ctx.changeState(blocked ? 'suspended' : 'running'),
-        closed: (blocked: boolean) => blocked ? ctx.changeState('closed') : cozyAudio.unlock(),
-        disposed: (blocked: boolean) => blocked ? cozyAudio.dispose() : cozyAudio.unlock(),
-      }[state];
+      const setBlocked = playbackSwitches(ctx)[state];
 
       setBlocked(true);
       cozyAudio.playFirstFire();
@@ -417,7 +413,7 @@ describe('first fire playback', () => {
 });
 
 describe('brick cue playback', () => {
-it('avoids a muted download and still plays the recording after unmuting', async () => {
+  it('avoids a muted download and still plays the recording after unmuting', async () => {
     cozyAudio.setMuted(true);
     await cozyAudio.preload();
     expect(fetch).not.toHaveBeenCalled();
