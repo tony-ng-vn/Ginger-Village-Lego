@@ -1,5 +1,5 @@
 import { useSceneFrame } from '../lib/useSceneFrame';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Bell,
   ChevronLeft,
@@ -17,7 +17,7 @@ import {
   type ReactionKind,
 } from '@gingerbread/domain';
 import {
-  listVillageHouses,
+  listVillageHouses, streetSize,
   postHouseReaction,
 } from '../lib/api';
 import { cozyAudio } from '../lib/audio';
@@ -47,55 +47,84 @@ export function VillagePage({
   const [focusedIndex, setFocusedIndex] = useState(0);
   const [showStartModal, setShowStartModal] = useState(false);
   const { bursts, addBurst } = useBursts();
+  const toastTimer = useRef<number>();
   const [toast, setToast] = useState<string | null>(null);
   const [reacting, setReacting] = useState(false);
 
-  useEffect(() => {
-    document.title = 'Gingerbread Village';
-    let active = true;
-    void listVillageHouses().then((loaded) => {
-      if (active && loaded.length > 0) {
-        setHouses(loaded);
-      }
-    });
-    return () => {
-      active = false;
-      cozyAudio.silence();
-    };
-  }, []);
-
-  // Keyboard shortcuts N (Day/Night) and M (Audio)
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (showStartModal) return;
-      const target = e.target as HTMLElement | null;
-      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
-      if (e.key === 'n' || e.key === 'N') {
-        onToggleNight();
-      } else if (e.key === 'm' || e.key === 'M') {
-        onToggleMute();
-      } else if (e.key === 'ArrowRight') {
-        setFocusedIndex((idx) => (idx + 1) % houses.length);
-      } else if (e.key === 'ArrowLeft') {
-        setFocusedIndex((idx) => (idx - 1 + houses.length) % houses.length);
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [showStartModal, onToggleNight, onToggleMute, houses.length]);
+  const [offset, setOffset] = useState(0);
+  const [more, setMore] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const request = useRef<AbortController | null>(null);
+  const focusedHouse = houses[focusedIndex]!;
+  const loop = !offset && !more;
+  const canBack = loop || offset > 0 || focusedIndex > 0;
+  const canNext = loop || more || focusedIndex < houses.length - 1;
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
-    setTimeout(() => setToast((curr) => (curr === msg ? null : curr)), 2200);
+    window.clearTimeout(toastTimer.current);
+    toastTimer.current = window.setTimeout(() => setToast(null), 2200);
   }, []);
 
-  const safeIndex = Math.max(0, Math.min(focusedIndex, Math.max(0, houses.length - 1)));
-  const focusedHouse = houses[safeIndex] ?? SEEDED_SAMPLE_HOUSES[0]!;
+  const load = useCallback(async (start: number, direction: number) => {
+    request.current?.abort();
+    const controller = new AbortController();
+    request.current = controller;
+    setLoading(true);
+    setToast(null);
+    try {
+      const { houses, nextCursor } = await listVillageHouses(start, controller.signal);
+      if (controller.signal.aborted) return;
+      setOffset(start);
+      setHouses(houses);
+      setMore(Boolean(nextCursor));
+      setFocusedIndex(direction < 0 ? Math.max(0, houses.length - 2) : Math.min(direction, houses.length - 1));
+    } catch {
+      if (!controller.signal.aborted) showToast(direction
+        ? 'Could not reach the next houses. Try again.'
+        : 'Offline. Showing sample houses.');
+    } finally {
+      if (!controller.signal.aborted) setLoading(false);
+    }
+  }, [showToast]);
+
+  useEffect(() => {
+    document.title = 'Gingerbread Village';
+    void load(0, 0);
+    return () => {
+      request.current?.abort();
+      window.clearTimeout(toastTimer.current);
+      cozyAudio.silence();
+    };
+  }, [load]);
+
+  const move = useCallback((step: number) => {
+    if (loading || !(step > 0 ? canNext : canBack)) return;
+    const next = focusedIndex + step;
+    if (loop || (next >= 0 && next < houses.length)) {
+      setFocusedIndex((next + houses.length) % houses.length);
+    } else {
+      // Keep the current house in view as the next stretch of road arrives.
+      void load(offset + step * (streetSize - 1), step);
+    }
+  }, [loading, canNext, canBack, focusedIndex, loop, houses.length, load, offset]);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (showStartModal || e.altKey || e.metaKey || e.ctrlKey) return;
+      if (e.key === 'n' || e.key === 'N') onToggleNight();
+      if (e.key === 'm' || e.key === 'M') onToggleMute();
+      if (e.key === 'ArrowRight') move(1);
+      if (e.key === 'ArrowLeft') move(-1);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showStartModal, onToggleNight, onToggleMute, move]);
 
   const handleReaction = async (kind: ReactionKind) => {
     if (reacting) return;
     setReacting(true);
-    const { position } = getVillageHousePlacement(safeIndex, houses.length);
+    const { position } = getVillageHousePlacement(offset + focusedIndex);
 
     if (kind === 'doorbell') {
       cozyAudio.playDoorbell();
@@ -147,8 +176,9 @@ export function VillagePage({
           <VillageScene
             frame={frame}
             houses={houses}
-            focusedIndex={safeIndex}
-            onSelectHouse={setFocusedIndex}
+            focusedIndex={focusedIndex}
+            offset={offset}
+            onSelectHouse={index => { if (!loading) setFocusedIndex(index); }}
             isNight={isNight}
             bursts={bursts}
           />
@@ -201,14 +231,14 @@ export function VillagePage({
           >
             <div className="house-focus-header">
               <div>
-                <h2 className="house-title" data-testid="focused-house-title">
+                <h2 className="house-title" aria-live="polite" data-testid="focused-house-title">
                   {focusedHouse.title}
                 </h2>
                 <div className="house-meta">
                   {focusedHouse.creatorsLabel
                     ? `Built by ${focusedHouse.creatorsLabel}`
                     : 'Community Gingerbread House'}{' '}
-                  / {safeIndex + 1} of {houses.length}
+                  / {offset + focusedIndex + 1}{more ? ' / More ahead' : ' of ' + (offset + houses.length)}
                   {focusedHouse.isSeededSample ? ' / Sample' : ''}
                 </div>
               </div>
@@ -217,9 +247,8 @@ export function VillagePage({
                   type="button"
                   className="btn btn-cream btn-icon"
                   data-testid="prev-house-btn"
-                  onClick={() =>
-                    setFocusedIndex((idx) => (idx - 1 + houses.length) % houses.length)
-                  }
+                  disabled={loading || !canBack}
+                  onClick={() => move(-1)}
                   aria-label="Previous House"
                 >
                   <ChevronLeft size={18} />
@@ -228,7 +257,8 @@ export function VillagePage({
                   type="button"
                   className="btn btn-cream btn-icon"
                   data-testid="next-house-btn"
-                  onClick={() => setFocusedIndex((idx) => (idx + 1) % houses.length)}
+                  disabled={loading || !canNext}
+                  onClick={() => move(1)}
                   aria-label="Next House"
                 >
                   <ChevronRight size={18} />

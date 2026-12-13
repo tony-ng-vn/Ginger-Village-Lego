@@ -37,6 +37,7 @@ const CURSOR_MIN_INTERVAL_MS = 25;
 interface SocketAttachment {
   device?: string;
   changes?: boolean;
+  placementRows?: boolean;
   slot: BuilderSlot | null;
 }
 
@@ -80,6 +81,8 @@ interface RoomContext {
 
 export class PlotRoom implements DurableObject {
   private cachedState: RoomState | null = null;
+  // On a cold start or a missed save the next update includes full room details.
+  private readonly sentRevision = new WeakMap<WebSocket, number>();
   private readonly cursors = new Map<BuilderSlot, BuilderCursorState>();
   private readonly pendingCursors = new Set<BuilderSlot>();
   private readonly lastCursorBroadcastAt = new Map<BuilderSlot, number>();
@@ -153,6 +156,12 @@ export class PlotRoom implements DurableObject {
   private sendWs(ws: WebSocket, message: WsServerMessage): void {
     try {
       ws.send(JSON.stringify(message));
+      if (message.type === 'changes' || message.type === 'snapshot') {
+        const revision = message.type === 'snapshot' ? message.plot.revision
+          : 'rows' in message.changes ? message.changes.revision : message.changes.details.revision;
+        if (revision !== undefined) this.sentRevision.set(ws, revision);
+        else this.sentRevision.delete(ws);
+      }
     } catch {
       // Socket closed; cleanup occurs in webSocketClose / webSocketError
     }
@@ -208,7 +217,9 @@ export class PlotRoom implements DurableObject {
       const attachment = this.getAttachment(ws);
       if (!attachment.slot || !state.builders[attachment.slot]) continue;
       const id = ws === senderWs ? requestId : undefined;
-      const changes = attachment.changes ? roomChanges(state, attachment.slot, state.latestSeq - events.length) : null;
+      const revision = attachment.placementRows ? this.sentRevision.get(ws) : undefined;
+      const changes = attachment.changes
+        ? roomChanges(state, attachment.slot, state.latestSeq - events.length, revision, attachment.placementRows) : null;
       this.sendWs(ws, changes
         ? { type: 'changes', changes, requestId: id }
         : { type: 'event_applied', events, requestId: id, plot: projectPlotForBuilder(state, attachment.slot) });
@@ -930,7 +941,9 @@ export class PlotRoom implements DurableObject {
         return;
       }
 
-      ws.serializeAttachment({ slot, device, changes: msg.changes === true } satisfies SocketAttachment);
+      ws.serializeAttachment({
+        slot, device, changes: msg.changes === true, placementRows: msg.placementRows === true,
+      } satisfies SocketAttachment);
 
       let currentState = state;
       if (

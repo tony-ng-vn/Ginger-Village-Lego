@@ -9,7 +9,6 @@
   --crimson: #d9383a;
   --crimson-dark: #a62426;
   --holly: #2d6a4f;
-  --holly-light: #40916c;
   --amber: #ffbe55;
   --amber-deep: #d98218;
   --twilight: #121c38;
@@ -131,16 +130,6 @@ select {
 
 .btn-primary:hover:not(:disabled) {
   background: #e44749;
-}
-
-.btn-holly {
-  background: var(--holly);
-  color: #fff;
-  border-color: #1f4e39;
-}
-
-.btn-holly:hover:not(:disabled) {
-  background: var(--holly-light);
 }
 
 .btn-amber {
@@ -502,8 +491,7 @@ select {
 }
 
 .cozy-input,
-.cozy-textarea,
-.cozy-select {
+.cozy-textarea {
   width: 100%;
   padding: 10px 12px;
   border-radius: var(--radius-sm);
@@ -514,8 +502,7 @@ select {
 }
 
 .cozy-input:focus,
-.cozy-textarea:focus,
-.cozy-select:focus {
+.cozy-textarea:focus {
   outline: none;
   border-color: var(--crimson);
 }

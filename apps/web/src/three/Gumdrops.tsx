@@ -175,7 +175,7 @@ function gumdropGeometry(kind: Kind, color: string, night: boolean) {
     for (const part of coat) sugar.push(part.applyMatrix4(pose));
   }
   if (kind === 'gumdrop_garden_border') sugar.push(snowBase(3, .72, -.47, -.21, icing));
-  if (kind === 'gumdrop_cluster') sugar.push(snowBase(.98, .92, -.47, -.331, icing));
+  if (kind === 'gumdrop_cluster') sugar.push(snowBase(.98, .92, -.5, -.331, icing));
   return { jelly: mergeParts(jellies), sugar: mergeParts(sugar) };
 }
 

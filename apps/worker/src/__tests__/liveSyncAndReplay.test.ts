@@ -115,6 +115,8 @@ describe('Dual-Client Live WebSocket Co-Play & Async Replay Convergence', () => 
     const kitATargets = stage1.filter((t) => t.kit === 'A');
     const kitBTargets = stage1.filter((t) => t.kit === 'B');
 
+    wsA.send({ type: 'hello', slot: 'A', changes: true, placementRows: true });
+    await wsA.waitForMessage(m => m.type === 'snapshot');
     const sendA = async (i: number) => {
       const t = kitATargets[i]!;
       const reqId = `req-a-${i}`;
@@ -129,12 +131,15 @@ describe('Dual-Client Live WebSocket Co-Play & Async Replay Convergence', () => 
           targetId: t.targetId,
           grid: t.grid,
           rotation: t.requiredRotation,
-          now: new Date().toISOString(),
+          now: '2026-12-01T10:00:00Z',
         },
       });
-      await wsA.waitForMessage(
-        (m) => m.type === 'event_applied' && m.requestId === reqId,
+      const reply = await wsA.waitForMessage(
+        (m) => m.type === 'changes' && m.requestId === reqId,
       );
+      if (reply.type !== 'changes') throw new Error('Expected a placement');
+      if (i === 0) expect(reply.changes).toHaveProperty('rows');
+      if ('rows' in reply.changes) expect(reply.changes.rows[0]?.[1]).toBe('live_' + t.targetId);
     };
 
     const sendB = async (i: number) => {
@@ -199,7 +204,7 @@ describe('Dual-Client Live WebSocket Co-Play & Async Replay Convergence', () => 
     const pending = viewB.data.plot!.unseenReplayEvents.filter(e => e.kind === 'brick_placed');
     expect(pending.map(e => e.actorSlot)).toEqual(kitATargets.map(() => 'A'));
 
-    // A switches to compact updates while B keeps its original socket.
+    // A returns to ordinary changes while B keeps its original socket.
     wsA.send({ type: 'hello', slot: 'A', changes: true });
     const base = await wsA.waitForMessage<Extract<WsServerMessage, { type: 'snapshot' }>>(
       m => m.type === 'snapshot' && m.plot.stage === 2,

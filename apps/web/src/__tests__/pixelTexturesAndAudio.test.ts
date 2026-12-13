@@ -77,8 +77,8 @@ describe('pixelTextures, audio, and 3D coordinates', () => {
     expect(rotationToRadians(90)).toBeCloseTo(Math.PI / 2);
     expect(worldToGridCell(-7.5, 7.5)).toEqual({ x: 0, z: 15 });
 
-    const p0 = getVillageHousePlacement(0, 4);
-    const p1 = getVillageHousePlacement(1, 4);
+    const p0 = getVillageHousePlacement(0);
+    const p1 = getVillageHousePlacement(1);
     expect(p1.position[0]).toBeGreaterThan(p0.position[0]);
   });
 });

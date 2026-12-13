@@ -15,6 +15,7 @@ interface PlacementBatch {
   readonly plotId: string;
   readonly viewerSlot: BuilderSlot;
   readonly revision: number;
+  readonly updatedAt?: string;
   readonly seen: [number, number];
   readonly rows: readonly PlacementRow[];
 }
@@ -27,8 +28,8 @@ function contiguous(after: number, latest: number, events: readonly PlotEvent[])
 
 // Use a fresh snapshot on first contact, for older saves with gaps or after a long absence.
 export function roomChanges(state: PlotState, slot: BuilderSlot, after: unknown): RoomChanges | null;
-export function roomChanges(state: PlotState, slot: BuilderSlot, after: unknown, revision: unknown): RoomUpdate | null;
-export function roomChanges(state: PlotState, slot: BuilderSlot, after: unknown, revision?: unknown): RoomUpdate | null {
+export function roomChanges(state: PlotState, slot: BuilderSlot, after: unknown, revision: unknown, separateTime?: boolean): RoomUpdate | null;
+export function roomChanges(state: PlotState, slot: BuilderSlot, after: unknown, revision?: unknown, separateTime = false): RoomUpdate | null {
   if (typeof after !== 'number' || !Number.isSafeInteger(after) || after < 0) return null;
   const count = state.latestSeq - after;
   if (count < 0 || count > 32) return null;
@@ -39,11 +40,12 @@ export function roomChanges(state: PlotState, slot: BuilderSlot, after: unknown,
   const { A, B } = state.builders;
   if (count > 0 && A && B && state.mode === 'guided' &&
       typeof revision === 'number' && Number.isSafeInteger(revision) && revision >= 0 &&
-      state.revision === revision + count && state.updatedAt === events.at(-1)?.createdAt) {
+      state.revision === revision + count && (separateTime || state.updatedAt === events.at(-1)?.createdAt)) {
     const rows = events.map((event, i) => packEvent(event, after + i));
     if (rows.every((row): row is PlacementRow => Array.isArray(row))) {
       return {
         after, plotId: state.plotId, viewerSlot: slot, revision: state.revision,
+        ...(separateTime && { updatedAt: state.updatedAt }),
         seen: [A.lastSeenSeq, B.lastSeenSeq], rows,
       };
     }
@@ -97,7 +99,7 @@ function expandBatch(base: BuilderPlotView, batch: PlacementBatch): RoomChanges 
     // The next physical change cancels an outstanding invitation to finish.
     ...base,
     ...(base.pictureBook?.readyBy ? { pictureBook: { ...base.pictureBook, readyBy: null } } : {}),
-    latestSeq, revision, updatedAt: events[events.length - 1]!.createdAt,
+    latestSeq, revision, updatedAt: batch.updatedAt ?? events[events.length - 1]!.createdAt,
     builders: { A: { ...A, lastSeenSeq: seen[0] }, B: { ...B, lastSeenSeq: seen[1] } },
   };
   return { after, details, events };

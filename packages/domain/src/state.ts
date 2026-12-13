@@ -3,9 +3,9 @@ import { bookIndex, planBook, planById } from './housePlans.js';
 import { fitProblem } from './pictureBook.js';
 import { BLUEPRINT_BY_TARGET_ID, getBuildStep, getStageProgress } from './blueprint.js';
 import {
-  BRICK_CATALOG_BY_KIND,
+  firstOccupiedCell,
   getBrickDefinition,
-  getOccupiedCells,
+  getRotatedFootprint,
   isColorVariantValid,
   isRotationEquivalent,
   isValidRotation,
@@ -229,23 +229,6 @@ export function claimBuilderSlot(
       },
     },
   };
-}
-
-export function computeOccupiedCellMap(
-  placedBricks: readonly PlacedBrick[],
-  excludeBrickId?: string,
-): Map<string, string> {
-  const map = new Map<string, string>();
-  for (const brick of placedBricks) {
-    if (excludeBrickId && brick.brickId === excludeBrickId) continue;
-    const def = BRICK_CATALOG_BY_KIND[brick.brickKind];
-    if (!def) continue;
-    const cells = getOccupiedCells(brick.grid, def.footprint, brick.rotation);
-    for (const key of cells) {
-      map.set(key, brick.brickId);
-    }
-  }
-  return map;
 }
 
 export function placeBrick(
@@ -496,18 +479,16 @@ export function placeBrick(
     };
   }
 
-  const occupiedMap = computeOccupiedCellMap(state.placedBricks);
-  const candidateCells = getOccupiedCells(command.grid, brickDef.footprint, command.rotation);
-  for (const key of candidateCells) {
-    if (occupiedMap.has(key)) {
-      return {
-        ok: false,
-        error: {
-          code: 'CELL_OCCUPIED',
-          message: `Grid cell (${key}) is already occupied by another Brick.`,
-        },
-      };
-    }
+  const size = getRotatedFootprint(brickDef.footprint, command.rotation);
+  const conflict = firstOccupiedCell(state.placedBricks, command.grid, size);
+  if (conflict) {
+    return {
+      ok: false,
+      error: {
+        code: 'CELL_OCCUPIED',
+        message: `Grid cell (${conflict}) is already occupied by another Brick.`,
+      },
+    };
   }
 
   const placedSeq = state.latestSeq + 1;

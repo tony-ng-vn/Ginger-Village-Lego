@@ -475,7 +475,7 @@ export function PlotPage({
         const currentPlot = plotRef.current;
         const acknowledgedSeq = currentPlot?.builders[viewerSlot]?.lastSeenSeq ?? 0;
         const hello: WsClientMessage = {
-          type: 'hello', changes: true,
+          type: 'hello', changes: true, placementRows: true,
           slot: viewerSlot,
           lastSeenSeq: acknowledgedSeq,
         };
@@ -489,7 +489,7 @@ export function PlotPage({
           if (disposed) return;
           const msg = updates.read(JSON.parse(String(event.data)) as WsServerMessage);
           if (msg) receive(msg);
-          else sendRef.current?.({ type: 'hello', slot: viewerSlot, changes: true });
+          else sendRef.current?.({ type: 'hello', slot: viewerSlot, changes: true, placementRows: true });
         } catch {
           // Ignore malformed WS message
         }

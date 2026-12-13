@@ -8,46 +8,8 @@ import {
   placeBrick,
   recolorBrick,
   removeBrick,
-  type PlotState,
-  type StageNumber,
 } from '../index.js';
-
-const NOW = '2026-12-10T12:00:00.000Z';
-
-function makeClaimedPlot(): PlotState {
-  const initial = createInitialPlotState({
-    plotId: 'plot-1',
-    publicId: 'pub-1',
-    pairKeyHash: 'hash-secret-abc',
-    creatorNickname: 'Mia',
-    now: NOW,
-  });
-  const claimed = claimBuilderSlot(initial, { slot: 'B', nickname: 'Noah', now: NOW });
-  if (!claimed.ok) throw new Error(claimed.error.message);
-  return claimed.value.state;
-}
-
-function completeStage(state: PlotState, stage: StageNumber, start = 0, end?: number): PlotState {
-  let current = state;
-  const targets = getStageTargets(stage).slice(start, end);
-  for (let i = 0; i < targets.length; i += 1) {
-    const target = targets[i]!;
-    const res = placeBrick(current, {
-      brickId: `b_${target.targetId}`,
-      actorSlot: target.kit,
-      brickKind: target.brickKind,
-      targetId: target.targetId,
-      grid: target.grid,
-      rotation: target.requiredRotation,
-      now: NOW,
-    });
-    if (!res.ok) {
-      throw new Error(`Failed placing ${target.targetId}: ${res.error.code} ${res.error.message}`);
-    }
-    current = res.value.state;
-  }
-  return current;
-}
+import { NOW, makeClaimedPlot, finishAllStages, completeStage, placement, value } from './house.js';
 
 describe('Domain State Machine, Two-Builder Stage Gate & Invariants', () => {
   it('enforces zero-login two-slot claiming and forbids a third slot (ADR 0002)', () => {
@@ -85,96 +47,37 @@ describe('Domain State Machine, Two-Builder Stage Gate & Invariants', () => {
     const stage1KitA = getStageKitTargets(1, 'A');
     const stage1KitB = getStageKitTargets(1, 'B');
 
-    // Cross-Kit placement must be rejected
-    const wrongKit = placeBrick(state, {
-      brickId: 'cross-kit-attempt',
-      actorSlot: 'A',
-      brickKind: stage1KitB[0]!.brickKind,
-      targetId: stage1KitB[0]!.targetId,
-      grid: stage1KitB[0]!.grid,
-      rotation: stage1KitB[0]!.requiredRotation,
-      now: NOW,
-    });
-    expect(wrongKit.ok).toBe(false);
-    if (!wrongKit.ok) expect(wrongKit.error.code).toBe('TARGET_WRONG_KIT');
+    const wrongKit = placeBrick(state, placement(stage1KitB[0]!, { actorSlot: 'A' }));
+    expect(wrongKit).toMatchObject({ ok: false, error: { code: 'TARGET_WRONG_KIT' } });
+    const wrongStage = placeBrick(state, placement(getStageTargets(2)[0]!));
+    expect(wrongStage).toMatchObject({ ok: false, error: { code: 'TARGET_WRONG_STAGE' } });
 
-    // Future Stage placement must be rejected
-    const stage2First = getStageTargets(2)[0]!;
-    const wrongStage = placeBrick(state, {
-      brickId: 'future-stage-attempt',
-      actorSlot: stage2First.kit,
-      brickKind: stage2First.brickKind,
-      targetId: stage2First.targetId,
-      grid: stage2First.grid,
-      rotation: stage2First.requiredRotation,
-      now: NOW,
-    });
-    expect(wrongStage.ok).toBe(false);
-    if (!wrongStage.ok) expect(wrongStage.error.code).toBe('TARGET_WRONG_STAGE');
-
-    const play = (target: typeof stage1KitA[number]) =>
-      placeBrick(state, {
-        brickId: `b_${target.targetId}`,
-        actorSlot: target.kit,
-        brickKind: target.brickKind,
-        targetId: target.targetId,
-        grid: target.grid,
-        rotation: target.requiredRotation,
-        now: NOW,
-      });
-
+    const play = (target: typeof stage1KitA[number]) => placeBrick(state, placement(target));
     for (let i = 0; i < stage1KitA.length; i++) {
-      const first = play(stage1KitA[i]!);
-      if (!first.ok) throw new Error(first.error.message);
-      state = first.value.state;
+      state = value(play(stage1KitA[i]!)).state;
       expect(state.stage).toBe(1);
       if (i + 1 === stage1KitA.length) break;
       expect(play(stage1KitA[i + 1]!)).toMatchObject({
         ok: false, error: { code: 'TARGET_WRONG_STEP' },
       });
-      const second = play(stage1KitB[i]!);
-      if (!second.ok) throw new Error(second.error.message);
-      state = second.value.state;
+      state = value(play(stage1KitB[i]!)).state;
     }
 
-    // Placing the final Kit B target atomically advances to Stage 2 with a stage_advanced event
-    const finalB = stage1KitB[stage1KitB.length - 1]!;
-    const finishRes = placeBrick(state, {
-      brickId: `b_${finalB.targetId}`,
-      actorSlot: 'B',
-      brickKind: finalB.brickKind,
-      targetId: finalB.targetId,
-      grid: finalB.grid,
-      rotation: finalB.requiredRotation,
-      now: NOW,
-    });
-    expect(finishRes.ok).toBe(true);
-    if (!finishRes.ok) return;
-    expect(finishRes.value.state.stage).toBe(2);
-    expect(finishRes.value.emittedEvents.map((e) => e.kind)).toEqual([
-      'brick_placed',
-      'stage_advanced',
+    const finish = value(play(stage1KitB.at(-1)!));
+    expect(finish.state.stage).toBe(2);
+    expect(finish.emittedEvents).toMatchObject([
+      { kind: 'brick_placed' }, { kind: 'stage_advanced', toStage: 2 },
     ]);
-    const advanceEvent = finishRes.value.emittedEvents[1];
-    expect(advanceEvent?.kind === 'stage_advanced' && advanceEvent.toStage).toBe(2);
   });
 
   it('progresses cleanly across Stages 1..4 and atomically triggers Free Remix + Lights On finale on Stage 4 completion', () => {
     let state = makeClaimedPlot();
-    state = completeStage(state, 1);
-    expect(state.stage).toBe(2);
-    expect(state.mode).toBe('guided');
-    expect(state.lightsOnFinaleTriggered).toBe(false);
-
-    state = completeStage(state, 2);
-    expect(state.stage).toBe(3);
-    expect(state.mode).toBe('guided');
-    expect(state.lightsOnFinaleTriggered).toBe(false);
-
-    state = completeStage(state, 3);
-    expect(state.stage).toBe(4);
-    expect(state.mode).toBe('guided');
-    expect(state.lightsOnFinaleTriggered).toBe(false);
+    for (const stage of [1, 2, 3] as const) {
+      state = completeStage(state, stage);
+      expect(state.stage).toBe(stage + 1);
+      expect(state.mode).toBe('guided');
+      expect(state.lightsOnFinaleTriggered).toBe(false);
+    }
 
     const yard = getStageTargets(4);
     expect(yard.slice(-2).map((t) => t.brickKind)).toEqual([
@@ -184,20 +87,9 @@ describe('Domain State Machine, Two-Builder Stage Gate & Invariants', () => {
     for (const target of yard) {
       expect(state.mode).toBe('guided');
       expect(state.lightsOnFinaleTriggered).toBe(false);
-      const res = placeBrick(state, {
-        brickId: `b_${target.targetId}`,
-        actorSlot: target.kit,
-        brickKind: target.brickKind,
-        targetId: target.targetId,
-        grid: target.grid,
-        rotation: target.requiredRotation,
-        now: NOW,
-      });
-      expect(res.ok).toBe(true);
-      if (res.ok) {
-        state = res.value.state;
-        lastEvents = res.value.emittedEvents;
-      }
+      const placed = value(placeBrick(state, placement(target)));
+      state = placed.state;
+      lastEvents = placed.emittedEvents;
     }
 
     expect(state.mode).toBe('free_remix');
@@ -207,111 +99,38 @@ describe('Domain State Machine, Two-Builder Stage Gate & Invariants', () => {
   });
 
   it('validates rotation equivalence for symmetry 1, 2, and 4 both directly and in placeBrick', () => {
-    expect(isRotationEquivalent(0, 0, 1)).toBe(true);
-    expect(isRotationEquivalent(90, 0, 1)).toBe(false);
-    expect(isRotationEquivalent(180, 0, 1)).toBe(false);
-
-    expect(isRotationEquivalent(0, 0, 2)).toBe(true);
-    expect(isRotationEquivalent(180, 0, 2)).toBe(true);
-    expect(isRotationEquivalent(90, 0, 2)).toBe(false);
-    expect(isRotationEquivalent(270, 90, 2)).toBe(true);
-
-    expect(isRotationEquivalent(0, 90, 4)).toBe(true);
-    expect(isRotationEquivalent(180, 90, 4)).toBe(true);
-    expect(isRotationEquivalent(270, 90, 4)).toBe(true);
+    for (const symmetry of [1, 2, 4] as const) {
+      for (const angle of [0, 90, 180, 270] as const) {
+        for (const required of [0, 90, 180, 270] as const) {
+          expect(isRotationEquivalent(angle, required, symmetry)).toBe((angle - required) % (360 / symmetry) === 0);
+        }
+      }
+    }
 
     let state = makeClaimedPlot();
-
-    // Symmetry 1: hearth_fireplace requires 0 degrees strictly
-    const fireplace = getStageTargets(1).find((t) => t.brickKind === 'hearth_fireplace')!;
-    const badRot = placeBrick(state, {
-      brickId: 'fp-bad',
-      actorSlot: 'B',
-      brickKind: fireplace.brickKind,
-      targetId: fireplace.targetId,
-      grid: fireplace.grid,
-      rotation: 180,
-      now: NOW,
+    const targets = getStageTargets(1);
+    const fireplace = targets.find(t => t.brickKind === 'hearth_fireplace')!;
+    expect(placeBrick(state, placement(fireplace, { rotation: 180 }))).toMatchObject({
+      ok: false, error: { code: 'INVALID_ROTATION' },
     });
-    expect(badRot.ok).toBe(false);
-    if (!badRot.ok) expect(badRot.error.code).toBe('INVALID_ROTATION');
-
-    // Symmetry 2: butter_brick accepts 180 degrees when required is 0 degrees, rejects 90 degrees
-    const baseBack = getStageTargets(1)[0]!;
-    const badBase = placeBrick(state, {
-      brickId: 'base-90',
-      actorSlot: 'A',
-      brickKind: baseBack.brickKind,
-      targetId: baseBack.targetId,
-      grid: baseBack.grid,
-      rotation: 90,
-      now: NOW,
-    });
-    expect(badBase.ok).toBe(false);
-
-    const okBase180 = placeBrick(state, {
-      brickId: 'base-180',
-      actorSlot: 'A',
-      brickKind: baseBack.brickKind,
-      targetId: baseBack.targetId,
-      grid: baseBack.grid,
-      rotation: 180,
-      now: NOW,
-    });
-    expect(okBase180.ok).toBe(true);
-    if (okBase180.ok) state = okBase180.value.state;
-
-    // Symmetry 4: mini_christmas_tree accepts 270 degrees when required is 0 degrees
-    const miniTree = getStageTargets(1).find((t) => t.brickKind === 'mini_christmas_tree')!;
-    const treeIndex = getStageTargets(1).indexOf(miniTree);
-    state = completeStage(state, 1, 1, treeIndex);
-    const okTree270 = placeBrick(state, {
-      brickId: 'tree-270',
-      actorSlot: 'A',
-      brickKind: miniTree.brickKind,
-      targetId: miniTree.targetId,
-      grid: miniTree.grid,
-      rotation: 270,
-      now: NOW,
-    });
-    expect(okTree270.ok).toBe(true);
+    const base = targets[0]!;
+    expect(placeBrick(state, placement(base, { rotation: 90 })).ok).toBe(false);
+    state = value(placeBrick(state, placement(base, { rotation: 180 }))).state;
+    const tree = targets.findIndex(t => t.brickKind === 'mini_christmas_tree');
+    state = completeStage(state, 1, 1, tree);
+    expect(placeBrick(state, placement(targets[tree]!, { rotation: 270 })).ok).toBe(true);
   });
 
-  it('supports zero-collapse removal before Stage finishes and Free Remix placement/recolor afterward', () => {
-    let state = makeClaimedPlot();
-    const baseBack = getStageTargets(1)[0]!;
-    const miniTree = getStageTargets(1).find((t) => t.brickKind === 'mini_christmas_tree')!;
-
-    // Place brick and mini tree sitting on top of it
-    const p1 = placeBrick(state, {
-      brickId: 'b_base',
-      actorSlot: 'A',
-      brickKind: baseBack.brickKind,
-      targetId: baseBack.targetId,
-      grid: baseBack.grid,
-      rotation: 0,
-      now: NOW,
-    });
-    expect(p1.ok).toBe(true);
-    if (p1.ok) state = p1.value.state;
-
-    const treeIndex = getStageTargets(1).indexOf(miniTree);
-    state = completeStage(state, 1, 1, treeIndex);
-    const p2 = placeBrick(state, {
-      brickId: 'b_tree',
-      actorSlot: 'A',
-      brickKind: miniTree.brickKind,
-      targetId: miniTree.targetId,
-      grid: miniTree.grid,
-      rotation: 0,
-      now: NOW,
-    });
-    expect(p2.ok).toBe(true);
-    if (p2.ok) state = p2.value.state;
+  it('allows only the owner to remove a guided brick and leaves later pieces in place', () => {
+    const targets = getStageTargets(1);
+    const treeIndex = targets.findIndex(t => t.brickKind === 'mini_christmas_tree');
+    let state = completeStage(makeClaimedPlot(), 1, 0, treeIndex + 1);
+    const baseId = placement(targets[0]!).brickId;
+    const treeId = placement(targets[treeIndex]!).brickId;
 
     // Partner B cannot remove Builder A's guided brick
     const forbidPartnerRemove = removeBrick(state, {
-      brickId: 'b_base',
+      brickId: baseId,
       actorSlot: 'B',
       now: NOW,
     });
@@ -319,7 +138,7 @@ describe('Domain State Machine, Two-Builder Stage Gate & Invariants', () => {
 
     // Builder A removes brick underneath miniTree -> zero collapse! miniTree stays intact
     const removeBase = removeBrick(state, {
-      brickId: 'b_base',
+      brickId: baseId,
       actorSlot: 'A',
       now: NOW,
     });
@@ -327,24 +146,21 @@ describe('Domain State Machine, Two-Builder Stage Gate & Invariants', () => {
     if (!removeBase.ok) return;
     state = removeBase.value.state;
     expect(state.placedBricks).toHaveLength(treeIndex);
-    expect(state.placedBricks.some((b) => b.brickId === 'b_tree')).toBe(true);
+    expect(state.placedBricks.some((b) => b.brickId === treeId)).toBe(true);
 
     // Recolor is forbidden during guided mode
     const earlyRecolor = recolorBrick(state, {
-      brickId: 'b_tree',
+      brickId: treeId,
       actorSlot: 'A',
       colorVariant: 'frosted_spruce',
       now: NOW,
     });
     expect(earlyRecolor.ok).toBe(false);
     if (!earlyRecolor.ok) expect(earlyRecolor.error.code).toBe('RECOLOR_ONLY_IN_FREE_REMIX');
+  });
 
-    // Finish all 4 stages from clean plot to enter Free Remix
-    let freeState = makeClaimedPlot();
-    freeState = completeStage(freeState, 1);
-    freeState = completeStage(freeState, 2);
-    freeState = completeStage(freeState, 3);
-    freeState = completeStage(freeState, 4);
+  it('lets either builder recolor or remove a decoration and rejects overlaps', () => {
+    let freeState = finishAllStages(makeClaimedPlot());
     expect(freeState.mode).toBe('free_remix');
 
     // Place floating Free Remix brick with zero gravity checks

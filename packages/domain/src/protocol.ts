@@ -275,6 +275,7 @@ export type WsClientMessage =
   | {
       readonly type: 'hello';
       readonly changes?: boolean;
+      readonly placementRows?: boolean;
       readonly slot: BuilderSlot;
       readonly lastSeenSeq?: number;
     }

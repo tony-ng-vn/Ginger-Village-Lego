@@ -87,6 +87,13 @@ it('only omits room details for a matching revision made entirely of placements'
   damaged.rows[0].pop();
   expect(readRoomUpdate(base, damaged)).toBeNull();
 
+  // A receipt can land later than the builder's placement timestamp.
+  const later = { ...state, updatedAt: '2026-12-12T10:00:01Z' };
+  const live = roomChanges(later, 'B', 0, base.revision, true)!;
+  expect(live).toHaveProperty('rows');
+  expect(readRoomUpdate(base, live)?.plot).toEqual(projectPlotForBuilder(later, 'B'));
+  expect(roomChanges(later, 'B', 0, base.revision)).toHaveProperty('details');
+
   // A title edit adds a revision without a replay event.
   const renamed = { ...state, revision: 14, title: 'New name' };
   const updated = roomChanges(renamed, 'B', 0, base.revision)!;

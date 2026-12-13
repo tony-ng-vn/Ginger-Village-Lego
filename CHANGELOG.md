@@ -1,5 +1,29 @@
 # Changelog
 
+## v0.35.1
+
+2026-12-12
+
+**Village**
+
+- Visit houses beyond the first twenty and walk back to the start.
+- If the next houses cannot load, you can try again from the same doorstep.
+
+**Building together**
+
+- Yard decorations rest on the snow, and the top present sits on the stack.
+
+**Sound and motion**
+
+- Changing your reduced motion setting takes effect during a roof lift.
+
+**Performance**
+
+- The street loads four houses at a time and keeps the current one in view as you move on.
+- Builders send smaller updates for ordinary placements and reuse collision checks while decorating.
+
+---
+
 ## v0.35.0
 
 2026-12-12

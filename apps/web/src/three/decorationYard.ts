@@ -3,8 +3,7 @@ import {
   BRICK_CATALOG_BY_KIND,
   MAX_PLOT_HEIGHT,
   PLOT_GRID_SIZE,
-  computeOccupiedCellMap,
-  getOccupiedCells,
+  firstOccupiedCell,
   getRotatedFootprint,
   type BrickKind,
   type GridCoord,
@@ -25,7 +24,6 @@ const snow = new Plane(new Vector3(0, 1, 0), 0);
 // The instanced walls have no individual click handlers. Use the same occupied
 // cells as the room and take the first piece between the camera and the snow.
 export function decorationYard(bricks: readonly PlacedBrick[], lifted: boolean) {
-  const occupied = computeOccupiedCellMap(bricks);
   const solids = bricks.filter(brick => !lifted || brick.layer !== 'roof').map(brick => {
     const { x, y, z } = brick.grid;
     const { w, h, d } = getRotatedFootprint(BRICK_CATALOG_BY_KIND[brick.brickKind].footprint, brick.rotation);
@@ -64,7 +62,7 @@ export function decorationYard(bricks: readonly PlacedBrick[], lifted: boolean) 
     const inside = Math.max(Math.abs(point.x), Math.abs(point.z)) <= half;
     if (support && !support.stackable) return { grid, inside, blocked: 'taken' };
     if (grid.y + h > MAX_PLOT_HEIGHT) return { grid, inside, blocked: 'tall' };
-    if (getOccupiedCells(grid, footprint, rotation).some(cell => occupied.has(cell))) {
+    if (firstOccupiedCell(bricks, grid, { w, h, d })) {
       return { grid, inside, blocked: 'taken' };
     }
     return { grid, inside };
