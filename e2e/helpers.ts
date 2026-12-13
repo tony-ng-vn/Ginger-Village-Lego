@@ -33,24 +33,39 @@ export function attachErrorCollectors(page: Page): PageErrorCollector {
 export async function assertWebGLCanvasRendered(page: Page): Promise<void> {
   const canvas = page.locator('canvas').first();
   await expect(canvas).toBeVisible();
-  await expect.poll(() => canvas.evaluate(async element => {
-    const source = element as HTMLCanvasElement;
-    if (Math.min(source.clientWidth, source.clientHeight) <= 200) return false;
-    // Read the canvas itself before swap. A screenshot also captures the UI
-    // sitting above a blank scene and its file size varies with resolution.
-    const sample = document.createElement('canvas');
-    sample.width = sample.height = 32;
-    const context = sample.getContext('2d')!;
-    await new Promise(requestAnimationFrame);
-    context.drawImage(source, 0, 0, 32, 32);
-    const { data } = context.getImageData(0, 0, 32, 32);
-    const tones = new Set<number>();
-    for (let i = 0; i < data.length; i += 4) {
-      if (data[i + 3]! < 128) continue;
-      tones.add((data[i]! >> 4) * 256 + (data[i + 1]! >> 4) * 16 + (data[i + 2]! >> 4));
-    }
-    return tones.size >= 12 && source.getContext('webgl2')?.isContextLost() === false;
-  }), { message: 'Waiting for a visible, multicolored WebGL scene', timeout: 25_000 }).toBe(true);
+  await expect.poll(async () => {
+    const ready = await canvas.evaluate(element => {
+      const source = element as HTMLCanvasElement;
+      return Math.min(source.clientWidth, source.clientHeight) > 200 &&
+        source.getContext('webgl2')?.isContextLost() === false;
+    });
+    if (!ready) return false;
+
+    // Reduced motion draws once. After that frame swaps, reading the WebGL
+    // buffer directly can give blank pixels. Isolate its displayed layer.
+    const pixels = await canvas.screenshot({
+      scale: 'css',
+      style: `html, body { background: #000 !important }
+              body * { visibility: hidden !important }
+              body canvas { visibility: visible !important; background: #000 !important }`,
+    });
+    return page.evaluate(async data => {
+      const png = Uint8Array.from(atob(data), c => c.charCodeAt(0));
+      const image = await createImageBitmap(new Blob([png], { type: 'image/png' }),
+        { resizeWidth: 32, resizeHeight: 32 });
+      const sample = document.createElement('canvas');
+      sample.width = sample.height = 32;
+      const context = sample.getContext('2d')!;
+      context.drawImage(image, 0, 0, 32, 32);
+      image.close();
+      const colors = context.getImageData(0, 0, 32, 32).data;
+      const tones = new Set<number>();
+      for (let i = 0; i < colors.length; i += 4) {
+        tones.add((colors[i]! >> 4) * 256 + (colors[i + 1]! >> 4) * 16 + (colors[i + 2]! >> 4));
+      }
+      return tones.size >= 12;
+    }, pixels.toString('base64'));
+  }, { message: 'Waiting for a visible, multicolored WebGL scene', timeout: 25_000 }).toBe(true);
   await expect(page.getByText(/3D View Unavailable|3D Diorama Unavailable/i)).toHaveCount(0);
 }
 
