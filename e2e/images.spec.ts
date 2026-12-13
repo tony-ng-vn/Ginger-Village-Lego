@@ -25,7 +25,7 @@ test('a laptop loads the cover and album without downloading every full print', 
   const title = await artwork(page.getByRole('img', { name: 'Gingerbread Village' }));
   expect(title.coverage).toBeGreaterThanOrEqual(1);
   expect(title.bytes).toBeGreaterThan(0);
-  expect.soft(title.bytes).toBeLessThan(100_000);
+  expect.soft(title.bytes).toBeLessThan(55_000);
 
   await page.goto('/village?plans');
   const thumbnails = await artwork(page.getByRole('button', { pressed: false }).locator('img'));
@@ -41,7 +41,7 @@ test('a dense phone gets enough pixels to read the icing', async ({ browser }) =
     const title = await artwork(phone.getByRole('img', { name: 'Gingerbread Village' }));
     expect(title.coverage).toBeGreaterThanOrEqual(1);
     expect(title.bytes).toBeGreaterThan(0);
-    expect(title.bytes).toBeLessThan(180_000);
+    expect(title.bytes).toBeLessThan(55_000);
   } finally {
     await phone.close();
   }
