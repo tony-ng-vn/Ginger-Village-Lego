@@ -325,7 +325,7 @@ test.describe('Gingerbread Village End-to-End Journeys', () => {
     await miaPage.getByRole('button', { name: 'Close' }).click();
 
     // Confirm new private Plot does NOT appear in GET /api/village/houses (ADR 0001)
-    const villagePrivateCheck = await miaPage.request.get('http://127.0.0.1:5173/api/village/houses');
+    const villagePrivateCheck = await miaPage.request.get('/api/village/houses');
     const villagePrivateJson = await villagePrivateCheck.text();
     expect(villagePrivateJson).not.toContain(HOUSE_TITLE);
     expect(villagePrivateJson).not.toContain(pairKey);
@@ -421,7 +421,7 @@ test.describe('Gingerbread Village End-to-End Journeys', () => {
 
     // Verify anti-spoiler at API boundary for Noah BEFORE Stage 4 completes
     const noahPreFinaleApi = await noahPage.request.get(
-      `http://127.0.0.1:5173/api/plots/${encodeURIComponent(pairKey)}?slot=B`,
+      `/api/plots/${encodeURIComponent(pairKey)}?slot=B`,
       { headers: { Authorization: `Bearer ${pairKey}` } },
     );
     expect(noahPreFinaleApi.status()).toBe(200);

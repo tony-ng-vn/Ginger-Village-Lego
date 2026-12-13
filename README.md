@@ -238,6 +238,8 @@ If two players move at once, the Worker checks the saved version and retries a c
 The public gallery still receives only the published house details.
 
 Run `GINGER_HOSTED=1 pnpm test:e2e` with ports 5173 and 8787 free to exercise this mode locally.
+If you already have the game open, use `GINGER_TEST_PORT=5284 GINGER_HOSTED=1 pnpm test:e2e` to give the test browser its own web server on port 5284 and worker on 5285.
+The same option works for `pnpm test:e2e` in socket mode.
 After publishing, create a house and use the invitation in a second browser profile.
 Place one brick each, refresh the second browser and check that both show step two.
 
